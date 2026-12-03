@@ -89,6 +89,11 @@ export class ApiPeserta {
   gambarUrl(nama: string): string {
     return `${DASAR}/gambar/${encodeURIComponent(nama)}`;
   }
+
+  /** Gambar soal sebagai blob, untuk diunduh sekali di awal pengerjaan (lihat PemuatGambar). */
+  gambarBlob(nama: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(this.gambarUrl(nama), { responseType: 'blob' }));
+  }
 }
 
 /** Kode status HTTP dari galat, 0 bila tidak terhubung ke server. */

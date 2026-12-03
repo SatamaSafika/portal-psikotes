@@ -233,6 +233,21 @@ app-kerjakan {
     display: block;
     height: auto;
   }
+
+  // Gambar soal disembunyikan sampai termuat (kerjakan.html); display: block di atas mengalahkan [hidden] bawaan.
+  img[hidden] {
+    display: none;
+  }
+
+  .gambar-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 0;
+    text-align: center;
+  }
 }
 
 // TIU 5: pilihan 1-5 berjajar seperti lembar jawaban.

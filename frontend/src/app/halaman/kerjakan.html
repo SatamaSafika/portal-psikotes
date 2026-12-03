@@ -43,8 +43,21 @@
           <!-- Satu baris: .instruksi memakai pre-wrap, spasi template akan ikut tampil. -->
           <p class="instruksi" [class.instruksi-tiu6]="jenis() === 'TIU6'">{{ instruksi() }}@if (jenis() === 'TIU6') {<strong> {{ catatanAlasTiu6 }}</strong>}</p>
         }
+        <!-- Gambar disembunyikan sampai gambar soal ini benar-benar termuat, supaya gambar soal sebelumnya tidak tampil di soal ini. -->
         <div class="gambar-soal">
-          <img [src]="gambar(s.gambar)" alt="Gambar soal {{ indeks() + 1 }}" />
+          @let sumber = gambar(s.gambar);
+          @if (sumber) {
+            <img [src]="sumber" [hidden]="!gambarTampil(s.gambar)" alt="Gambar soal {{ indeks() + 1 }}"
+                 (load)="gambarTermuat.set(s.gambar); gambarGalat.set(null)" (error)="gambarGalat.set(s.gambar)" />
+          }
+          @if (gambarGalat() === s.gambar) {
+            <p class="teks-redup gambar-status" role="alert">
+              Gambar gagal dimuat.
+              <button type="button" class="tombol tombol-garis" (click)="ulangiGambar(s.gambar)">Muat ulang gambar</button>
+            </p>
+          } @else if (!gambarTampil(s.gambar)) {
+            <p class="teks-redup gambar-status" role="status">Memuat gambar...</p>
+          }
         </div>
 
         @if (jenis() === 'TIU5') {

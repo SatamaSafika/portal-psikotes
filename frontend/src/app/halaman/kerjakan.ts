@@ -1,8 +1,9 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiPeserta, pesanGalat } from '../core/api.service';
 import { BUTIR_PER_SOAL_TIU6, CATATAN_ALAS_TIU6, LABEL_TES_PESERTA } from '../core/model';
 import { statusNomor, type StatusNomor } from '../core/navigasi';
+import { PemuatGambar } from '../core/pemuat-gambar';
 import { PengerjaanService } from '../core/pengerjaan.service';
 import { formatSisa } from '../core/waktu';
 import { KerjakanKoran } from '../koran/kerjakan-koran';
@@ -16,7 +17,7 @@ import { KerjakanKoran } from '../koran/kerjakan-koran';
   imports: [KerjakanKoran],
   templateUrl: './kerjakan.html',
 })
-export class Kerjakan implements OnInit {
+export class Kerjakan implements OnInit, OnDestroy {
   private readonly api = inject(ApiPeserta);
   private readonly pengerjaan = inject(PengerjaanService);
   private readonly router = inject(Router);
@@ -40,13 +41,32 @@ export class Kerjakan implements OnInit {
   protected readonly siap = signal(false);
   protected readonly galat = signal('');
 
+  /** Gambar soal diunduh sekali di awal, supaya pergantian soal langsung menampilkan gambarnya. */
+  private readonly pemuat = new PemuatGambar((nama) => this.api.gambarBlob(nama));
+  /** Nama gambar yang sudah selesai dimuat oleh elemen <img>. Gambar lain disembunyikan sampai termuat. */
+  protected readonly gambarTermuat = signal<string | null>(null);
+  /** Elemen <img> gagal memuat gambar (jalur cadangan tanpa blob). */
+  protected readonly gambarGalat = signal<string | null>(null);
+
   async ngOnInit(): Promise<void> {
     try {
       await this.pengerjaan.siapkanPengerjaan();
       this.siap.set(true);
+      if (this.jenis() !== 'KORAN') this.muatGambar();
     } catch (galat) {
       this.galat.set(pesanGalat(galat));
     }
+  }
+
+  ngOnDestroy(): void {
+    this.pemuat.tutup();
+  }
+
+  /** Gambar soal yang sedang dibuka lebih dulu, lalu soal-soal sesudahnya, lalu sisanya. */
+  private muatGambar(): void {
+    const daftar = this.soal().map((s) => s.gambar);
+    const i = Math.min(this.indeks(), Math.max(daftar.length - 1, 0));
+    this.pemuat.muat([...daftar.slice(i), ...daftar.slice(0, i)]);
   }
 
   /** Peringatan browser bila halaman ditutup saat masih ada jawaban yang belum tersimpan. */
@@ -55,8 +75,26 @@ export class Kerjakan implements OnInit {
     if (this.statusSimpan() !== 'tersimpan') e.preventDefault();
   }
 
-  protected gambar(nama: string): string {
-    return this.api.gambarUrl(nama);
+  /**
+   * Sumber gambar: URL blob bila sudah diunduh; bila unduhan awal gagal, alamat server seperti sebelumnya;
+   * null selama masih diunduh (template menampilkan "Memuat gambar...").
+   */
+  protected gambar(nama: string): string | null {
+    const st = this.pemuat.status(nama);
+    if (st === 'siap') return this.pemuat.url(nama);
+    if (st === 'gagal') return this.api.gambarUrl(nama);
+    return null;
+  }
+
+  /** Gambar ditampilkan hanya bila yang termuat di <img> adalah gambar soal yang sedang dibuka. */
+  protected gambarTampil(nama: string): boolean {
+    return this.gambarTermuat() === nama;
+  }
+
+  protected ulangiGambar(nama: string): void {
+    this.gambarGalat.set(null);
+    this.gambarTermuat.set(null);
+    this.pemuat.ulangi(nama);
   }
 
   /** Nomor jawaban: TIU 5 = nomor soal; TIU 6 = nomor datar (soal - 1) x 5 + butir. */
@@ -82,6 +120,7 @@ export class Kerjakan implements OnInit {
   protected ke(i: number): void {
     if (i >= 0 && i < this.soal().length) {
       this.indeks.set(i);
+      this.pemuat.dahulukan(this.soal()[i].gambar);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
