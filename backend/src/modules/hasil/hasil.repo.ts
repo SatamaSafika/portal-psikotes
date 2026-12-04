@@ -3,6 +3,7 @@
 import sql from 'mssql';
 import { ambilPool } from '../../db/pool.js';
 import type { BarisJawaban, HasilUjian } from '../skoring/koreksi.js';
+import type { Level } from '../level/level.js';
 import type { JenisTes } from '../token/undangan.js';
 
 const SELESAI = `Status IN ('DIKIRIM', 'WAKTU_HABIS')`;
@@ -131,6 +132,8 @@ export interface BarisHasil {
   nama_sesi: string;
   tanggal: string;
   jenis_tes: JenisTes;
+  /** Level jabatan dari baris ujian (db/14); baris lama dibaca OPERATOR. */
+  level: Level;
   mode: 'INDIVIDU' | 'KELOMPOK';
   /** Null untuk peserta kelompok. */
   email: string | null;
@@ -199,7 +202,7 @@ export async function daftarHasil(f: { jenis: JenisTes | null; sesiId: number | 
     .input('tanggal', sql.VarChar(10), f.tanggal)
     .query<BarisHasil>(
       `SELECT TOP (${BATAS_HASIL}) Id AS ujian_id, SesiId AS sesi_id, NamaSesi AS nama_sesi,
-              CONVERT(CHAR(10), Tanggal, 23) AS tanggal, JenisTes AS jenis_tes,
+              CONVERT(CHAR(10), Tanggal, 23) AS tanggal, JenisTes AS jenis_tes, COALESCE(Level, 'OPERATOR') AS level,
               CASE WHEN KelompokId IS NULL THEN 'INDIVIDU' ELSE 'KELOMPOK' END AS mode,
               Email AS email, Nama AS nama, Status AS status, CONVERT(VARCHAR(19), SelesaiPada, 120) AS selesai_pada,
               JumlahBenar AS jumlah_benar, JumlahSalah AS jumlah_salah, JumlahDijawab AS jumlah_dijawab,

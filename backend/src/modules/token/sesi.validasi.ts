@@ -1,7 +1,15 @@
 // Validasi masukan admin untuk sesi dan peserta. Fungsi murni, tanpa database.
+import { adalahKodeTes, adalahLevel, LEVEL, LEVEL_BAWAAN, type Level } from '../level/level.js';
 import type { JenisTes } from './undangan.js';
 
+/** Tes yang sudah tersedia di aplikasi. PAPI dan SJT menyusul (B-07, B-09). */
 export const DAFTAR_TES: JenisTes[] = ['TIU5', 'TIU6', 'KORAN'];
+
+/** Level sesi dari masukan admin. Tidak dikirim = level bawaan (form HC lama tetap jalan). */
+function validasiLevel(x: unknown): { level: Level | null; galat: string[] } {
+  if (x === undefined || x === null || x === '') return { level: LEVEL_BAWAAN, galat: [] };
+  return adalahLevel(x) ? { level: x, galat: [] } : { level: null, galat: [`level harus salah satu dari ${LEVEL.join(', ')}`] };
+}
 export const PESERTA_MAKS = 200;
 // Sengaja sempit: aman dipakai langsung di tautan mailto tanpa encode.
 const POLA_EMAIL = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
@@ -25,6 +33,8 @@ export interface JadwalTes {
 
 export interface SesiMasukan {
   nama_sesi: string;
+  /** Level jabatan sesi (ADR 0001). */
+  level: Level;
   /** Urut baku TIU5, TIU6, KORAN. */
   jadwal: JadwalTes[];
   peserta: PesertaMasukan[];
@@ -118,6 +128,8 @@ export function validasiNama(x: unknown): string | null {
 
 export interface SesiKelompokMasukan {
   nama_sesi: string;
+  /** Level jabatan sesi (ADR 0001). */
+  level: Level;
   kuota: number;
   email_penerima: string;
   /** 1 sampai 3 tes, urut baku. */
@@ -139,11 +151,13 @@ export function validasiSesiKelompok(data: unknown): { sesi: SesiKelompokMasukan
   const email = validasiPeserta([{ email: d.email_penerima }]).peserta[0]?.email;
   if (!email) galat.push('email_penerima tidak valid');
 
+  const lv = validasiLevel(d.level);
+  galat.push(...lv.galat);
   const j = validasiJadwal(d.jadwal);
   galat.push(...j.galat);
 
   if (galat.length > 0) return { sesi: null, galat };
-  return { sesi: { nama_sesi: nama, kuota: kuota as number, email_penerima: email!, jadwal: j.jadwal }, galat };
+  return { sesi: { nama_sesi: nama, level: lv.level!, kuota: kuota as number, email_penerima: email!, jadwal: j.jadwal }, galat };
 }
 
 /** Langkah 1 verifikasi: token apa saja (individu atau kelompok) dan tes yang dipilih. */
@@ -190,7 +204,7 @@ export function validasiJadwal(data: unknown): { jadwal: JadwalTes[]; galat: str
     const label = `jadwal ke-${i + 1}`;
     const tes = j?.tes as JenisTes;
     if (!DAFTAR_TES.includes(tes)) {
-      galat.push(`${label}: tes harus salah satu dari ${DAFTAR_TES.join(', ')}`);
+      galat.push(adalahKodeTes(tes) ? `${label}: tes ${tes} belum tersedia` : `${label}: tes harus salah satu dari ${DAFTAR_TES.join(', ')}`);
       return;
     }
     if (terlihat.has(tes)) {
@@ -232,11 +246,13 @@ export function validasiSesi(data: unknown): { sesi: SesiMasukan | null; galat: 
   const nama = typeof d.nama_sesi === 'string' ? d.nama_sesi.trim() : '';
   if (nama === '' || nama.length > 100) galat.push('nama_sesi wajib diisi, maksimal 100 karakter');
 
+  const lv = validasiLevel(d.level);
+  galat.push(...lv.galat);
   const j = validasiJadwal(d.jadwal);
   galat.push(...j.galat);
   const p = validasiPeserta(d.peserta);
   galat.push(...p.galat);
 
   if (galat.length > 0) return { sesi: null, galat };
-  return { sesi: { nama_sesi: nama, jadwal: j.jadwal, peserta: p.peserta }, galat };
+  return { sesi: { nama_sesi: nama, level: lv.level!, jadwal: j.jadwal, peserta: p.peserta }, galat };
 }

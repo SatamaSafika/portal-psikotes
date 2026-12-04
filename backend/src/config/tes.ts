@@ -1,9 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FOLDER_CONFIG } from './jalur.js';
+import { validasiKonfigurasiLevel, type KodeTes, type KonfigurasiLevel, type Level } from '../modules/level/level.js';
 
 export interface KonfigurasiTes {
   versi: string;
+  /** Urutan baku semua tes (B-03): KORAN, TIU5, TIU6, PAPI, SJT. */
+  urutan: KodeTes[];
+  /** Nomor tes yang dilihat peserta (Tes 1, 2, 3). */
+  nomor_peserta: Record<KodeTes, 1 | 2 | 3>;
+  /** Paket tes, slug landing, dan flag aktif per level jabatan. */
+  level: Record<Level, KonfigurasiLevel>;
   /** Versi bank soal yang dipakai untuk sesi baru, contoh "v1". */
   bank_aktif: string;
   pengerjaan: { toleransi_kirim_detik: number; toleransi_waktu_ms: number };
@@ -32,6 +39,7 @@ export function validasiTes(data: unknown): string[] {
     const nilai = d?.pengerjaan?.[k];
     if (!Number.isInteger(nilai) || (nilai as number) < 0) galat.push(`tes.json: pengerjaan.${k} harus bilangan bulat >= 0`);
   }
+  galat.push(...validasiKonfigurasiLevel(d));
   for (const [tes, kolom] of Object.entries(KOLOM)) {
     const bagian = (d?.tes as Record<string, Record<string, unknown>> | undefined)?.[tes];
     for (const k of kolom as string[]) {

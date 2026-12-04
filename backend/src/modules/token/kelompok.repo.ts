@@ -57,13 +57,14 @@ export async function buatSesiKelompok(
       .input('isi', sql.NVarChar(4000), template.isi)
       .input('admin', sql.Int, adminId)
       .input('email', sql.NVarChar(150), sesi.email_penerima)
+      .input('level', sql.VarChar(20), sesi.level)
       .query<{ id: number }>(
         `INSERT INTO dbo.HCIS_Psikotes_Sesi
            (NamaSesi, Tanggal, WaktuBuka, WaktuTutup, DaftarTes, BankVersi, TemplateSubjek, TemplateIsi,
-            DibuatOleh, Mode, EmailPenerima)
+            DibuatOleh, Mode, EmailPenerima, Level)
          OUTPUT inserted.Id AS id
          SELECT @nama, CAST(@tanggal AS DATE), CAST(@buka AS TIME(0)), CAST(@tutup AS TIME(0)), @tes, @bank,
-                @subjek, @isi, @admin, 'KELOMPOK', @email
+                @subjek, @isi, @admin, 'KELOMPOK', @email, @level
           WHERE CAST(@tanggal AS DATE) >= CAST(SYSDATETIME() AS DATE)`,
       );
     const sesiId = s.recordset[0]?.id;
@@ -265,10 +266,10 @@ export async function klaimKelompok(
        END;
        INSERT INTO dbo.HCIS_Psikotes_Ujian
          (NamaSesi, JenisTes, Tanggal, WaktuBuka, WaktuTutup, BankVersi, Email, Nama, TokenHash, Status,
-          BerlakuSampai, SesiId, KelompokId, SesiPesertaHash, SesiPesertaAktif, PersetujuanPada, PersetujuanVersi)
+          BerlakuSampai, SesiId, KelompokId, SesiPesertaHash, SesiPesertaAktif, PersetujuanPada, PersetujuanVersi, Level)
        OUTPUT inserted.Id AS id, inserted.JenisTes AS jenis_tes
        SELECT s.NamaSesi, k.JenisTes, k.Tanggal, k.WaktuBuka, k.WaktuTutup, s.BankVersi, @email, @nama, NULL, 'BERJALAN',
-              ${TUTUP_K}, s.Id, k.Id, @sesiHash, SYSDATETIME(), SYSDATETIME(), @versi
+              ${TUTUP_K}, s.Id, k.Id, @sesiHash, SYSDATETIME(), SYSDATETIME(), @versi, s.Level
          FROM dbo.HCIS_Psikotes_Kelompok k
          JOIN dbo.HCIS_Psikotes_Sesi s ON s.Id = k.SesiId
         WHERE k.Id = (SELECT id FROM @klaim);

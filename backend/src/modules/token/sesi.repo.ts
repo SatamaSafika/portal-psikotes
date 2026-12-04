@@ -4,6 +4,7 @@
 // Kolom database PascalCase (db/11); hasil query di-alias ke snake_case supaya tipe dan API tidak berubah.
 import sql from 'mssql';
 import { ambilPool } from '../../db/pool.js';
+import type { Level } from '../level/level.js';
 import type { JadwalTes } from './sesi.validasi.js';
 import type { JenisTes, Template } from './undangan.js';
 
@@ -20,6 +21,7 @@ export interface BarisUjianBaru {
 /** Data baris sesi. tanggal dan waktu_* hanya ringkasan hari pertama; jadwal sebenarnya per token. */
 export interface SesiBaru {
   nama_sesi: string;
+  level: Level;
   tanggal: string;
   waktu_buka: string;
   waktu_tutup: string;
@@ -36,6 +38,8 @@ export interface SesiRingkas {
   bank_versi: string;
   /** INDIVIDU atau KELOMPOK (db/09). */
   mode: 'INDIVIDU' | 'KELOMPOK';
+  /** Level jabatan sesi (db/14). */
+  level: Level;
 }
 
 export interface SesiDetail extends SesiRingkas {
@@ -77,7 +81,7 @@ export interface UjianAdmin {
 // Kolom sesi sebagai teks: tanggal YYYY-MM-DD, jam HH:MM.
 const KOLOM_SESI = `s.Id AS id, s.NamaSesi AS nama_sesi, CONVERT(CHAR(10), s.Tanggal, 23) AS tanggal,
   CONVERT(CHAR(5), s.WaktuBuka, 108) AS waktu_buka, CONVERT(CHAR(5), s.WaktuTutup, 108) AS waktu_tutup,
-  s.DaftarTes AS daftar_tes, s.BankVersi AS bank_versi, s.Mode AS mode`;
+  s.DaftarTes AS daftar_tes, s.BankVersi AS bank_versi, s.Mode AS mode, s.Level AS level`;
 
 /** Kode galat SQL Server untuk pelanggaran UNIQUE. */
 export function galatUnik(galat: unknown): boolean {
@@ -101,13 +105,13 @@ async function sisipkanUjian(tx: sql.Transaction, sesiId: number, baris: BarisUj
       .input('sandi', sql.VarChar(100), b.tokenSandi)
       .query<{ id: number }>(
         `INSERT INTO dbo.HCIS_Psikotes_Ujian
-           (NamaSesi, JenisTes, Tanggal, WaktuBuka, WaktuTutup, BankVersi, Email, Nama, TokenHash, TokenSandi, BerlakuSampai, SesiId)
+           (NamaSesi, JenisTes, Tanggal, WaktuBuka, WaktuTutup, BankVersi, Email, Nama, TokenHash, TokenSandi, BerlakuSampai, SesiId, Level)
          OUTPUT inserted.Id AS id
          SELECT s.NamaSesi, @tes, CAST(@tanggal AS DATE), CAST(@buka AS TIME(0)), CAST(@tutup AS TIME(0)),
                 s.BankVersi, @email, @nama, @hash, @sandi,
                 DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00:00' AS TIME(0)), CAST(@tutup AS TIME(0))),
                         CAST(CAST(@tanggal AS DATE) AS DATETIME2(0))),
-                s.Id
+                s.Id, s.Level
            FROM dbo.HCIS_Psikotes_Sesi s
           WHERE s.Id = @sesiId`,
       );
@@ -152,11 +156,12 @@ export function buatSesi(
       .input('subjek', sql.NVarChar(200), template.subjek)
       .input('isi', sql.NVarChar(4000), template.isi)
       .input('admin', sql.Int, adminId)
+      .input('level', sql.VarChar(20), sesi.level)
       .query<{ id: number }>(
         `INSERT INTO dbo.HCIS_Psikotes_Sesi
-           (NamaSesi, Tanggal, WaktuBuka, WaktuTutup, DaftarTes, BankVersi, TemplateSubjek, TemplateIsi, DibuatOleh)
+           (NamaSesi, Tanggal, WaktuBuka, WaktuTutup, DaftarTes, BankVersi, TemplateSubjek, TemplateIsi, DibuatOleh, Level)
          OUTPUT inserted.Id AS id
-         SELECT @nama, CAST(@tanggal AS DATE), CAST(@buka AS TIME(0)), CAST(@tutup AS TIME(0)), @tes, @bank, @subjek, @isi, @admin
+         SELECT @nama, CAST(@tanggal AS DATE), CAST(@buka AS TIME(0)), CAST(@tutup AS TIME(0)), @tes, @bank, @subjek, @isi, @admin, @level
           WHERE CAST(@tanggal AS DATE) >= CAST(SYSDATETIME() AS DATE)`,
       );
     const sesiId = hasil.recordset[0]?.id;
@@ -184,7 +189,7 @@ export async function daftarSesi(): Promise<(SesiRingkas & Record<string, number
             SUM(CASE WHEN u.Status = 'DICABUT' THEN 1 ELSE 0 END) AS dicabut
        FROM dbo.HCIS_Psikotes_Sesi s
        LEFT JOIN dbo.HCIS_Psikotes_Ujian u ON u.SesiId = s.Id
-      GROUP BY s.Id, s.NamaSesi, s.Tanggal, s.WaktuBuka, s.WaktuTutup, s.DaftarTes, s.BankVersi, s.Mode
+      GROUP BY s.Id, s.NamaSesi, s.Tanggal, s.WaktuBuka, s.WaktuTutup, s.DaftarTes, s.BankVersi, s.Mode, s.Level
       ORDER BY s.Tanggal DESC, s.Id DESC`,
   );
   return hasil.recordset;

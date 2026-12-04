@@ -1,7 +1,7 @@
 // Semua data di sini DUMMY dan dibuat di dalam tes. Tidak membaca materi_rahasia atau backend/bank.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { KonfigurasiTes } from '../src/config/tes.js';
+import { muatTes, type KonfigurasiTes } from '../src/config/tes.js';
 import { jalurGambar, soalPublik, type BankTermuat } from '../src/modules/tes/bank.js';
 import type { LajurKoran } from '../src/modules/tes/bank.types.js';
 import {
@@ -14,9 +14,14 @@ import {
 } from '../src/modules/tes/bank.validasi.js';
 
 // Susunan kecil supaya tes mudah dibaca.
+// Bagian level (B-03) tidak dipakai tes bank; ambil dari tes.json supaya tipenya lengkap.
+const { urutan, nomor_peserta, level } = muatTes();
 const KONFIG: KonfigurasiTes = {
   versi: 'uji',
   bank_aktif: 'v1',
+  urutan,
+  nomor_peserta,
+  level,
   pengerjaan: { toleransi_kirim_detik: 5, toleransi_waktu_ms: 1000 },
   tes: {
     TIU5: { jumlah_soal: 3, jumlah_latihan: 2, jumlah_pilihan: 5 },

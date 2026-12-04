@@ -3,6 +3,7 @@
 import type { KonfigurasiAplikasi } from '../../config/env.js';
 import { bukaToken, sandiToken } from '../../lib/sandi-token.js';
 import { muatTes } from '../../config/tes.js';
+import { periksaPaket, type Level } from '../level/level.js';
 import { muatBank } from '../tes/bank.js';
 import { daftarKelompokSesi } from './kelompok.repo.js';
 import * as repo from './sesi.repo.js';
@@ -18,6 +19,12 @@ export class GalatPermintaan extends Error {
   ) {
     super(message);
   }
+}
+
+/** Level aktif dan semua tes termasuk paket level itu serta sudah tersedia (ADR 0001). Dipakai juga sesi serentak. */
+export function periksaPaketSesi(level: Level, jadwal: readonly JadwalTes[]): void {
+  const galat = periksaPaket(muatTes(), level, jadwal.map((j) => j.tes), DAFTAR_TES);
+  if (galat.length > 0) throw new GalatPermintaan(400, galat.join('; '));
 }
 
 /** Satu token beserta jadwal tesnya. */
@@ -75,6 +82,7 @@ export async function buatSesi(
   adminId: number,
   konfig: KonfigurasiAplikasi,
 ): Promise<{ sesi_id: number; undangan: UndanganPeserta[] }> {
+  periksaPaketSesi(sesi.level, sesi.jadwal);
   const bankVersi = muatTes().bank_aktif;
   // Bank harus valid sebelum sesi dibuat, supaya peserta tidak mendapat token untuk bank rusak.
   await muatBank(bankVersi);
@@ -84,7 +92,7 @@ export async function buatSesi(
   let hasil;
   try {
     hasil = await repo.buatSesi(
-      { nama_sesi: sesi.nama_sesi, ...ringkasJadwal(sesi.jadwal), daftar_tes: sesi.jadwal.map((j) => j.tes).join(',') },
+      { nama_sesi: sesi.nama_sesi, level: sesi.level, ...ringkasJadwal(sesi.jadwal), daftar_tes: sesi.jadwal.map((j) => j.tes).join(',') },
       tpl,
       bankVersi,
       adminId,

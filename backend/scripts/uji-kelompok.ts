@@ -55,6 +55,7 @@ async function main(): Promise<void> {
   const sesi = await repo.buatSesiKelompok(
     {
       nama_sesi: `Uji Kuota ${now.toISOString().slice(0, 19)}`,
+      level: 'OPERATOR',
       kuota: 50,
       email_penerima: 'panitia@contoh.test',
       jadwal,

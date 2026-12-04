@@ -2,7 +2,7 @@
    Database BA (dipakai bersama), skema dbo, prefix HCIS_Psikotes_.
    Aman dijalankan ulang. Tidak ada DROP, hanya menyentuh dbo.HCIS_Psikotes_Jawaban.
    waktu_ms = milidetik sejak tes dimulai, dicatat browser dan divalidasi server.
-   Hanya terisi untuk Koran (bahan tracking 22 interval x 20 detik); NULL untuk TIU 5 dan TIU 6.
+   Hanya terisi untuk Koran (bahan tracking 22 interval x 26 detik, revisi HC 5 November 2026); NULL untuk TIU 5 dan TIU 6.
    Ikut terhapus bersama jawaban mentah (retensi 3 bulan). */
 
 USE BA;
