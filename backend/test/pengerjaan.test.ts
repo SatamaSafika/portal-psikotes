@@ -125,6 +125,28 @@ test('Koran: tidak bisa melewati kotak terakhir', () => {
   assert.match(validasiKoran([baris(989, 9500)], ctx).galat[0], /sudah terisi/);
 });
 
+test('Koran (B-18): setiap penolakan membawa kode sesuai penyebabnya', () => {
+  const lanjut = { ...CTX, terakhir: { nomor: 5, waktu_ms: 4000 } };
+  const kode = (data: unknown, ctx = CTX) => validasiKoran(data, ctx).kode;
+  // Urutan: melompat, mengulang, atau kiriman lama yang ternyata sudah tersimpan.
+  assert.equal(kode([baris(7, 5000)], lanjut), 'KORAN_SEQUENCE_CONFLICT');
+  assert.equal(kode([baris(5, 5000)], lanjut), 'KORAN_SEQUENCE_CONFLICT');
+  // Jam browser mendahului jam server: akan diterima begitu waktu server menyusul.
+  assert.equal(kode([baris(1, 11_001)]), 'KORAN_TIME_AHEAD');
+  // Semua kotak sudah terisi.
+  assert.equal(kode([baris(989, 9500)], { ...CTX, terakhir: { nomor: 988, waktu_ms: 9000 } }), 'KORAN_COMPLETE');
+  // Pada atau setelah durasi: tidak dihitung sesuai aturan.
+  assert.equal(kode([baris(1, 440_000)], { ...CTX, berjalanMs: 445_000 }), 'KORAN_AFTER_DURATION');
+  // Bentuk salah atau waktu mundur.
+  assert.equal(kode([]), 'KORAN_INVALID');
+  assert.equal(kode('bukan daftar'), 'KORAN_INVALID');
+  assert.equal(kode([baris(1, 500, 'x')]), 'KORAN_INVALID');
+  assert.equal(kode([baris(1, -1)]), 'KORAN_INVALID');
+  assert.equal(kode([baris(1, 900), baris(2, 800)]), 'KORAN_INVALID');
+  // Diterima: tanpa kode.
+  assert.equal(kode([baris(1, 800)]), undefined);
+});
+
 // ---------- gambar ----------
 
 test('gambar: hanya milik jenis tes sendiri, soal hanya saat mengerjakan', () => {

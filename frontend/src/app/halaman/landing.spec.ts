@@ -198,4 +198,57 @@ describe('layar awal dan route peserta', () => {
     await pindah;
     expect(url()).toBe('/operator');
   });
+
+  // ---------- B-18: gangguan server bukan "sesi hilang" ----------
+
+  async function bukaTes(alamat: string, galat: { status: number; jaringan?: boolean }): Promise<void> {
+    const pindah = harness.navigateByUrl(alamat);
+    const r = await vi.waitFor(() => TestBed.inject(HttpTestingController).expectOne('/api/peserta/saya'));
+    if (galat.jaringan) r.error(new ProgressEvent('error'));
+    else r.flush(null, { status: galat.status, statusText: 'Galat' });
+    await pindah;
+    await harness.fixture.whenStable();
+  }
+
+  it('server gangguan (503) saat membuka halaman tes: halaman gangguan, Coba lagi ke halaman yang sama', async () => {
+    await bukaTes('/tes/kerjakan', { status: 503 });
+    expect(url()).toBe('/gangguan?kembali=%2Ftes%2Fkerjakan&status=503');
+    expect(akar().querySelector('h1')?.textContent).toContain('Layanan sedang terganggu');
+    expect(akar().textContent).toContain('Sesi tes Anda tidak hilang');
+    expect(tautan()).toEqual(['/tes/kerjakan', '/operator']);
+  });
+
+  it('koneksi putus saat membuka halaman tes: pesan koneksi, bukan kembali ke landing', async () => {
+    await bukaTes('/tes/instruksi', { status: 0, jaringan: true });
+    expect(url()).toBe('/gangguan?kembali=%2Ftes%2Finstruksi&status=0');
+    expect(akar().querySelector('h1')?.textContent).toContain('Koneksi terputus');
+  });
+
+  it('terlalu banyak permintaan (429): halaman gangguan dengan pesan tunggu sebentar', async () => {
+    await bukaTes('/tes/instruksi', { status: 429 });
+    expect(akar().textContent).toContain('Terlalu banyak permintaan');
+  });
+
+  it('halaman gangguan menolak alamat Coba lagi di luar halaman tes', async () => {
+    await buka('/gangguan?kembali=https:%2F%2Fcontoh.test&status=500');
+    expect(tautan()[0]).toBe('/tes');
+    await buka('/gangguan?kembali=%2Fadmin&status=500');
+    expect(tautan()[0]).toBe('/tes');
+  });
+
+  it('halaman selesai: "telah tersimpan" hanya bila semua jawaban tersimpan', async () => {
+    await buka('/selesai?alasan=waktu');
+    expect(akar().textContent).toContain('Jawaban Anda telah dikirim otomatis');
+    expect(akar().textContent).toContain('Jawaban Anda telah tersimpan');
+
+    await buka('/selesai?alasan=waktu&tertunda=1');
+    expect(akar().textContent).toContain('Sebagian jawaban terakhir tidak sempat tersimpan karena koneksi terputus');
+    expect(akar().textContent).toContain('Jawaban yang sudah tersimpan tetap dinilai');
+    expect(akar().textContent).not.toContain('telah tersimpan');
+
+    await buka('/selesai?tertunda=1');
+    expect(akar().querySelector('h1')?.textContent).toContain('Tes selesai');
+    expect(akar().textContent).toContain('Sebagian jawaban terakhir tidak dapat disimpan');
+    expect(akar().textContent).not.toContain('telah tersimpan');
+  });
 });

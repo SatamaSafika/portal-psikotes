@@ -4,7 +4,7 @@
 // Kolom database PascalCase (db/11); hasil query di-alias ke snake_case supaya tipe dan API tidak berubah.
 import sql from 'mssql';
 import { ambilPool } from '../../db/pool.js';
-import type { JawabanKoran, JawabanTiu, KonteksKoran } from './pengerjaan.validasi.js';
+import type { HasilValidasiKoran, JawabanTiu, KodeTolakKoran, KonteksKoran } from './pengerjaan.validasi.js';
 
 /** Pengerjaan masih menerima jawaban: sudah mulai, BERJALAN, dan belum lewat BatasSelesai + toleransi. */
 const MASIH_BERJALAN = `Status = 'BERJALAN' AND MulaiPada IS NOT NULL
@@ -97,7 +97,7 @@ export async function simpanTiu(id: number, toleransiDetik: number, jawaban: Jaw
 
 export type HasilKoran =
   | { status: 'tutup' }
-  | { status: 'tolak'; galat: string[] }
+  | { status: 'tolak'; galat: string[]; kode: KodeTolakKoran }
   | { status: 'ok'; nomor_terakhir: number };
 
 /**
@@ -107,10 +107,13 @@ export type HasilKoran =
 export async function simpanKoran(
   id: number,
   toleransiDetik: number,
-  periksa: (ctx: Pick<KonteksKoran, 'terakhir' | 'berjalanMs'>) => { jawaban: JawabanKoran[]; galat: string[] },
+  periksa: (ctx: Pick<KonteksKoran, 'terakhir' | 'berjalanMs'>) => HasilValidasiKoran,
 ): Promise<HasilKoran> {
   class Tolak extends Error {
-    constructor(public readonly galat: string[]) {
+    constructor(
+      public readonly galat: string[],
+      public readonly kode: KodeTolakKoran,
+    ) {
       super('tolak');
     }
   }
@@ -124,7 +127,7 @@ export async function simpanKoran(
         );
       const t = akhir.recordset[0];
       const v = periksa({ terakhir: t ? { nomor: t.nomor, waktu_ms: t.waktu_ms ?? 0 } : null, berjalanMs });
-      if (v.galat.length > 0) throw new Tolak(v.galat);
+      if (v.galat.length > 0) throw new Tolak(v.galat, v.kode ?? 'KORAN_INVALID');
       for (const j of v.jawaban) {
         await new sql.Request(tx)
           .input('id', sql.Int, id)
@@ -137,7 +140,7 @@ export async function simpanKoran(
     });
     return hasil === null ? { status: 'tutup' } : { status: 'ok', nomor_terakhir: hasil };
   } catch (galat) {
-    if (galat instanceof Tolak) return { status: 'tolak', galat: galat.galat };
+    if (galat instanceof Tolak) return { status: 'tolak', galat: galat.galat, kode: galat.kode };
     throw galat;
   }
 }

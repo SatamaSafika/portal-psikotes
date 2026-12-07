@@ -89,13 +89,38 @@ export interface KonteksKoran {
 }
 
 /**
+ * Kode penolakan kiriman Koran (B-18, D-16). Dikirim ke browser bersama pesan supaya browser bereaksi sesuai
+ * penyebabnya, bukan menganggap semua 400 sebagai salah urutan:
+ * - KORAN_SEQUENCE_CONFLICT: nomor tidak melanjutkan jawaban terakhir (mis. kiriman sebelumnya ternyata sudah masuk).
+ * - KORAN_TIME_AHEAD: waktu_ms mendahului jam server; akan diterima begitu waktu server menyusul.
+ * - KORAN_COMPLETE: semua kotak sudah terisi.
+ * - KORAN_AFTER_DURATION: waktu_ms pada atau setelah durasi tes; jawaban itu memang tidak dihitung.
+ * - KORAN_INVALID: bentuk kiriman salah atau waktu mundur (tidak terjadi dari portal yang benar).
+ */
+export type KodeTolakKoran =
+  | 'KORAN_SEQUENCE_CONFLICT'
+  | 'KORAN_TIME_AHEAD'
+  | 'KORAN_COMPLETE'
+  | 'KORAN_AFTER_DURATION'
+  | 'KORAN_INVALID';
+
+export interface HasilValidasiKoran {
+  jawaban: JawabanKoran[];
+  galat: string[];
+  /** Ada bila ditolak. */
+  kode?: KodeTolakKoran;
+}
+
+const tolakKoran = (kode: KodeTolakKoran, pesan: string): HasilValidasiKoran => ({ jawaban: [], galat: [pesan], kode });
+
+/**
  * Koran ketat satu per satu: kiriman harus melanjutkan tepat dari nomor terakhir, tanpa celah,
  * setiap kotak satu digit, waktu tidak mundur, di bawah durasi, dan tidak mendahului jam server.
  * Satu pelanggaran menolak seluruh kiriman.
  */
-export function validasiKoran(data: unknown, ctx: KonteksKoran): { jawaban: JawabanKoran[]; galat: string[] } {
+export function validasiKoran(data: unknown, ctx: KonteksKoran): HasilValidasiKoran {
   if (!Array.isArray(data) || data.length === 0 || data.length > KIRIMAN_KORAN_MAKS) {
-    return { jawaban: [], galat: [`jawaban harus berisi 1 sampai ${KIRIMAN_KORAN_MAKS} baris`] };
+    return tolakKoran('KORAN_INVALID', `jawaban harus berisi 1 sampai ${KIRIMAN_KORAN_MAKS} baris`);
   }
   const jawaban: JawabanKoran[] = [];
   let nomorBerikut = (ctx.terakhir?.nomor ?? 0) + 1;
@@ -106,20 +131,20 @@ export function validasiKoran(data: unknown, ctx: KonteksKoran): { jawaban: Jawa
     const b = data[i] as { nomor?: unknown; jawaban?: unknown; waktu_ms?: unknown } | null;
     const label = `baris ke-${i + 1}`;
     if (b?.nomor !== nomorBerikut) {
-      return { jawaban: [], galat: [`${label}: nomor harus ${nomorBerikut} (berurutan, tidak melompat, tidak mengubah)`] };
+      return tolakKoran('KORAN_SEQUENCE_CONFLICT', `${label}: nomor harus ${nomorBerikut} (berurutan, tidak melompat, tidak mengubah)`);
     }
-    if (nomorBerikut > ctx.maksNomor) return { jawaban: [], galat: [`${label}: semua ${ctx.maksNomor} kotak sudah terisi`] };
+    if (nomorBerikut > ctx.maksNomor) return tolakKoran('KORAN_COMPLETE', `${label}: semua ${ctx.maksNomor} kotak sudah terisi`);
 
     const isi = typeof b.jawaban === 'number' ? String(b.jawaban) : b.jawaban;
     if (typeof isi !== 'string' || !/^[0-9]$/.test(isi)) {
-      return { jawaban: [], galat: [`${label}: jawaban harus satu digit 0 sampai 9`] };
+      return tolakKoran('KORAN_INVALID', `${label}: jawaban harus satu digit 0 sampai 9`);
     }
     const w = b.waktu_ms;
-    if (!Number.isInteger(w) || (w as number) < 0) return { jawaban: [], galat: [`${label}: waktu_ms harus bilangan bulat >= 0`] };
+    if (!Number.isInteger(w) || (w as number) < 0) return tolakKoran('KORAN_INVALID', `${label}: waktu_ms harus bilangan bulat >= 0`);
     const waktu = w as number;
-    if (waktu < waktuSebelum) return { jawaban: [], galat: [`${label}: waktu_ms mundur`] };
-    if (waktu >= ctx.durasiMs) return { jawaban: [], galat: [`${label}: waktu_ms melewati durasi tes`] };
-    if (waktu > batasServer) return { jawaban: [], galat: [`${label}: waktu_ms mendahului waktu server`] };
+    if (waktu < waktuSebelum) return tolakKoran('KORAN_INVALID', `${label}: waktu_ms mundur`);
+    if (waktu >= ctx.durasiMs) return tolakKoran('KORAN_AFTER_DURATION', `${label}: waktu_ms melewati durasi tes`);
+    if (waktu > batasServer) return tolakKoran('KORAN_TIME_AHEAD', `${label}: waktu_ms mendahului waktu server`);
 
     jawaban.push({ nomor: nomorBerikut, jawaban: isi, waktu_ms: waktu });
     nomorBerikut++;

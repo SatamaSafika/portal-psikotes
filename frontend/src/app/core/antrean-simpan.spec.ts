@@ -49,6 +49,27 @@ describe('antrean simpan otomatis', () => {
     expect(kiriman).toEqual([[{ nomor: 1, jawaban: '2' }]]);
   });
 
+  it('B-18: penolakan permanen (400) tidak dicoba ulang selamanya; jawaban tetap tercatat tertunda', async () => {
+    let percobaan = 0;
+    const a = new AntreanSimpan(
+      async () => {
+        percobaan++;
+        throw new Error('400');
+      },
+      800,
+      3000,
+      () => true,
+    );
+    a.tandai(1, '3');
+    expect(await a.kosongkan()).toBe(false);
+    expect(a.ditolakPermanen).toBe(true);
+    expect(a.status()).toBe('gagal');
+    a.tandai(2, '4');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(percobaan).toBe(1);
+    expect(a.adaTertunda).toBe(true);
+  });
+
   it('kosongkan langsung mengirim tanpa menunggu jeda; berhenti menolak perubahan baru', async () => {
     const kiriman: JawabanTersimpan[][] = [];
     const a = new AntreanSimpan(async (k) => void kiriman.push(k), 800);

@@ -1,14 +1,29 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AntreanSimpan, type StatusSimpan } from './antrean-simpan';
-import { ApiPeserta, statusGalat } from './api.service';
-import { AntreanKoran, JamKoran, SusunanKoran, type SoalKoran } from './koran';
+import { ApiPeserta, kodeGalat, statusGalat } from './api.service';
+import { AntreanKoran, JamKoran, reaksiTolakKoran, SusunanKoran, type SoalKoran } from './koran';
 import type { DataLatihan, InfoUjian, SoalPublik } from './model';
 import { ingatLevel } from './level-peserta';
 import { TesSelesai } from './tes-selesai';
 import { HitungMundur } from './waktu';
 
 const SINKRON_MS = 30_000;
+
+/**
+ * Saat waktu habis, sisa jawaban dicoba disimpan beberapa kali lagi. Server masih menerima jawaban
+ * toleransi_kirim_detik (5 detik) setelah batas, jadi seluruh percobaan harus selesai di bawah itu (B-18).
+ */
+export const PERCOBAAN_SIMPAN_WAKTU_HABIS = 3;
+export const JEDA_SIMPAN_WAKTU_HABIS_MS = 1000;
+
+const jeda = (ms: number): Promise<void> => new Promise((selesai) => setTimeout(selesai, ms));
+
+/** Antrean simpan TIU atau Koran, sejauh yang dibutuhkan saat menutup pengerjaan. */
+interface AntreanTutup {
+  kosongkan(): Promise<boolean>;
+  readonly ditolakPermanen: boolean;
+}
 
 /**
  * Keadaan satu ujian peserta (satu token = satu tes): info dari server, soal, jawaban,
@@ -47,14 +62,20 @@ export class PengerjaanService {
   private menutup = false;
 
   private antreanTiuBaru(): AntreanSimpan {
-    return new AntreanSimpan(async (kiriman) => {
-      try {
-        await this.api.simpanJawaban(kiriman);
-      } catch (galat) {
-        this.tanganiGalatSimpan(galat);
-        throw galat;
-      }
-    });
+    return new AntreanSimpan(
+      async (kiriman) => {
+        try {
+          await this.api.simpanJawaban(kiriman);
+        } catch (galat) {
+          this.tanganiGalatSimpan(galat);
+          throw galat;
+        }
+      },
+      undefined,
+      undefined,
+      // 400 "Jawaban tidak valid" tidak akan pernah diterima: jangan mengulang selamanya (B-18).
+      (galat) => statusGalat(galat) === 400,
+    );
   }
 
   private antreanKoranBaru(): AntreanKoran {
@@ -64,10 +85,13 @@ export class PengerjaanService {
           await this.api.simpanKoran(kiriman);
         } catch (galat) {
           this.tanganiGalatSimpan(galat);
+          // Jam browser mendahului jam server: samakan jam sekarang, kiriman dicoba lagi oleh antrean.
+          if (kodeGalat(galat) === 'KORAN_TIME_AHEAD') this.sinkronInfo();
           throw galat;
         }
       },
-      (galat) => statusGalat(galat) === 400,
+      // Reaksi mengikuti kode penolakan server, bukan semua 400 dianggap salah urutan (B-18).
+      (galat) => reaksiTolakKoran(statusGalat(galat), kodeGalat(galat)),
       async () => {
         const { jawaban } = await this.api.jawaban();
         return jawaban.reduce((m, j) => Math.max(m, j.nomor), 0);
@@ -182,15 +206,18 @@ export class PengerjaanService {
       this.sisaDetik.set(sisa);
       if (sisa === 0) void this.selesai('waktu');
     }, 250);
-    this.sinkron = setInterval(() => {
-      this.api.saya().then(
-        (info) => this.terimaInfo(info),
-        (galat) => {
-          // Sesi sudah ditutup server (mis. waktu habis lebih dulu di server).
-          if (statusGalat(galat) === 401) void this.selesai('waktu');
-        },
-      );
-    }, SINKRON_MS);
+    this.sinkron = setInterval(() => this.sinkronInfo(), SINKRON_MS);
+  }
+
+  /** Samakan info dan jam dengan server. Galat lain diabaikan (dicoba lagi di sinkron berikutnya). */
+  private sinkronInfo(): void {
+    this.api.saya().then(
+      (info) => this.terimaInfo(info),
+      (galat) => {
+        // Sesi sudah ditutup server (mis. waktu habis lebih dulu di server).
+        if (statusGalat(galat) === 401) void this.selesai('waktu');
+      },
+    );
   }
 
   private hentikanWaktu(): void {
@@ -200,17 +227,38 @@ export class PengerjaanService {
   }
 
   /**
+   * Saat waktu habis: coba simpan sisa jawaban beberapa kali lagi selama server masih menerima (toleransi
+   * kirim). Berhenti lebih awal bila server menolak secara permanen. true bila semua tersimpan.
+   */
+  private async simpanSisaSaatWaktuHabis(antrean: AntreanTutup): Promise<boolean> {
+    for (let i = 0; i < PERCOBAAN_SIMPAN_WAKTU_HABIS; i++) {
+      if (i > 0) await jeda(JEDA_SIMPAN_WAKTU_HABIS_MS);
+      if (await antrean.kosongkan()) return true;
+      if (antrean.ditolakPermanen) return false;
+    }
+    return false;
+  }
+
+  /**
    * Menutup pengerjaan: simpan sisa jawaban, kirim, lalu ke halaman selesai.
-   * Saat waktu habis, kegagalan kirim diabaikan: server tetap menutup ujian otomatis.
+   * - Kirim manual: hanya bila semua jawaban tersimpan (jaringan putus: peserta mencoba lagi). Bila server menolak
+   *   sisa jawaban secara permanen, kirim tetap diizinkan supaya peserta tidak terkunci.
+   * - Waktu habis: sisa jawaban dicoba disimpan beberapa kali lagi; kegagalan kirim diabaikan karena server tetap
+   *   menutup ujian otomatis.
+   * Bila ada jawaban yang tidak tersimpan, halaman selesai diberi tahu (?tertunda=1) supaya tidak menulis
+   * "Jawaban Anda telah tersimpan" (B-18).
    */
   private async selesai(alasan: 'kirim' | 'waktu'): Promise<void> {
     if (this.menutup) return;
     this.menutup = true;
     this.hentikanWaktu();
+    const antrean: AntreanTutup = this.antreanKoran() ?? this.antreanTiu();
+    let tersimpan = false;
     try {
-      const tersimpan = await (this.antreanKoran() ?? this.antreanTiu()).kosongkan();
-      // Kirim manual hanya bila semua jawaban sudah tersimpan; saat waktu habis, kirim apa adanya.
-      if (!tersimpan && alasan === 'kirim') throw new Error('Sebagian jawaban belum tersimpan. Periksa koneksi lalu coba lagi.');
+      tersimpan = alasan === 'waktu' ? await this.simpanSisaSaatWaktuHabis(antrean) : await antrean.kosongkan();
+      if (!tersimpan && alasan === 'kirim' && !antrean.ditolakPermanen) {
+        throw new Error('Sebagian jawaban belum tersimpan. Periksa koneksi lalu coba lagi.');
+      }
       await this.api.kirim();
     } catch (galat) {
       if (alasan === 'kirim' && statusGalat(galat) !== 409 && statusGalat(galat) !== 401) {
@@ -228,7 +276,10 @@ export class PengerjaanService {
       ingatLevel(info.level);
     }
     this.reset();
-    await this.router.navigate(['/selesai'], { queryParams: alasan === 'waktu' ? { alasan: 'waktu' } : {} });
+    const queryParams: Record<string, string> = {};
+    if (alasan === 'waktu') queryParams['alasan'] = 'waktu';
+    if (!tersimpan) queryParams['tertunda'] = '1';
+    await this.router.navigate(['/selesai'], { queryParams });
   }
 
   private reset(): void {

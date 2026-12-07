@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { AntreanKoran, JamKoran, SusunanKoran, saringDigit, type JawabanKoran } from './koran';
+import { AntreanKoran, JamKoran, reaksiTolakKoran, SusunanKoran, saringDigit, type JawabanKoran } from './koran';
 import { LATIHAN_KORAN, kunciKoran } from '../koran/latihan';
 
 // Susunan dari server (sama dengan tes.json saat ini): 13 halaman x 4 lajur x 20 angka.
@@ -80,7 +80,7 @@ describe('antrean Koran', () => {
 
   it('mengirim berurutan setelah jeda atau setelah 20 jawaban', async () => {
     const kiriman: number[][] = [];
-    const a = new AntreanKoran(async (k) => void kiriman.push(k.map((x) => x.nomor)), () => false, async () => 0, 2000, 3);
+    const a = new AntreanKoran(async (k) => void kiriman.push(k.map((x) => x.nomor)), () => null, async () => 0, 2000, 3);
     a.tambah(j(1));
     a.tambah(j(2));
     expect(kiriman).toEqual([]);
@@ -99,7 +99,7 @@ describe('antrean Koran', () => {
     const a = new AntreanKoran(async (k) => {
       if (gagal) throw new Error('jaringan');
       kiriman.push(k.map((x) => x.nomor));
-    }, () => false, async () => 0, 2000, 20, 3000);
+    }, () => null, async () => 0, 2000, 20, 3000);
     a.tambah(j(1));
     await vi.advanceTimersByTimeAsync(2000);
     expect(a.status()).toBe('gagal');
@@ -119,7 +119,7 @@ describe('antrean Koran', () => {
         kiriman.push(k.map((x) => x.nomor));
         server.terakhir = k[k.length - 1].nomor;
       },
-      (g) => g instanceof HttpErrorResponse && g.status === 400,
+      reaksi,
       async () => server.terakhir,
     );
     a.tambah(j(1));
@@ -128,6 +128,70 @@ describe('antrean Koran', () => {
     expect(await a.kosongkan()).toBe(true);
     expect(kiriman).toEqual([[3]]);
     expect(server.terakhir).toBe(3);
+  });
+
+  // ---------- B-18: reaksi mengikuti kode penolakan server ----------
+
+  const reaksi = (g: unknown) =>
+    reaksiTolakKoran(g instanceof HttpErrorResponse ? g.status : 0, (g as HttpErrorResponse)?.error?.kode ?? null);
+  const tolak = (kode?: string) => new HttpErrorResponse({ status: 400, error: { pesan: 'Jawaban ditolak', galat: ['x'], ...(kode ? { kode } : {}) } });
+
+  it('pemetaan kode: urutan dicocokkan, jam mendahului ditunggu, lengkap, permanen; 400 tanpa kode = urutan', () => {
+    expect(reaksiTolakKoran(400, 'KORAN_SEQUENCE_CONFLICT')).toBe('cocokkan');
+    expect(reaksiTolakKoran(400, 'KORAN_TIME_AHEAD')).toBe('tunggu');
+    expect(reaksiTolakKoran(400, 'KORAN_COMPLETE')).toBe('lengkap');
+    expect(reaksiTolakKoran(400, 'KORAN_AFTER_DURATION')).toBe('permanen');
+    expect(reaksiTolakKoran(400, 'KORAN_INVALID')).toBe('permanen');
+    expect(reaksiTolakKoran(400, null)).toBe('cocokkan');
+    expect(reaksiTolakKoran(0, null)).toBeNull();
+    expect(reaksiTolakKoran(503, 'KORAN_INVALID')).toBeNull();
+  });
+
+  it('jam mendahului server: kiriman yang sama dicoba lagi dan diterima begitu waktu server menyusul', async () => {
+    let serverMenyusul = false;
+    const kiriman: number[][] = [];
+    const a = new AntreanKoran(async (k) => {
+      if (!serverMenyusul) throw tolak('KORAN_TIME_AHEAD');
+      kiriman.push(k.map((x) => x.nomor));
+    }, reaksi, async () => 0, 2000, 20, 3000);
+    a.tambah(j(1));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(a.status()).toBe('gagal');
+    expect(a.ditolakPermanen).toBe(false);
+    serverMenyusul = true;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(kiriman).toEqual([[1]]);
+    expect(a.status()).toBe('tersimpan');
+  });
+
+  it('salah format yang bukan urutan: tidak membuang antrean lewat pencocokan dan tidak mengulang selamanya', async () => {
+    let percobaan = 0;
+    const ambilTerakhir = vi.fn(async () => 0);
+    const a = new AntreanKoran(async () => {
+      percobaan++;
+      throw tolak('KORAN_INVALID');
+    }, reaksi, ambilTerakhir, 2000, 20, 3000);
+    a.tambah(j(1));
+    a.tambah(j(2));
+    expect(await a.kosongkan()).toBe(false);
+    expect(a.ditolakPermanen).toBe(true);
+    expect(a.status()).toBe('gagal');
+    expect(ambilTerakhir).not.toHaveBeenCalled();
+    // Tidak ada percobaan ulang terjadwal, juga saat jawaban baru masuk.
+    a.tambah(j(3));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(percobaan).toBe(1);
+    expect(a.jumlahTertunda).toBe(3);
+  });
+
+  it('semua kotak sudah terisi: antrean dikosongkan tanpa galat', async () => {
+    const a = new AntreanKoran(async () => {
+      throw tolak('KORAN_COMPLETE');
+    }, reaksi, async () => 988);
+    a.tambah(j(989));
+    expect(await a.kosongkan()).toBe(true);
+    expect(a.jumlahTertunda).toBe(0);
+    expect(a.status()).toBe('tersimpan');
   });
 });
 

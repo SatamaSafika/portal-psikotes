@@ -107,6 +107,13 @@ export function statusGalat(galat: unknown): number {
   return galat instanceof HttpErrorResponse ? galat.status : 0;
 }
 
+/** Kode penolakan dari server (mis. KORAN_SEQUENCE_CONFLICT, B-18), atau null bila tidak ada. */
+export function kodeGalat(galat: unknown): string | null {
+  if (!(galat instanceof HttpErrorResponse)) return null;
+  const kode = (galat.error as { kode?: unknown } | null)?.kode;
+  return typeof kode === 'string' ? kode : null;
+}
+
 /** Pesan galat yang aman ditampilkan: pesan dari server bila ada, atau pesan umum. */
 export function pesanGalat(galat: unknown): string {
   if (galat instanceof HttpErrorResponse) {

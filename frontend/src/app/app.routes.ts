@@ -2,6 +2,7 @@ import type { Routes } from '@angular/router';
 import { adminGuard } from './admin/admin.guard';
 import { sesiPesertaGuard } from './core/sesi.guard';
 import { BelumTersedia } from './halaman/belum-tersedia';
+import { Gangguan } from './halaman/gangguan';
 import { Instruksi } from './halaman/instruksi';
 import { Kerjakan } from './halaman/kerjakan';
 import { Kirim } from './halaman/kirim';
@@ -17,6 +18,8 @@ import { Verifikasi } from './halaman/verifikasi';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', component: Landing, title: 'Portal Psikotes' },
   { path: 'belum-tersedia', component: BelumTersedia, title: 'Belum tersedia · Portal Psikotes' },
+  // B-18: koneksi putus atau server gangguan saat membuka halaman tes (sesi tidak hilang).
+  { path: 'gangguan', component: Gangguan, title: 'Gangguan · Portal Psikotes' },
   // Tautan lama: undangan sebelum 25 November 2026 (/masuk) dan rute berkode tes sebelum B-04 (/masuk/TIU5).
   { path: 'masuk', pathMatch: 'full', redirectTo: 'operator' },
   { path: 'masuk/KORAN', redirectTo: 'operator/tes-1' },

@@ -123,7 +123,8 @@ export function rutePengerjaan(): Router {
       }),
     );
     if (hasil.status === 'tutup') res.status(409).json({ pesan: WAKTU_HABIS });
-    else if (hasil.status === 'tolak') res.status(400).json({ pesan: 'Jawaban ditolak', galat: hasil.galat });
+    // kode (B-18): browser bereaksi sesuai penyebab, bukan menganggap semua 400 sebagai salah urutan.
+    else if (hasil.status === 'tolak') res.status(400).json({ pesan: 'Jawaban ditolak', galat: hasil.galat, kode: hasil.kode });
     else res.json({ nomor_terakhir: hasil.nomor_terakhir });
   });
 

@@ -95,9 +95,38 @@ export class JamKoran {
 }
 
 /**
+ * Reaksi atas penolakan kiriman Koran oleh server (B-18). null = bukan penolakan (jaringan putus, server
+ * gangguan): kiriman yang sama dicoba lagi.
+ * - cocokkan: urutan tidak cocok; baca nomor terakhir tersimpan, buang yang sudah masuk, lanjutkan.
+ * - tunggu: jam browser mendahului jam server; coba lagi nanti (diterima begitu waktu server menyusul).
+ * - lengkap: semua kotak sudah terisi; tidak ada lagi yang perlu disimpan.
+ * - permanen: tidak akan pernah diterima; berhenti mencoba supaya tidak mengulang selamanya.
+ */
+export type ReaksiTolakKoran = 'cocokkan' | 'tunggu' | 'lengkap' | 'permanen';
+
+/**
+ * Menerjemahkan status dan kode penolakan server. 400 tanpa kode (server lama) diperlakukan seperti sebelum
+ * B-18: cocokkan urutan.
+ */
+export function reaksiTolakKoran(status: number, kode: string | null): ReaksiTolakKoran | null {
+  if (status !== 400) return null;
+  switch (kode) {
+    case 'KORAN_TIME_AHEAD':
+      return 'tunggu';
+    case 'KORAN_COMPLETE':
+      return 'lengkap';
+    case 'KORAN_AFTER_DURATION':
+    case 'KORAN_INVALID':
+      return 'permanen';
+    default:
+      return 'cocokkan';
+  }
+}
+
+/**
  * Pengiriman Koran bertahap: satu kiriman dalam satu waktu, urut nomor, dicoba lagi bila gagal.
- * Bila server menolak urutan (mis. kiriman sebelumnya ternyata sudah masuk sebelum koneksi putus),
- * nomor terakhir tersimpan dibaca ulang dan jawaban yang sudah tersimpan dibuang dari antrean.
+ * Reaksi atas penolakan server mengikuti kodenya (lihat ReaksiTolakKoran). Penolakan yang tidak akan pernah
+ * diterima tidak dicoba ulang selamanya; ditolakPermanen menjadi true supaya peserta tetap bisa mengirim.
  */
 export class AntreanKoran {
   readonly status = signal<StatusSimpan>('tersimpan');
@@ -105,11 +134,12 @@ export class AntreanKoran {
   private pewaktu: ReturnType<typeof setTimeout> | null = null;
   private berjalan: Promise<boolean> | null = null;
   private berhentiTotal = false;
+  private ditolak = false;
 
   constructor(
     private readonly kirim: (kiriman: JawabanKoran[]) => Promise<void>,
-    /** true bila galat berarti "urutan tidak cocok" (HTTP 400) dan perlu dipulihkan. */
-    private readonly galatUrutan: (galat: unknown) => boolean,
+    /** Reaksi atas galat kiriman; null = bukan penolakan server (coba lagi biasa). */
+    private readonly reaksiTolak: (galat: unknown) => ReaksiTolakKoran | null,
     /** Nomor terakhir yang tersimpan di server. */
     private readonly ambilTerakhir: () => Promise<number>,
     private readonly jedaMs = 2000,
@@ -122,9 +152,15 @@ export class AntreanKoran {
     return this.antre.length;
   }
 
+  /** true bila server menolak kiriman secara permanen: sisa antrean tidak akan pernah tersimpan. */
+  get ditolakPermanen(): boolean {
+    return this.ditolak;
+  }
+
   tambah(j: JawabanKoran): void {
     if (this.berhentiTotal) return;
     this.antre.push(j);
+    if (this.ditolak) return; // tidak dikirim lagi; status tetap 'gagal'
     this.status.set('menyimpan');
     if (this.antre.length >= this.batasJumlah) void this.kosongkan();
     else this.jadwalkan(this.jedaMs);
@@ -134,6 +170,7 @@ export class AntreanKoran {
   async kosongkan(): Promise<boolean> {
     this.batalJadwal();
     while (this.berjalan) await this.berjalan;
+    if (this.ditolak) return this.antre.length === 0;
     while (this.antre.length > 0 && !this.berhentiTotal) {
       const proses = this.kirimSatu();
       this.berjalan = proses;
@@ -157,7 +194,8 @@ export class AntreanKoran {
       this.antre.splice(0, kiriman.length);
       return true;
     } catch (galat) {
-      if (this.galatUrutan(galat)) {
+      const reaksi = this.reaksiTolak(galat);
+      if (reaksi === 'cocokkan') {
         try {
           const terakhir = await this.ambilTerakhir();
           const sebelum = this.antre.length;
@@ -166,7 +204,17 @@ export class AntreanKoran {
         } catch {
           // gagal membaca ulang: perlakukan sebagai gagal biasa
         }
+      } else if (reaksi === 'lengkap') {
+        // Semua kotak sudah tersimpan di server: sisa antrean tidak perlu (dan tidak bisa) disimpan.
+        this.antre = [];
+        return true;
+      } else if (reaksi === 'permanen') {
+        // Tidak akan pernah diterima: jangan mengulang selamanya.
+        this.ditolak = true;
+        this.status.set('gagal');
+        return false;
       }
+      // 'tunggu' dan galat jaringan/server: kiriman yang sama dicoba lagi nanti.
       this.status.set('gagal');
       if (!this.berhentiTotal) this.jadwalkan(this.ulangMs);
       return false;
