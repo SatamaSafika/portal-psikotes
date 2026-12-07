@@ -4,7 +4,18 @@ import { Catatan } from '../bersama/catatan';
 import { pesanGalat } from '../core/api.service';
 import { Ikon } from '../core/ikon';
 import { DAFTAR_TES, LABEL_TES, type JenisTes } from '../core/model';
-import { formatTanggal, kelompokkanPeserta } from './admin-alat';
+import {
+  aspekKraepelin,
+  catatanPerhatian,
+  formatTanggal,
+  kelompokkanPeserta,
+  labelLevel,
+  nadaSkor,
+  ringkasPerhatian,
+  type AspekTampil,
+  type CatatanPerhatian,
+  type NadaSkor,
+} from './admin-alat';
 import { ApiAdmin } from './admin-api.service';
 import type { BarisHasil, JawabanNomor, PesertaHasil, SesiRingkas } from './admin-model';
 import { GrafikInterval } from './grafik-interval';
@@ -16,6 +27,10 @@ import { buatXlsx, unduhXlsx } from './xlsx';
  * Hasil dan laporan: satu baris per peserta berisi ringkasan semua tesnya. Review membuka Laporan Peserta,
  * Cetak PDF mencetak laporan itu (Simpan sebagai PDF di dialog cetak), Detail jawaban membuka jawaban per nomor
  * dan tracking Koran per interval (benar/salah, tanpa kunci). Ekspor Excel (.xlsx) berisi rekap per peserta dan detail per tes. Hanya admin HC.
+ *
+ * Tabel final prototipe v54 (B-11, D-18): lima grup kolom (Peserta, Sesi, Hasil tes, Perhatian, Aksi), sub-kolom Hasil
+ * tes urut baku (Kraepelin 4 aspek, TIU 5, TIU 6, Papikostik, SJT), baris bisa dibuka, kartu dan pill Perlu perhatian.
+ * Tanpa highlight merah di UI (K-21); highlight hanya di Cetak PDF.
  */
 @Component({
   selector: 'app-admin-hasil',
@@ -27,8 +42,6 @@ export class AdminHasil implements OnInit {
   private readonly injector = inject(Injector);
   protected readonly daftarTes = DAFTAR_TES;
   protected readonly label = LABEL_TES;
-  /** Kode tes singkat di kolom Hasil per tes. */
-  protected readonly singkat: Record<JenisTes, string> = { TIU5: 'TIU 5', TIU6: 'TIU 6', KORAN: 'Koran' };
 
   protected readonly jenis = signal<JenisTes | ''>('');
   protected readonly sesi = signal('');
@@ -42,8 +55,11 @@ export class AdminHasil implements OnInit {
   protected readonly memuat = signal(false);
   protected readonly galat = signal('');
 
+  /** Pill di atas tabel: semua peserta, atau hanya yang punya catatan perhatian. */
+  protected readonly tampilan = signal<'semua' | 'perhatian'>('semua');
+
   /** Filter jenis tes dan tanggal memilih peserta, tetapi semua tes peserta itu tetap masuk laporan. */
-  protected readonly peserta = computed(() => {
+  private readonly pesertaTersaring = computed(() => {
     const jenis = this.jenis();
     const tanggal = this.tanggal();
     const cari = this.cari().trim().toLocaleLowerCase('id');
@@ -55,33 +71,78 @@ export class AdminHasil implements OnInit {
     );
   });
 
+  /** Baris yang tampil (filter + pill). Ekspor Excel dan Ekspor PDF memakai baris ini. */
+  protected readonly peserta = computed(() => {
+    const daftar = this.pesertaTersaring();
+    return this.tampilan() === 'perhatian' ? daftar.filter((p) => catatanPerhatian(p).length > 0) : daftar;
+  });
+
   /**
-   * Kartu ringkasan, dihitung dari baris yang tampil (mengikuti filter). Sebaran memakai skor akhir 1-5;
-   * nama kategori diambil dari data (skoring.json di server), bukan ditulis di sini.
+   * Kartu ringkasan (prototipe v54): Peserta + level, Hasil tes + jenis, Perlu perhatian + chip per kelompok catatan.
+   * Dihitung dari baris yang lolos filter (sebelum pill), supaya angka pill tidak berubah saat pill dipilih.
    */
   protected readonly ringkasan = computed(() => {
-    const daftar = this.peserta();
+    const daftar = this.pesertaTersaring();
     const tes = daftar.flatMap((p) => p.tes);
-    const jenis = DAFTAR_TES.filter((j) => tes.some((t) => t.jenis_tes === j)).map((j) => this.singkat[j]);
-    const sebaran = [5, 4, 3, 2, 1]
-      .map((skor) => {
-        const ini = tes.filter((t) => t.skor_akhir === skor);
-        return { skor, jumlah: ini.length, label: ini.find((t) => t.kategori)?.kategori ?? `Skor ${skor}` };
-      })
-      .filter((x) => x.jumlah > 0);
+    const jenis = DAFTAR_TES.filter((j) => tes.some((t) => t.jenis_tes === j)).map((j) => this.label[j]);
+    const level = [...new Set(daftar.map((p) => p.level))].map(labelLevel);
     return {
       peserta: daftar.length,
-      sesi: new Set(daftar.map((p) => p.sesi_id ?? p.nama_sesi)).size,
+      level: level.join(', '),
       hasil: tes.length,
       jenis: jenis.join(', '),
-      sebaran,
-      uraian: sebaran.map((x) => `${x.label} (${x.jumlah})`).join(', '),
-      dinilai: sebaran.reduce((n, x) => n + x.jumlah, 0),
+      perhatian: ringkasPerhatian(daftar),
     };
   });
 
   protected tanggalTampil(p: PesertaHasil): string {
     return p.tanggal.map(formatTanggal).join(', ');
+  }
+
+  // ----- Tabel final (B-11) -----
+  protected readonly labelLevel = labelLevel;
+
+  /** Baris tes peserta untuk satu jenis tes, atau null bila tidak diujikan. */
+  protected tesUntuk(p: PesertaHasil, jenis: JenisTes): BarisHasil | null {
+    return p.tes.find((t) => t.jenis_tes === jenis) ?? null;
+  }
+
+  protected aspek(t: BarisHasil): AspekTampil[] {
+    return aspekKraepelin(t);
+  }
+
+  protected catatanUntukPerhatian(p: PesertaHasil): CatatanPerhatian[] {
+    return catatanPerhatian(p);
+  }
+
+  /** Teks tooltip dan pembaca layar satu chip aspek. */
+  protected uraiAspek(a: AspekTampil): string {
+    return a.skor === null ? `${a.nama}: ${a.ket ?? 'belum ada nilai'}` : `${a.nama}: ${a.skor} (${a.kategori ?? '-'})`;
+  }
+
+  protected nada(skor: number | null): NadaSkor {
+    return nadaSkor(skor);
+  }
+
+  /** Baris yang sedang dibuka (chevron). Beberapa baris boleh terbuka bersamaan. */
+  private readonly terbuka = signal<ReadonlySet<string>>(new Set());
+
+  protected sedangTerbuka(p: PesertaHasil): boolean {
+    return this.terbuka().has(p.kunci);
+  }
+
+  protected bukaTutupBaris(p: PesertaHasil): void {
+    this.terbuka.update((s) => {
+      const baru = new Set(s);
+      if (baru.has(p.kunci)) baru.delete(p.kunci);
+      else baru.add(p.kunci);
+      return baru;
+    });
+  }
+
+  /** Id panel detail untuk aria-controls (kunci peserta bisa berisi karakter apa pun). */
+  protected idDetail(i: number): string {
+    return `detail-hasil-${i}`;
   }
 
   // ----- Review dan cetak -----

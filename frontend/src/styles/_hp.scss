@@ -231,15 +231,8 @@
 
   .kpi,
   .ringkasan-angka,
-  .ringkasan-sebaran {
+  .ringkasan-perhatian {
     padding: 16px 18px;
-  }
-
-  .legenda-sebaran {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 4px 12px;
-    font-size: 0.72rem;
   }
 
   .kpi strong {

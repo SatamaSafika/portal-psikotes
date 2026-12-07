@@ -2,19 +2,107 @@
 import { tampilToken } from '../halaman/verifikasi';
 import type { JenisTes } from '../core/model';
 import {
+  aspekKraepelin,
   batasAtas,
   buatCsv,
+  catatanPerhatian,
   formatTanggal,
   jadwalSingkat,
   kelompokkanPeserta,
+  labelLevel,
+  nadaSkor,
   persenKuota,
   ringkasHasil,
+  ringkasPerhatian,
   skalaGrafik,
   uraiEmail,
   uraiKuota,
   uraiPeserta,
 } from './admin-alat';
-import type { BarisHasil, Interval } from './admin-model';
+import type { BarisHasil, HasilRinciKoran, Interval, NilaiAspek } from './admin-model';
+
+describe('tabel hasil v54 (B-11)', () => {
+  const aspek = (skor: number | null, kategori: string | null): NilaiAspek => ({ nilai: skor, skor, kategori });
+  const rinci = (ubah: Partial<HasilRinciKoran> = {}): HasilRinciKoran => ({
+    versi_skema: 1,
+    ketahanan: aspek(2, 'Kurang'),
+    kualitas: aspek(4, 'Baik'),
+    ketelitian: aspek(1, 'Kurang Sekali'),
+    kestabilan: aspek(null, null),
+    rata_rata_benar: 10,
+    interval_dihitung: 1,
+    lolos_kewajaran: true,
+    alasan_kewajaran: [],
+    ...ubah,
+  });
+  const koran = (ubah: Partial<BarisHasil>): BarisHasil => ({
+    ujian_id: 1, sesi_id: 1, nama_sesi: 'Sesi Uji', tanggal: '2026-12-07', jenis_tes: 'KORAN', level: 'OPERATOR', mode: 'INDIVIDU',
+    email: 'satu@contoh.test', nama: 'Peserta Satu', status: 'DIKIRIM', selesai_pada: null, jumlah_benar: 120, jumlah_salah: 10,
+    jumlah_dijawab: 130, n_koran: 5, kategori: 'Kurang Sekali', skor_akhir: 1, ringkasan_interval: null, persetujuan_pada: null,
+    persetujuan_versi: null, catatan_hc: null, catatan_hc_pada: null, catatan_hc_oleh: null, ...ubah,
+  });
+  const tiu = (jenis_tes: JenisTes, skor_akhir: number): BarisHasil => ({ ...koran({}), ujian_id: 2, jenis_tes, skor_akhir, kategori: 'Kurang', n_koran: null });
+
+  it('nada skor tanpa merah: 1-2 rendah, 3 tengah, 4 baik, 5 baik sekali, kosong', () => {
+    expect([1, 2, 3, 4, 5, null].map(nadaSkor)).toEqual(['rendah', 'rendah', 'tengah', 'baik', 'baik-sekali', 'kosong']);
+  });
+
+  it('empat aspek urut Ketahanan, Kualitas, Ketelitian, Kestabilan; null = tidak dapat dihitung (K-29)', () => {
+    const a = aspekKraepelin(koran({ hasil_rinci: rinci() }));
+    expect(a.map((x) => [x.nama, x.skor, x.ket])).toEqual([
+      ['Ketahanan', 2, null],
+      ['Kualitas', 4, null],
+      ['Ketelitian', 1, null],
+      ['Kestabilan', null, 'Tidak dapat dihitung'],
+    ]);
+  });
+
+  it('Koran lama tanpa hasil_rinci: Ketahanan dari skor akhir, tiga aspek lain belum dihitung ulang', () => {
+    const a = aspekKraepelin(koran({ hasil_rinci: null }));
+    expect(a.map((x) => [x.nama, x.skor, x.ket])).toEqual([
+      ['Ketahanan', 1, null],
+      ['Kualitas', null, 'Belum dihitung ulang'],
+      ['Ketelitian', null, 'Belum dihitung ulang'],
+      ['Kestabilan', null, 'Belum dihitung ulang'],
+    ]);
+  });
+
+  it('catatan perhatian: aspek Kraepelin skor 1-2 dan tidak lolos kewajaran; TIU tidak dihitung (K-30)', () => {
+    const [p] = kelompokkanPeserta([
+      koran({ hasil_rinci: rinci({ lolos_kewajaran: false, alasan_kewajaran: ['kualitas_rendah'] }) }),
+      tiu('TIU5', 1),
+    ]);
+    expect(catatanPerhatian(p)).toEqual([
+      { kelompok: 'Ketahanan Kurang', teks: 'Kinerja: Ketahanan 2 (Kurang)' },
+      { kelompok: 'Ketelitian Kurang', teks: 'Kinerja: Ketelitian 1 (Kurang Sekali)' },
+      { kelompok: 'Tidak lolos cek kewajaran', teks: 'Kinerja: tidak lolos cek kewajaran (Kualitas 30% atau kurang)' },
+    ]);
+  });
+
+  it('catatan perhatian: peserta hanya TIU (meski Kurang) tidak punya catatan', () => {
+    const [p] = kelompokkanPeserta([tiu('TIU5', 1), tiu('TIU6', 2)]);
+    expect(catatanPerhatian(p)).toEqual([]);
+  });
+
+  it('ringkasan Perlu perhatian: jumlah peserta, jumlah catatan, chip per kelompok', () => {
+    const daftar = kelompokkanPeserta([
+      koran({ ujian_id: 1, email: 'satu@contoh.test', hasil_rinci: rinci() }),
+      koran({ ujian_id: 2, email: 'dua@contoh.test', hasil_rinci: rinci({ ketelitian: aspek(4, 'Baik') }) }),
+      koran({ ujian_id: 3, email: 'tiga@contoh.test', hasil_rinci: rinci({ ketahanan: aspek(3, 'Rata-Rata'), ketelitian: aspek(5, 'Baik Sekali') }) }),
+    ]);
+    expect(ringkasPerhatian(daftar)).toEqual({
+      peserta: 2,
+      catatan: 3,
+      chip: [{ label: 'Ketahanan Kurang', jumlah: 2 }, { label: 'Ketelitian Kurang', jumlah: 1 }],
+    });
+  });
+
+  it('level peserta: label baku, kode tak dikenal apa adanya, baris tanpa level dibaca Operator', () => {
+    expect(labelLevel('SENIOR_MANAGER')).toBe('Senior Manager');
+    expect(labelLevel('LAIN')).toBe('LAIN');
+    expect(kelompokkanPeserta([koran({ level: undefined })])[0].level).toBe('OPERATOR');
+  });
+});
 
 describe('hasil per peserta', () => {
   const baris = (ujian_id: number, jenis_tes: JenisTes, ubah: Partial<BarisHasil>): BarisHasil => ({

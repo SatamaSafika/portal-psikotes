@@ -70,6 +70,7 @@ function buatPeserta(kunci: string, tes: BarisHasil[], namaSama: boolean): Peser
     kunci,
     nama: a.nama ?? a.email ?? '—',
     email: a.email,
+    level: a.level ?? 'OPERATOR',
     sesi_id: a.sesi_id,
     nama_sesi: a.nama_sesi,
     mode: a.mode,
@@ -113,6 +114,120 @@ export function kelompokkanPeserta(baris: BarisHasil[]): PesertaHasil[] {
     else hasil.push(buatPeserta(kunci, tes, false));
   }
   return hasil;
+}
+
+// ---------- tabel hasil (B-11) ----------
+
+/** Label level jabatan (kode dari server). Kode tak dikenal ditampilkan apa adanya. */
+export const LABEL_LEVEL: Readonly<Record<string, string>> = {
+  OPERATOR: 'Operator',
+  FOREMAN: 'Foreman',
+  SUPERVISOR: 'Supervisor',
+  KOORDINATOR: 'Koordinator',
+  MANAGER: 'Manager',
+  SENIOR_MANAGER: 'Senior Manager',
+};
+
+export const labelLevel = (kode: string): string => LABEL_LEVEL[kode] ?? kode;
+
+/**
+ * Nada chip skor di dashboard (prototipe v54, STYLE_UI.md "Kategori skor di UI", K-21 D-18): tanpa merah.
+ * 1-2 oranye lembut, 3 abu netral, 4 hijau, 5 hijau tua; null = tidak ada nilai. Highlight merah hanya di PDF.
+ */
+export type NadaSkor = 'rendah' | 'tengah' | 'baik' | 'baik-sekali' | 'kosong';
+
+export function nadaSkor(skor: number | null | undefined): NadaSkor {
+  if (skor === null || skor === undefined) return 'kosong';
+  if (skor <= 2) return 'rendah';
+  if (skor === 3) return 'tengah';
+  return skor === 4 ? 'baik' : 'baik-sekali';
+}
+
+export const NAMA_ASPEK = ['Ketahanan', 'Kualitas', 'Ketelitian', 'Kestabilan'] as const;
+export type NamaAspek = (typeof NAMA_ASPEK)[number];
+
+export interface AspekTampil {
+  nama: NamaAspek;
+  skor: number | null;
+  kategori: string | null;
+  /** Keterangan bila skor kosong: belum dihitung ulang (data lama) atau tidak dapat dihitung (K-29). */
+  ket: string | null;
+}
+
+/**
+ * Empat aspek Kraepelin satu baris Koran, urut Ketahanan, Kualitas, Ketelitian, Kestabilan (B-06).
+ * Koran lama tanpa hasil_rinci (jawaban mentah sudah terhapus): Ketahanan dari skor akhir, tiga lainnya kosong.
+ */
+export function aspekKraepelin(t: BarisHasil): AspekTampil[] {
+  const r = t.hasil_rinci;
+  if (!r) {
+    return NAMA_ASPEK.map((nama) =>
+      nama === 'Ketahanan'
+        ? { nama, skor: t.skor_akhir, kategori: t.kategori, ket: t.skor_akhir === null ? 'Belum dihitung' : null }
+        : { nama, skor: null, kategori: null, ket: 'Belum dihitung ulang' },
+    );
+  }
+  const per: Record<NamaAspek, typeof r.ketahanan> = {
+    Ketahanan: r.ketahanan,
+    Kualitas: r.kualitas,
+    Ketelitian: r.ketelitian,
+    Kestabilan: r.kestabilan,
+  };
+  return NAMA_ASPEK.map((nama) => ({
+    nama,
+    skor: per[nama].skor,
+    kategori: per[nama].kategori,
+    ket: per[nama].skor === null ? 'Tidak dapat dihitung' : null,
+  }));
+}
+
+const ALASAN_KEWAJARAN: Readonly<Record<string, string>> = {
+  tanpa_jawaban: 'tanpa jawaban',
+  interval_kosong: 'ada interval kosong',
+  kualitas_rendah: 'Kualitas 30% atau kurang',
+};
+
+/** Satu catatan perhatian: kelompok untuk chip di kartu ringkasan, teks untuk daftar di baris detail. */
+export interface CatatanPerhatian {
+  kelompok: string;
+  teks: string;
+}
+
+/**
+ * Catatan "Perlu perhatian" satu peserta (K-30, D-18), mengikuti aturan highlight PDF di STYLE_UI.md:
+ * setiap aspek Kraepelin skor 1-2 (Kurang Sekali/Kurang) dan Kraepelin tidak lolos cek kewajaran.
+ * TIU 5 dan TIU 6 tidak dihitung. Kecocokan Papikostik "Tidak Sesuai" dan SJT "Rendah" ditambahkan di B-08/B-10.
+ */
+export function catatanPerhatian(p: PesertaHasil): CatatanPerhatian[] {
+  const catatan: CatatanPerhatian[] = [];
+  for (const t of p.tes) {
+    if (t.jenis_tes !== 'KORAN') continue;
+    for (const a of aspekKraepelin(t)) {
+      if (a.skor !== null && a.skor <= 2) {
+        catatan.push({ kelompok: `${a.nama} Kurang`, teks: `Kinerja: ${a.nama} ${a.skor} (${a.kategori ?? '-'})` });
+      }
+    }
+    const r = t.hasil_rinci;
+    if (r && !r.lolos_kewajaran) {
+      const alasan = r.alasan_kewajaran.map((x) => ALASAN_KEWAJARAN[x] ?? x).join(', ');
+      catatan.push({ kelompok: 'Tidak lolos cek kewajaran', teks: `Kinerja: tidak lolos cek kewajaran (${alasan})` });
+    }
+  }
+  return catatan;
+}
+
+/** Chip kartu Perlu perhatian: jumlah catatan per kelompok, urutan kemunculan pertama. */
+export function ringkasPerhatian(daftar: PesertaHasil[]): { peserta: number; catatan: number; chip: { label: string; jumlah: number }[] } {
+  const chip = new Map<string, number>();
+  let peserta = 0;
+  let catatan = 0;
+  for (const p of daftar) {
+    const c = catatanPerhatian(p);
+    if (c.length > 0) peserta++;
+    catatan += c.length;
+    for (const x of c) chip.set(x.kelompok, (chip.get(x.kelompok) ?? 0) + 1);
+  }
+  return { peserta, catatan, chip: [...chip].map(([label, jumlah]) => ({ label, jumlah })) };
 }
 
 /** "TIU 5: Baik · TIU 6: Cukup · Koran: Rata-Rata" */

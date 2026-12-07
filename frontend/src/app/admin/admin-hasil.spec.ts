@@ -1,0 +1,136 @@
+// Tabel Hasil final prototipe v54 (B-11, D-18). Data DUMMY (domain contoh.test).
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { AdminHasil } from './admin-hasil';
+import type { BarisHasil, HasilRinciKoran, NilaiAspek } from './admin-model';
+
+const aspek = (skor: number | null, kategori: string | null): NilaiAspek => ({ nilai: skor, skor, kategori });
+const RINCI: HasilRinciKoran = {
+  versi_skema: 1,
+  ketahanan: aspek(2, 'Kurang'),
+  kualitas: aspek(4, 'Baik'),
+  ketelitian: aspek(3, 'Rata-Rata'),
+  kestabilan: aspek(5, 'Baik Sekali'),
+  rata_rata_benar: 12,
+  interval_dihitung: 22,
+  lolos_kewajaran: false,
+  alasan_kewajaran: ['interval_kosong'],
+};
+
+const baris = (ujian_id: number, email: string, nama: string, ubah: Partial<BarisHasil>): BarisHasil => ({
+  ujian_id, sesi_id: 1, nama_sesi: 'Sesi Uji', tanggal: '2026-12-07', jenis_tes: 'KORAN', level: 'OPERATOR', mode: 'INDIVIDU',
+  email, nama, status: 'DIKIRIM', selesai_pada: null, jumlah_benar: 200, jumlah_salah: 10, jumlah_dijawab: 210, n_koran: 9,
+  kategori: 'Kurang', skor_akhir: 2, ringkasan_interval: null, hasil_rinci: null, persetujuan_pada: null, persetujuan_versi: null,
+  catatan_hc: null, catatan_hc_pada: null, catatan_hc_oleh: null, ...ubah,
+});
+
+const HASIL: BarisHasil[] = [
+  // Peserta 1: Koran dengan 4 aspek (Ketahanan 2, tidak lolos kewajaran) + TIU 5.
+  baris(1, 'satu@contoh.test', 'Peserta Satu', { hasil_rinci: RINCI }),
+  baris(2, 'satu@contoh.test', 'Peserta Satu', { jenis_tes: 'TIU5', kategori: 'Baik', skor_akhir: 4, n_koran: null }),
+  // Peserta 2: hanya TIU 6 (tanpa catatan perhatian).
+  baris(3, 'dua@contoh.test', 'Peserta Dua', { jenis_tes: 'TIU6', kategori: 'Kurang Sekali', skor_akhir: 1, n_koran: null }),
+];
+
+describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
+  let fixture: ComponentFixture<AdminHasil>;
+
+  async function buka(): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AdminHasil);
+    fixture.detectChanges();
+    http.expectOne('/api/admin/sesi').flush({ sesi: [] });
+    (await vi.waitFor(() => http.expectOne('/api/admin/hasil'))).flush({ hasil: HASIL, interval_detik: 26, terpotong: false });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(barisHasil().length).toBe(2);
+    });
+  }
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  const akar = (): HTMLElement => fixture.nativeElement;
+  const barisHasil = (): HTMLElement[] => [...akar().querySelectorAll<HTMLElement>('tr.baris-hasil')];
+  const teks = (el: Element | null): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const sel = (b: HTMLElement, label: string): HTMLElement => b.querySelector<HTMLElement>(`td[data-l="${label}"]`)!;
+  async function segarkan(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('lima grup kolom dan sub-kolom Hasil tes urut baku', async () => {
+    await buka();
+    expect([...akar().querySelectorAll('tr.grup-kepala th')].map((th) => th.childNodes[0].textContent!.trim())).toEqual([
+      'Peserta', 'Sesi', 'Hasil tes', 'Perhatian', 'Aksi',
+    ]);
+    expect([...akar().querySelectorAll('tr.sub-kepala th')].map((th) => th.childNodes[0].textContent!.trim())).toEqual([
+      'Kraepelin', 'TIU 5', 'TIU 6', 'Papikostik', 'SJT',
+    ]);
+  });
+
+  it('Kraepelin 4 chip berurutan dengan nada tanpa merah; tidak diujikan dan Papikostik/SJT tampil "—"', async () => {
+    await buka();
+    const [satu, dua] = barisHasil();
+    const chip = [...sel(satu, 'Kraepelin').querySelectorAll('.skor-chip')];
+    expect(chip.map((c) => [teks(c), c.getAttribute('data-nada'), c.getAttribute('aria-label')])).toEqual([
+      ['2', 'rendah', 'Ketahanan: 2 (Kurang)'],
+      ['4', 'baik', 'Kualitas: 4 (Baik)'],
+      ['3', 'tengah', 'Ketelitian: 3 (Rata-Rata)'],
+      ['5', 'baik-sekali', 'Kestabilan: 5 (Baik Sekali)'],
+    ]);
+    const tiu5 = sel(satu, 'TIU 5');
+    expect([teks(tiu5.querySelector('b')), teks(tiu5.querySelector('.kategori-chip'))]).toEqual(['4', 'Baik']);
+    expect(tiu5.querySelector('.kategori-chip')!.getAttribute('data-nada')).toBe('baik');
+    expect(teks(sel(satu, 'TIU 6'))).toBe('—');
+    expect(teks(sel(dua, 'Kraepelin'))).toBe('—');
+    expect(teks(sel(satu, 'Papikostik'))).toBe('—');
+    expect(teks(sel(satu, 'SJT'))).toBe('—');
+    // K-21: tidak ada pewarnaan kategori lama (data-skor) di tabel.
+    expect(akar().querySelector('.tabel-hasil [data-skor]')).toBeNull();
+    expect(teks(sel(satu, 'Peserta'))).toContain('Operator');
+  });
+
+  it('kartu dan pill Perlu perhatian: TIU Kurang tidak dihitung, pill menyaring baris', async () => {
+    await buka();
+    const kartu = akar().querySelector('.ringkasan-perhatian')!;
+    expect(teks(kartu.querySelector('.perhatian-angka'))).toBe('Perlu perhatian 1 dari 2 peserta, 2 catatan');
+    // Email tidak tampil di tabel (prototipe v54).
+    expect(teks(akar().querySelector('.tabel-hasil'))).not.toContain('@contoh.test');
+    expect([...kartu.querySelectorAll('.chip-perhatian li')].map(teks)).toEqual(['Ketahanan Kurang 1', 'Tidak lolos cek kewajaran 1']);
+    expect(teks(sel(barisHasil()[0], 'Perhatian'))).toBe('2 catatan');
+    expect(teks(sel(barisHasil()[1], 'Perhatian'))).toBe('—');
+
+    const pill = [...akar().querySelectorAll<HTMLButtonElement>('.pill-tampilan .pill')];
+    expect(teks(pill[1])).toBe('Perlu perhatian 1');
+    pill[1].click();
+    await segarkan();
+    expect(barisHasil().map((b) => teks(b.querySelector('strong')))).toEqual(['Peserta Satu']);
+    expect(pill[1].getAttribute('aria-pressed')).toBe('true');
+    pill[0].click();
+    await segarkan();
+    expect(barisHasil().length).toBe(2);
+  });
+
+  it('chevron membuka dan menutup baris detail: skor per tes, cek kewajaran, catatan, tautan review', async () => {
+    await buka();
+    const tombol = barisHasil()[0].querySelector<HTMLButtonElement>('.tombol-buka')!;
+    expect(tombol.getAttribute('aria-expanded')).toBe('false');
+    tombol.click();
+    await segarkan();
+    expect(tombol.getAttribute('aria-expanded')).toBe('true');
+    const detail = akar().querySelector<HTMLElement>('tr.baris-detail')!;
+    expect(detail.id).toBe(tombol.getAttribute('aria-controls'));
+    expect(teks(detail)).toContain('Kinerja (Kraepelin)');
+    expect(teks(detail)).toContain('Cek kewajaran: tidak lolos');
+    expect([...detail.querySelectorAll('.catatan-perhatian li')].map(teks)).toEqual([
+      'Kinerja: Ketahanan 2 (Kurang)',
+      'Kinerja: tidak lolos cek kewajaran (ada interval kosong)',
+    ]);
+    expect(teks(detail.querySelector('.catatan-perhatian .tombol-tautan'))).toContain('Buka review lengkap');
+    tombol.click();
+    await segarkan();
+    expect(akar().querySelector('tr.baris-detail')).toBeNull();
+  });
+});

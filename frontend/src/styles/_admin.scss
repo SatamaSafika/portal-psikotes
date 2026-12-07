@@ -433,47 +433,61 @@
   }
 }
 
-.ringkasan-sebaran {
-  padding: 20px 22px;
-  // Acuan lebar untuk ukuran huruf legenda (_komponen.scss, .legenda-sebaran).
-  container-type: inline-size;
+// Kartu Perlu perhatian (prototipe v54, B-11): jumlah peserta dan catatan, chip per jenis catatan.
+// Oranye lembut, bukan merah (K-21): highlight merah hanya di Cetak PDF.
+.ringkasan-perhatian {
   min-width: 0;
 
-  .kpi-label {
-    display: block;
+  > div {
+    min-width: 0;
+  }
+
+  // "Perlu perhatian 3 dari 3 peserta, 6 catatan" dalam satu baris seperti prototipe.
+  .perhatian-angka {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    margin: 0 0 6px;
+
+    .kpi-label {
+      display: inline;
+    }
+
+    strong {
+      display: inline;
+      font-size: 1.75rem;
+    }
+  }
+
+  .perhatian-ket {
     color: var(--teks-redup);
     font-size: 0.8rem;
-    margin-bottom: 12px;
   }
 }
 
-// Warna sebaran mengikuti skor akhir (sama dengan pil kategori).
-.bilah-sebaran span,
-.legenda-sebaran li {
-  &[data-skor='5'] {
-    --warna: #2e8b57;
-  }
-
-  &[data-skor='4'] {
-    --warna: var(--bilah-baik);
-  }
-
-  &[data-skor='3'] {
-    --warna: var(--bilah-rata);
-  }
-
-  &[data-skor='2'] {
-    --warna: var(--bilah-kurang);
-  }
-
-  &[data-skor='1'] {
-    --warna: var(--bilah-kurang-sekali);
-  }
+.ubin-perhatian {
+  background: linear-gradient(145deg, #fdf1e8, #f7d9c4);
+  color: var(--oranye-teks-aksi);
 }
 
-.bilah-sebaran span {
-  flex-basis: 0;
-  background: var(--warna);
+.chip-perhatian {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #ffe9d1;
+    color: #9a4d07;
+    font-size: 0.74rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
 }
 
 // ---------- Token dan jadwal ----------
@@ -840,71 +854,489 @@ details.templat {
   gap: 12px;
 }
 
-// Lebar minimum lewat width (min-width pada tabel tidak dijamin dihormati browser); di layar sempit wadah .tabel-gulir
-// digulir ke samping, bukan teks terjepit satu huruf per baris.
-.tata-hasil .tabel-hasil {
-  width: max(100%, 1100px);
+// ---------- Tabel Hasil final (prototipe v54, B-11) ----------
+// Lima grup kolom (Peserta, Sesi, Hasil tes, Perhatian, Aksi), pembatas vertikal hanya antar grup, header Hasil tes
+// #EDF2F8, tanpa scroll horizontal di laptop. Layar <= 1100 px dan saat panel Review terbuka: kartu bertumpuk.
+
+.kepala-tabel-hasil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.tata-hasil.ada-review .tabel-hasil {
-  width: max(100%, 680px);
+.pill-tampilan {
+  display: flex;
+  gap: 6px;
+
+  .pill {
+    min-height: 32px;
+    padding: 4px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: #e3ebf4;
+    color: var(--navy);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 650;
+    cursor: pointer;
+
+    &.aktif {
+      background: var(--navy);
+      color: #fff;
+    }
+  }
 }
 
 .tabel-hasil {
-  .kolom-peserta {
-    width: 22%;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+
+  // Lebar kolom (prototipe v54): Peserta dan Sesi lega, sub-kolom skor ramping, tanpa scroll horizontal.
+  .k-buka { width: 44px; }
+  .k-peserta { width: 18%; }
+  .k-sesi { width: 12%; }
+  .k-kraepelin { width: 13%; }
+  .k-tiu { width: 9%; }
+  .k-papi { width: 9.5%; }
+  .k-sjt { width: 6.5%; }
+  .k-perhatian { width: 10%; }
+  .k-aksi { width: 13%; }
+
+  th {
+    padding: 8px 10px;
+    vertical-align: bottom;
+    white-space: nowrap;
+    font-size: 0.68rem;
+    letter-spacing: 0.07em;
+
+    small {
+      display: block;
+      margin-top: 3px;
+      color: var(--teks-redup);
+      font-size: 0.7rem;
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0;
+    }
   }
 
-  .kolom-sesi {
-    width: 15%;
+  // Header Hasil tes #EDF2F8 di kedua baris kepala, judul grup rata kiri bergaris bawah navy.
+  th.g-hasil {
+    background: #edf2f8;
   }
 
-  .kolom-tanggal {
-    width: 150px;
+  .grup-kepala th.g-hasil {
+    padding-top: 12px;
+    padding-bottom: 0;
+    text-align: left;
+    vertical-align: top;
   }
 
-  .kolom-aksi {
-    width: 352px;
+  .judul-grup-hasil {
+    display: inline-block;
+    padding-bottom: 4px;
+    border-bottom: 2px solid var(--navy);
+    color: var(--navy);
+    font-weight: 800;
   }
 
-  .sel-tanggal {
+  .sub-kepala th {
+    padding-top: 6px;
+    color: var(--navy);
+  }
+
+  // Pembatas vertikal hanya antar grup.
+  .g-batas {
+    border-left: 1px solid var(--garis-halus);
+  }
+
+  td {
+    padding: 14px 10px;
+    vertical-align: middle;
+    overflow-wrap: normal;
+  }
+
+  .sel-buka {
+    padding-right: 0;
+  }
+
+  .sel-peserta {
+    gap: 10px;
+
+    strong {
+      display: block;
+      color: var(--teks);
+      font-size: 0.9rem;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  // Avatar inisial seperti prototipe: navy, teks putih, 36px.
+  .avatar {
+    background: linear-gradient(145deg, #2f6fb4, var(--navy));
+    color: #fff;
+  }
+
+  .sel-sesi {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .nama-sesi {
+    color: var(--teks);
+    overflow-wrap: anywhere;
+  }
+
+  .tanggal-sesi {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
     white-space: nowrap;
   }
 
-  // Tiga aksi sebaris, rata kiri dengan judul kolom.
+  // Aksi: Review navy berlabel, Cetak dan Jawaban kotak ikon 34px (label lewat aria-label dan title).
   .grup-aksi {
     justify-content: flex-start;
     flex-wrap: nowrap;
-  }
-}
-
-// Hasil per tes: kode tebal, skor, lalu pil kategori.
-.hasil-tes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: inline-flex;
-    align-items: center;
     gap: 6px;
   }
+
+  .tombol-aksi {
+    min-height: 34px;
+    height: 34px;
+    padding: 0 12px;
+    font-size: 0.8rem;
+  }
+
+  .tombol-aksi:not(.tombol-aksi-utama) {
+    justify-content: center;
+    width: 34px;
+    padding: 0;
+    border-color: transparent;
+    background: #eef3f9;
+    color: var(--navy);
+  }
+
+  .tombol-aksi-utama {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+  }
+
+  // Baris terbuka: aksen kiri navy 3px pada baris dan panel detailnya.
+  .baris-hasil.terbuka > td,
+  .baris-detail > td {
+    background: #f5f8fc;
+  }
+
+  .baris-hasil.terbuka > td:first-child,
+  .baris-detail > td:first-child {
+    box-shadow: inset 3px 0 0 var(--navy);
+  }
 }
 
-// Urutan tampil: kode, skor, kategori (urutan di template berbeda).
-.hasil-kode {
-  order: -2;
-  color: var(--teks);
+.tombol-buka {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--garis-halus);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--navy);
+  cursor: pointer;
+
+  app-ikon {
+    transition: transform 0.2s ease;
+  }
+
+  &[aria-expanded='true'] {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+
+    app-ikon {
+      transform: rotate(90deg);
+    }
+  }
+}
+
+// Chip skor (Kraepelin 4 aspek) dan chip kategori. Nada dari skor 1-5, tanpa merah (K-21).
+.chip-aspek {
+  display: flex;
+  gap: 4px;
+}
+
+.skor-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  font-size: 0.8rem;
   font-weight: 700;
+  cursor: default;
 }
 
-.hasil-skor {
-  order: -1;
+.kategori-chip {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
   font-weight: 600;
-  color: var(--teks);
+  white-space: nowrap;
+}
+
+.skor-chip,
+.kategori-chip {
+  &[data-nada='rendah'] {
+    background: #ffe9d1;
+    color: #9a4d07;
+  }
+
+  &[data-nada='tengah'] {
+    background: #eef2f6;
+    color: #475569;
+  }
+
+  &[data-nada='baik'] {
+    background: #eaf3ee;
+    color: #2f7d5b;
+  }
+
+  &[data-nada='baik-sekali'] {
+    background: #dcebe2;
+    color: #25664a;
+  }
+
+  &[data-nada='kosong'] {
+    background: #f4f6f9;
+    color: #8a97ab;
+  }
+}
+
+.skor-tiu {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  b {
+    color: var(--navy);
+  }
+}
+
+.tanpa-nilai {
+  color: #b4bfcc;
+  cursor: default;
+}
+
+.lencana-perhatian {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffe9d1;
+  color: #9a4d07;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+// Baris detail: panel putih dengan aksen kiri 3px Brand Blue.
+// Panel detail: kartu putih di atas latar baris terbuka (aksen kiri ada di sel tabel).
+.baris-detail > td {
+  padding: 0 20px 18px 54px;
+}
+
+.panel-detail-hasil {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0;
+  padding: 18px 0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 40, 70, 0.05), 0 8px 24px -18px rgba(0, 60, 113, 0.25);
+
+  section {
+    min-width: 0;
+    padding: 0 22px;
+    border-right: 1px solid #eef2f6;
+
+    &:last-child {
+      border-right: 0;
+    }
+  }
+
+  // Judul bagian dengan garis 3px di kiri (navy; oranye untuk Catatan perhatian), seperti prototipe.
+  h4 {
+    position: relative;
+    margin: 0 0 14px;
+    padding-left: 11px;
+    color: var(--navy);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 1px;
+      left: 0;
+      width: 3px;
+      height: 12px;
+      border-radius: 2px;
+      background: var(--navy);
+    }
+
+    small {
+      display: block;
+      margin-top: 3px;
+      color: var(--teks-redup);
+      font-weight: 500;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+  }
+
+  .catatan-perhatian h4::before {
+    background: var(--oranye);
+  }
+
+  ul {
+    margin: 0 0 10px;
+    padding-left: 18px;
+    font-size: 0.85rem;
+
+    li::marker {
+      color: var(--oranye);
+    }
+  }
+
+  .daftar-skor {
+    font-size: 0.85rem;
+  }
+
+  .cek-kewajaran {
+    margin: 10px 0 0;
+  }
+}
+
+.daftar-skor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+
+  > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  dt {
+    color: var(--teks);
+  }
+
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+
+    b {
+      color: var(--navy);
+    }
+  }
+}
+
+.jumlah-catatan {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ffe9d1;
+  color: #9a4d07;
+  font-size: 0.7rem;
+}
+
+// Kartu bertumpuk: layar <= 1100 px, dan saat panel Review terbuka (tabel menyempit).
+@mixin tabel-hasil-kartu {
+  thead,
+  colgroup {
+    display: none;
+  }
+
+  .baris-hasil.terbuka > td,
+  .baris-hasil.terbuka > td:first-child {
+    background: none;
+    box-shadow: none;
+  }
+
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+
+  tr.baris-hasil {
+    margin-bottom: 4px;
+    padding: 12px 0;
+    border-top: 1px solid var(--garis-halus);
+  }
+
+  td {
+    padding: 4px 0;
+    border: 0;
+  }
+
+  .g-batas {
+    border-left: 0;
+  }
+
+  td[data-l] {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+
+    &::before {
+      content: attr(data-l);
+      color: var(--teks-redup);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+  }
+
+  .baris-detail > td {
+    padding: 0 0 12px;
+    background: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .tabel-hasil {
+    @include tabel-hasil-kartu;
+  }
+}
+
+.tata-hasil.ada-review .tabel-hasil {
+  @include tabel-hasil-kartu;
 }
 
 // Aksi tabel dalam satu baris; menumpuk hanya bila kolom sempit.
@@ -921,46 +1353,9 @@ details.templat {
   gap: 20px;
   align-items: start;
 
-  .tabel {
-    table-layout: fixed;
-  }
-
-  // Saat panel Review terbuka, tabel menyempit: kolom tanggal disembunyikan, aksi tampil sebagai ikon saja
-  // (label tetap terbaca pembaca layar lewat aria-label, dan muncul sebagai tooltip title saat hover).
+  // Saat panel Review terbuka, tabel menjadi kartu bertumpuk (mixin tabel-hasil-kartu di atas).
   &.ada-review {
     grid-template-columns: minmax(0, 1fr) minmax(420px, 540px);
-
-    .kolom-tanggal {
-      width: 0;
-    }
-
-    .sel-tanggal,
-    .tabel-hasil th:nth-child(4) {
-      display: none;
-    }
-
-    .kolom-aksi {
-      width: 138px;
-    }
-
-    .tabel-hasil .tombol-aksi {
-      position: relative;
-      flex: none;
-      justify-content: center;
-      width: 34px;
-      height: 34px;
-      min-height: 34px;
-      padding: 0;
-    }
-
-    .tabel-hasil .label-aksi {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
-    }
   }
 }
 
@@ -1086,7 +1481,7 @@ details.templat {
   .ringkasan-hasil {
     grid-template-columns: 1fr 1fr;
 
-    .ringkasan-sebaran {
+    .ringkasan-perhatian {
       grid-column: 1 / -1;
     }
   }

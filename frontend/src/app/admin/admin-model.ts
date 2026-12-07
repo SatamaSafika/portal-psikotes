@@ -205,6 +205,8 @@ export interface BarisHasil {
   nama_sesi: string;
   tanggal: string;
   jenis_tes: JenisTes;
+  /** Kode level jabatan dari baris ujian (db/14), contoh OPERATOR. Baris lama dibaca OPERATOR oleh server. */
+  level?: string;
   mode: ModeSesi;
   email: string | null;
   nama: string | null;
@@ -263,6 +265,8 @@ export interface PesertaHasil {
   kunci: string;
   nama: string;
   email: string | null;
+  /** Kode level jabatan peserta (dari tes pertamanya), contoh OPERATOR. */
+  level: string;
   sesi_id: number | null;
   nama_sesi: string;
   mode: ModeSesi;

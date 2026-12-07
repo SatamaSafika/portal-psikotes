@@ -589,42 +589,6 @@ ol.langkah {
   }
 }
 
-// Kategori hasil (skor akhir 1-5): pil berwarna.
-.pil-kategori,
-.hasil-kategori {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  padding: 2px 9px;
-  border-radius: var(--pil);
-  background: #eaeef3;
-  color: #3d4b5c;
-  font-size: 0.78rem;
-  font-weight: 700;
-  white-space: nowrap;
-
-  &[data-skor='1'] {
-    background: var(--salah-muda);
-    color: var(--salah);
-  }
-
-  &[data-skor='2'] {
-    background: var(--oranye-muda);
-    color: var(--oranye-muda-teks);
-  }
-
-  &[data-skor='3'] {
-    background: var(--kuning-muda);
-    color: var(--kuning-teks);
-  }
-
-  &[data-skor='4'],
-  &[data-skor='5'] {
-    background: var(--benar-muda);
-    color: var(--benar);
-  }
-}
-
 // ---------- tabel ----------
 
 .tabel-gulir {
@@ -711,47 +675,3 @@ ol.langkah {
   }
 }
 
-// ---------- bilah sebaran kategori ----------
-
-.bilah-sebaran {
-  display: flex;
-  gap: 2px;
-  height: 12px;
-  border-radius: var(--pil);
-  overflow: hidden;
-  background: var(--garis-tipis);
-
-  span {
-    display: block;
-    height: 100%;
-  }
-}
-
-// Lima kategori dalam satu baris (revisi HC 19 November 2026). Di layar HP boleh membungkus (_hp.scss).
-// Lebar kartu berubah mengikuti layar, jadi ukuran huruf mengikuti lebar kartu (container query, kartu = .ringkasan-sebaran):
-// teks kelima kategori sekitar 30em ditambah sekitar 90px untuk titik warna dan jarak, dibatasi 0.6rem sampai 0.78rem.
-.legenda-sebaran {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  gap: 4px 8px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: clamp(0.6rem, calc((100cqi - 90px) / 31), 0.78rem);
-  color: var(--teks);
-
-  li {
-    white-space: nowrap;
-  }
-
-  li::before {
-    content: '';
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: 4px;
-    border-radius: 50%;
-    background: var(--warna);
-  }
-}

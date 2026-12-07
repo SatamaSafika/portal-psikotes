@@ -1,7 +1,8 @@
 <!--
-  Hasil dan laporan (prototipe v50, HcHasil): ringkasan, filter, tabel satu baris per peserta per sesi.
+  Hasil dan laporan, tabel final prototipe v54 (HcHasil, B-11, D-18): kartu ringkasan, filter, pill Perlu perhatian,
+  tabel lima grup kolom (Peserta, Sesi, Hasil tes, Perhatian, Aksi) dengan baris yang bisa dibuka.
+  Tanpa highlight merah di UI (K-21): skor 1-2 oranye lembut, 3 abu, 4-5 hijau. Highlight merah hanya di Cetak PDF.
   Review membuka Laporan Peserta di panel kanan; Jawaban membuka Detail jawaban di bawah tabel.
-  Chip "Perlu perhatian" di prototipe tidak dipasang: kriterianya belum diputuskan HC.
 -->
 <div class="tanpa-cetak">
   <div class="kepala-halaman">
@@ -16,7 +17,7 @@
     <div class="kotak-peringatan" role="status">Data terlalu banyak dan hanya yang terbaru ditampilkan. Pilih satu sesi agar lengkap.</div>
   }
 
-  <!-- Ringkasan: dihitung dari baris yang tampil (mengikuti filter). -->
+  <!-- Ringkasan: dihitung dari baris yang lolos filter (sebelum pill Perlu perhatian). -->
   @let r = ringkasan();
   <section class="ringkasan-hasil" aria-label="Ringkasan hasil">
     <div class="kaca ringkasan-angka">
@@ -24,7 +25,7 @@
       <div>
         <span class="kpi-label">Peserta</span>
         <strong>{{ r.peserta }}</strong>
-        <span class="kpi-ket">dalam {{ r.sesi }} sesi</span>
+        <span class="kpi-ket">{{ r.level || '—' }}</span>
       </div>
     </div>
     <div class="kaca ringkasan-angka">
@@ -35,23 +36,21 @@
         <span class="kpi-ket">{{ r.jenis || '—' }}</span>
       </div>
     </div>
-    <div class="kaca ringkasan-sebaran">
-      <span class="kpi-label">Sebaran kategori ({{ r.dinilai }} hasil)</span>
-      @if (r.dinilai > 0) {
-        <div class="bilah-sebaran" role="img"
-             [attr.aria-label]="'Sebaran kategori: ' + r.uraian">
-          @for (x of r.sebaran; track x.skor) {
-            <span [attr.data-skor]="x.skor" [style.flex-grow]="x.jumlah"></span>
-          }
-        </div>
-        <ul class="legenda-sebaran">
-          @for (x of r.sebaran; track x.skor) {
-            <li [attr.data-skor]="x.skor">{{ x.label }} ({{ x.jumlah }})</li>
-          }
-        </ul>
-      } @else {
-        <p class="teks-redup teks-kecil">Belum ada hasil.</p>
-      }
+    <div class="kaca ringkasan-angka ringkasan-perhatian">
+      <span class="ubin-ikon kecil ubin-perhatian"><app-ikon nama="triangle-alert" [ukuran]="22" /></span>
+      <div>
+        <p class="perhatian-angka">
+          <span class="kpi-label">Perlu perhatian</span>&ngsp;<strong>{{ r.perhatian.peserta }}</strong>&ngsp;<span class="perhatian-ket">dari {{ r.peserta }} peserta, {{ r.perhatian.catatan }} catatan</span>
+        </p>
+        @if (r.perhatian.chip.length > 0) {
+          <ul class="chip-perhatian" aria-label="Jenis catatan perhatian">
+            @for (c of r.perhatian.chip; track c.label) {
+              <li>{{ c.label }} <b>{{ c.jumlah }}</b></li>
+            }
+          </ul>
+        }
+        <span class="kpi-ket">Rinciannya ditandai di Cetak PDF.</span>
+      </div>
     </div>
   </section>
 
@@ -87,62 +86,195 @@
   <div class="tata-hasil" [class.ada-review]="review()">
     <div class="kolom-kanan">
       <div class="kartu kartu-tabel">
-        <div class="kepala-kartu">
-          <span class="teks-redup" role="status">{{ memuat() ? 'Memuat...' : peserta().length + ' peserta' }}</span>
+        <div class="kepala-kartu kepala-tabel-hasil">
+          <span class="teks-redup" role="status">
+            {{ memuat() ? 'Memuat...' : peserta().length + ' baris dari ' + r.peserta + ' peserta' }}
+          </span>
+          <div class="pill-tampilan" role="group" aria-label="Tampilkan">
+            <button type="button" class="pill" [class.aktif]="tampilan() === 'semua'" [attr.aria-pressed]="tampilan() === 'semua'"
+                    (click)="tampilan.set('semua')">Semua</button>
+            <button type="button" class="pill" [class.aktif]="tampilan() === 'perhatian'" [attr.aria-pressed]="tampilan() === 'perhatian'"
+                    (click)="tampilan.set('perhatian')">Perlu perhatian <b>{{ r.perhatian.peserta }}</b></button>
+          </div>
         </div>
-        <div class="tabel-gulir">
-          <table class="tabel tabel-hasil">
-            <colgroup>
-              <col class="kolom-peserta" /><col class="kolom-sesi" /><col /><col class="kolom-tanggal" /><col class="kolom-aksi" />
-            </colgroup>
-            <thead><tr><th>Peserta</th><th>Sesi</th><th>Hasil per tes (kode, skor 1-5)</th><th>Tanggal</th><th>Aksi</th></tr></thead>
-            <tbody>
-              @for (p of peserta(); track p.kunci) {
-                <tr [class.terpilih]="review()?.kunci === p.kunci || detail()?.kunci === p.kunci">
-                  <td>
-                    <div class="sel-peserta">
-                      <app-avatar [nama]="p.nama" />
-                      <div>
-                        <strong>{{ p.nama }}</strong>
-                        @if (p.email) { <div class="teks-redup teks-kecil">{{ p.email }}</div> }
-                        @if (p.nama_sama) {
-                          <div class="tanda-nama">Nama sama untuk tes sama, tidak digabung</div>
-                        }
-                      </div>
-                    </div>
-                  </td>
-                  <td>{{ p.nama_sesi }}<div class="teks-redup teks-kecil">{{ p.mode === 'KELOMPOK' ? 'Serentak' : 'Individu' }}</div></td>
-                  <td>
-                    <!-- Kategori diwarnai menurut skor akhir (1-5 dari skoring.json), bukan nama kategori. -->
-                    <ul class="hasil-tes">
-                      @for (t of p.tes; track t.ujian_id) {
-                        <li>
-                          <span class="hasil-kode">{{ singkat[t.jenis_tes] }}</span>
-                          <span class="hasil-kategori" [attr.data-skor]="t.skor_akhir">{{ t.kategori ?? 'Belum dihitung' }}</span>
-                          <span class="hasil-skor" [attr.aria-label]="'Skor akhir ' + (t.skor_akhir ?? '-')">({{ t.skor_akhir ?? '—' }})</span>
-                        </li>
+        <table class="tabel tabel-hasil">
+          <colgroup>
+            <col class="k-buka" /><col class="k-peserta" /><col class="k-sesi" /><col class="k-kraepelin" /><col class="k-tiu" />
+            <col class="k-tiu" /><col class="k-papi" /><col class="k-sjt" /><col class="k-perhatian" /><col class="k-aksi" />
+          </colgroup>
+          <thead>
+            <tr class="grup-kepala">
+              <th colspan="2" rowspan="2" class="g-peserta">Peserta<small>nama · level</small></th>
+              <th rowspan="2" class="g-sesi g-batas">Sesi<small>mode · tanggal</small></th>
+              <th colspan="5" class="g-hasil g-batas"><span class="judul-grup-hasil">Hasil tes</span></th>
+              <th rowspan="2" class="g-perhatian g-batas">Perhatian<small>catatan review</small></th>
+              <th rowspan="2" class="g-aksi g-batas">Aksi<small>review · cetak · jawaban</small></th>
+            </tr>
+            <tr class="sub-kepala">
+              <th class="g-hasil g-batas" title="Ketahanan · Kualitas · Ketelitian · Kestabilan">Kraepelin<small>4 aspek, 1-5</small></th>
+              <th class="g-hasil">TIU 5<small>skor 1-5</small></th>
+              <th class="g-hasil">TIU 6<small>skor 1-5</small></th>
+              <th class="g-hasil">Papikostik<small>dimensi penentu</small></th>
+              <th class="g-hasil">SJT<small>nilai akhir</small></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of peserta(); track p.kunci; let i = $index) {
+              @let catatanP = catatanUntukPerhatian(p);
+              @let koran = tesUntuk(p, 'KORAN');
+              <tr class="baris-hasil" [class.terbuka]="sedangTerbuka(p)"
+                  [class.terpilih]="review()?.kunci === p.kunci || detail()?.kunci === p.kunci">
+                <td class="sel-buka">
+                  <button type="button" class="tombol-buka" [attr.aria-expanded]="sedangTerbuka(p)" [attr.aria-controls]="idDetail(i)"
+                          title="Lihat detail hasil" (click)="bukaTutupBaris(p)">
+                    <app-ikon nama="chevron-right" [ukuran]="16" />
+                    <span class="sr-only">Detail hasil {{ p.nama }}</span>
+                  </button>
+                </td>
+                <td data-l="Peserta">
+                  <div class="sel-peserta">
+                    <app-avatar [nama]="p.nama" />
+                    <div>
+                      <strong>{{ p.nama }}</strong>
+                      <!-- Email tidak ditampilkan di tabel (prototipe v54); tetap ada di Review dan Cetak PDF. -->
+                      <div class="teks-redup teks-kecil">{{ labelLevel(p.level) }}</div>
+                      @if (p.nama_sama) {
+                        <div class="tanda-nama">Nama sama untuk tes sama, tidak digabung</div>
                       }
-                    </ul>
+                    </div>
+                  </div>
+                </td>
+                <td data-l="Sesi" class="g-batas">
+                  <div class="sel-sesi">
+                    <span class="nama-sesi">{{ p.nama_sesi }}</span>
+                    <span class="teks-redup teks-kecil">{{ p.mode === 'KELOMPOK' ? 'Serentak' : 'Individu' }}</span>
+                    <span class="teks-redup teks-kecil tanggal-sesi"><app-ikon nama="calendar-days" [ukuran]="12" />{{ tanggalTampil(p) }}</span>
+                  </div>
+                </td>
+                <td data-l="Kraepelin" class="g-batas">
+                  @if (koran) {
+                    <div class="chip-aspek">
+                      @for (a of aspek(koran); track a.nama) {
+                        <span class="skor-chip" [attr.data-nada]="nada(a.skor)" [attr.title]="uraiAspek(a)" [attr.aria-label]="uraiAspek(a)">
+                          {{ a.skor ?? '–' }}
+                        </span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="tanpa-nilai" title="Tidak diujikan" aria-label="Tidak diujikan">—</span>
+                  }
+                </td>
+                @for (jenisTiu of ['TIU5', 'TIU6']; track jenisTiu) {
+                  @let tiu = tesUntuk(p, $any(jenisTiu));
+                  <td [attr.data-l]="jenisTiu === 'TIU5' ? 'TIU 5' : 'TIU 6'">
+                    @if (tiu) {
+                      @if (tiu.skor_akhir !== null) {
+                        <span class="skor-tiu">
+                          <b>{{ tiu.skor_akhir }}</b>&ngsp;<span class="kategori-chip" [attr.data-nada]="nada(tiu.skor_akhir)">{{ tiu.kategori }}</span>
+                        </span>
+                      } @else {
+                        <span class="teks-redup teks-kecil">Belum dihitung</span>
+                      }
+                    } @else {
+                      <span class="tanpa-nilai" title="Tidak diujikan" aria-label="Tidak diujikan">—</span>
+                    }
                   </td>
-                  <td class="sel-tanggal">{{ tanggalTampil(p) }}</td>
-                  <td>
-                    <div class="grup-aksi">
-                      <button type="button" class="tombol-aksi tombol-aksi-utama" title="Review" aria-label="Review" (click)="bukaReview(p)"><app-ikon nama="eye" [ukuran]="16" /><span class="label-aksi">Review</span></button>
-                      <button type="button" class="tombol-aksi" title="Cetak PDF" (click)="cetak([p])" [attr.aria-label]="'Cetak PDF ' + p.nama"><app-ikon nama="printer" [ukuran]="16" /><span class="label-aksi">Cetak PDF</span></button>
-                      <button type="button" class="tombol-aksi" title="Jawaban" aria-label="Jawaban" (click)="bukaDetail(p)"><app-ikon nama="file-text" [ukuran]="16" /><span class="label-aksi">Jawaban</span></button>
+                }
+                <!-- Papikostik dan SJT diisi di B-08 dan B-10. -->
+                <td data-l="Papikostik"><span class="tanpa-nilai" title="Tidak diujikan" aria-label="Tidak diujikan">—</span></td>
+                <td data-l="SJT"><span class="tanpa-nilai" title="Tidak diujikan" aria-label="Tidak diujikan">—</span></td>
+                <td data-l="Perhatian" class="g-batas">
+                  @if (catatanP.length > 0) {
+                    <span class="lencana-perhatian" title="Rinciannya di detail baris dan Cetak PDF">
+                      <app-ikon nama="triangle-alert" [ukuran]="14" />{{ catatanP.length }} catatan
+                    </span>
+                  } @else {
+                    <span class="tanpa-nilai" aria-label="Tidak ada catatan">—</span>
+                  }
+                </td>
+                <td data-l="Aksi" class="g-batas">
+                  <div class="grup-aksi">
+                    <button type="button" class="tombol-aksi tombol-aksi-utama" title="Review" aria-label="Review" (click)="bukaReview(p)"><app-ikon nama="eye" [ukuran]="16" /><span class="label-aksi">Review</span></button>
+                    <button type="button" class="tombol-aksi" title="Cetak PDF" (click)="cetak([p])" [attr.aria-label]="'Cetak PDF ' + p.nama"><app-ikon nama="printer" [ukuran]="16" /></button>
+                    <button type="button" class="tombol-aksi" title="Detail jawaban" (click)="bukaDetail(p)" [attr.aria-label]="'Detail jawaban ' + p.nama"><app-ikon nama="file-text" [ukuran]="16" /></button>
+                  </div>
+                </td>
+              </tr>
+              @if (sedangTerbuka(p)) {
+                <tr class="baris-detail" [attr.id]="idDetail(i)">
+                  <td colspan="10">
+                    <div class="panel-detail-hasil">
+                      @if (koran) {
+                        <section>
+                          <h4>Kinerja (Kraepelin) <small>skor 1-5</small></h4>
+                          <dl class="daftar-skor">
+                            @for (a of aspek(koran); track a.nama) {
+                              <div>
+                                <dt>{{ a.nama }}</dt>
+                                <dd>
+                                  @if (a.skor !== null) {
+                                    <b>{{ a.skor }}</b>&ngsp;<span class="kategori-chip" [attr.data-nada]="nada(a.skor)">{{ a.kategori }}</span>
+                                  } @else {
+                                    <span class="teks-redup teks-kecil">{{ a.ket }}</span>
+                                  }
+                                </dd>
+                              </div>
+                            }
+                          </dl>
+                          @if (koran.hasil_rinci; as rinci) {
+                            <p class="teks-kecil cek-kewajaran">
+                              Cek kewajaran: <b>{{ rinci.lolos_kewajaran ? 'lolos' : 'tidak lolos' }}</b>
+                            </p>
+                          }
+                        </section>
+                      }
+                      @if (tesUntuk(p, 'TIU5') || tesUntuk(p, 'TIU6')) {
+                        <section>
+                          <h4>TIU <small>skor 1-5</small></h4>
+                          <dl class="daftar-skor">
+                            @for (t of p.tes; track t.ujian_id) {
+                              @if (t.jenis_tes !== 'KORAN') {
+                                <div>
+                                  <dt>{{ label[t.jenis_tes] }}</dt>
+                                  <dd>
+                                    @if (t.skor_akhir !== null) {
+                                      <b>{{ t.skor_akhir }}</b>&ngsp;<span class="kategori-chip" [attr.data-nada]="nada(t.skor_akhir)">{{ t.kategori }}</span>
+                                    } @else {
+                                      <span class="teks-redup teks-kecil">Belum dihitung</span>
+                                    }
+                                  </dd>
+                                </div>
+                              }
+                            }
+                          </dl>
+                        </section>
+                      }
+                      <section class="catatan-perhatian">
+                        <h4>Catatan perhatian <span class="jumlah-catatan">{{ catatanP.length }}</span><small>rincian ditandai di Cetak PDF</small></h4>
+                        @if (catatanP.length > 0) {
+                          <ul>
+                            @for (c of catatanP; track $index) { <li>{{ c.teks }}</li> }
+                          </ul>
+                        } @else {
+                          <p class="teks-redup teks-kecil">Tidak ada catatan.</p>
+                        }
+                        <button type="button" class="tombol-tautan" (click)="bukaReview(p)">Buka review lengkap <span aria-hidden="true">→</span></button>
+                      </section>
                     </div>
                   </td>
                 </tr>
-              } @empty {
-                <tr><td colspan="5" class="teks-redup">{{ memuat() ? 'Memuat...' : 'Belum ada hasil untuk filter ini.' }}</td></tr>
               }
-            </tbody>
-          </table>
-        </div>
+            } @empty {
+              <tr><td colspan="10" class="teks-redup">{{ memuat() ? 'Memuat...' : 'Belum ada hasil untuk filter ini.' }}</td></tr>
+            }
+          </tbody>
+        </table>
         <app-catatan class="catatan-bawah">
-          Satu baris per peserta per sesi, hanya tes yang selesai. Skor akhir 1 sampai 5 menurut aturan skoring HC; Koran memakai N = benar / 22.
+          Satu baris per peserta per sesi, hanya tes yang selesai. Kraepelin = skor Ketahanan · Kualitas · Ketelitian · Kestabilan (1 sampai 5);
+          "–" berarti belum dihitung ulang atau tidak dapat dihitung, "—" berarti tidak diujikan. Kategori lengkap, interpretasi, dan
+          highlight ada di Review, Cetak PDF, dan Ekspor Excel.
           Peserta serentak digabung menurut nama dalam sesi yang sama; nama sama untuk tes yang sama tidak digabung dan ditandai.
-          Filter, Cari nama, Ekspor Excel, dan Ekspor PDF memakai baris yang sedang tampil.
+          Filter, pill, Cari nama, Ekspor Excel, dan Ekspor PDF memakai baris yang sedang tampil.
         </app-catatan>
       </div>
 
