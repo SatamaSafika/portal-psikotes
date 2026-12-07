@@ -1,15 +1,19 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Catatan } from '../bersama/catatan';
 import { pesanGalat } from '../core/api.service';
-import { DAFTAR_TES, DAFTAR_TES_PESERTA, LABEL_TES, type JenisTes } from '../core/model';
+import { LABEL_TES, type JenisTes } from '../core/model';
 import { KUOTA_MAKS, jadwalSingkat, persenKuota, uraiEmail, uraiKuota, uraiPeserta } from './admin-alat';
 import { ApiAdmin } from './admin-api.service';
 import {
+  LABEL_KODE_TES,
   LABEL_STATUS,
   LABEL_STATUS_KELOMPOK,
   type DetailSesi,
   type KelompokAdmin,
+  type KodeTes,
+  type LevelAdmin,
   type ModeSesi,
+  type PilihanLevel,
   type PesertaKelompok,
   type SesiRingkas,
   type Template,
@@ -40,6 +44,25 @@ const hariIni = (): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+/**
+ * Bila pilihan level dari server gagal dimuat: hanya Operator dengan tiga tes yang sudah ada (perilaku sebelum B-05).
+ * Server tetap memeriksa level dan paket saat sesi dibuat.
+ */
+const PILIHAN_CADANGAN: PilihanLevel = {
+  urutan: ['KORAN', 'TIU5', 'TIU6'],
+  tersedia: ['KORAN', 'TIU5', 'TIU6'],
+  level: [{ kode: 'OPERATOR', label: 'Operator', aktif: true, tes: ['KORAN', 'TIU5', 'TIU6'] }],
+};
+
+/** Jam bawaan mengikuti urutan baku dan bisa diubah HC per sesi (keputusan pemilik proyek 4 Desember 2026). */
+const JAM_BAWAAN: Record<KodeTes, [string, string]> = {
+  KORAN: ['08:00', '09:00'],
+  TIU5: ['09:30', '10:30'],
+  TIU6: ['11:00', '12:00'],
+  PAPI: ['09:30', '10:30'],
+  SJT: ['11:00', '12:00'],
+};
+
 const galatDari = (galat: unknown): string[] => {
   const rincian = (galat as { error?: { galat?: unknown } })?.error?.galat;
   return Array.isArray(rincian) ? rincian.map(String) : [pesanGalat(galat)];
@@ -60,9 +83,8 @@ export class AdminToken implements OnInit {
   private readonly api = inject(ApiAdmin);
   private readonly sesiAdmin = inject(AdminSesi);
 
-  /** Urutan di formulir buat sesi: Koran, TIU 5, TIU 6, sama dengan urutan peserta (revisi HC 19 November 2026). */
-  protected readonly daftarTes = DAFTAR_TES_PESERTA;
   protected readonly label = LABEL_TES;
+  protected readonly labelKode = LABEL_KODE_TES;
   protected readonly labelStatus = LABEL_STATUS;
   protected readonly labelKelompok = LABEL_STATUS_KELOMPOK;
   protected readonly kuotaMaks = KUOTA_MAKS;
@@ -73,11 +95,21 @@ export class AdminToken implements OnInit {
   // ----- form buat sesi -----
   protected readonly modeBaru = signal<ModeSesi>('INDIVIDU');
   protected readonly namaSesi = signal('');
-  protected readonly jadwal = signal<Record<JenisTes, IsianJadwal>>({
-    TIU5: { aktif: true, tanggal: hariIni(), buka: '08:00', tutup: '09:00' },
-    TIU6: { aktif: false, tanggal: hariIni(), buka: '09:30', tutup: '10:30' },
-    KORAN: { aktif: false, tanggal: hariIni(), buka: '11:00', tutup: '12:00' },
-  });
+  /** Level jabatan dan paket tes dari server (B-05). */
+  protected readonly pilihan = signal<PilihanLevel>(PILIHAN_CADANGAN);
+  protected readonly level = signal('OPERATOR');
+  /** Lima baris tes urut baku: Kraepelin, TIU 5, TIU 6, Papikostik, SJT. */
+  protected readonly daftarTes = computed(() => this.pilihan().urutan);
+  private readonly levelTerpilih = computed<LevelAdmin | undefined>(() => this.pilihan().level.find((l) => l.kode === this.level()));
+  /** Memilih level mencentang tes paketnya yang sudah tersedia (prototipe v54); HC tetap bisa menghapus centang. */
+  protected readonly jadwal = signal<Record<KodeTes, IsianJadwal>>(
+    Object.fromEntries(
+      (Object.keys(JAM_BAWAAN) as KodeTes[]).map((t) => [
+        t,
+        { aktif: PILIHAN_CADANGAN.level[0].tes.includes(t), tanggal: hariIni(), buka: JAM_BAWAAN[t][0], tutup: JAM_BAWAAN[t][1] },
+      ]),
+    ) as Record<KodeTes, IsianJadwal>,
+  );
   protected readonly pesertaTeks = signal('');
   protected readonly kuotaTeks = signal('');
   protected readonly emailPenerima = signal('');
@@ -163,12 +195,15 @@ export class AdminToken implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [individu, kelompok] = await Promise.all([
+      const [individu, kelompok, pilihan] = await Promise.all([
         this.api.templateBawaan('INDIVIDU'),
         this.api.templateBawaan('KELOMPOK'),
+        this.api.pilihanLevel(),
         this.muatDaftar(),
       ]);
       this.templateMode.set({ INDIVIDU: individu, KELOMPOK: kelompok });
+      this.pilihan.set(pilihan);
+      this.pilihLevel(this.level());
       const pertama = this.daftarSesi()[0];
       if (pertama) await this.pilihSesi(pertama.id);
     } catch (galat) {
@@ -188,8 +223,38 @@ export class AdminToken implements OnInit {
     this.templateMode.update((t) => ({ ...t, [mode]: { ...t[mode], [kolom]: nilai } }));
   }
 
-  protected ubahJadwal(tes: JenisTes, kolom: keyof IsianJadwal, nilai: string | boolean): void {
+  protected ubahJadwal(tes: KodeTes, kolom: keyof IsianJadwal, nilai: string | boolean): void {
     this.jadwal.update((j) => ({ ...j, [tes]: { ...j[tes], [kolom]: nilai } }));
+  }
+
+  /** Mengganti level: centang ulang tes paket yang tersedia; jam dan tanggal yang sudah diisi HC tidak berubah. */
+  protected pilihLevel(kode: string): void {
+    const l = this.pilihan().level.find((x) => x.kode === kode && x.aktif);
+    if (!l) return;
+    this.level.set(kode);
+    this.jadwal.update((j) => {
+      const baru = { ...j };
+      for (const t of Object.keys(baru) as KodeTes[]) baru[t] = { ...baru[t], aktif: this.bisaDipilih(t, l) };
+      return baru;
+    });
+  }
+
+  /** Tes bisa dicentang bila termasuk paket level terpilih dan sudah tersedia di aplikasi. */
+  protected bisaDipilih(tes: KodeTes, l: LevelAdmin | undefined = this.levelTerpilih()): boolean {
+    return !!l && l.tes.includes(tes) && this.pilihan().tersedia.includes(tes);
+  }
+
+  /** Label level untuk daftar sesi; sesi tanpa level dibaca Operator. */
+  protected labelLevel(kode: string | null | undefined): string {
+    const k = kode || 'OPERATOR';
+    return this.pilihan().level.find((l) => l.kode === k)?.label ?? k;
+  }
+
+  /** Keterangan baris tes yang tidak bisa dicentang. */
+  protected alasanTes(tes: KodeTes): string {
+    const l = this.levelTerpilih();
+    if (l && !l.tes.includes(tes)) return `bukan paket ${l.label}`;
+    return this.pilihan().tersedia.includes(tes) ? '' : 'belum tersedia';
   }
 
   protected nilai(e: Event): string {
@@ -210,12 +275,15 @@ export class AdminToken implements OnInit {
     this.pesan.set('');
     const galat: string[] = [];
     if (!this.namaSesi().trim()) galat.push('Nama sesi wajib diisi.');
-    const jadwal = DAFTAR_TES.filter((t) => this.jadwal()[t].aktif).map((t) => {
-      const j = this.jadwal()[t];
-      if (!j.tanggal || !j.buka || !j.tutup) galat.push(`${LABEL_TES[t]}: tanggal dan jam wajib diisi.`);
-      else if (j.tutup <= j.buka) galat.push(`${LABEL_TES[t]}: waktu tutup harus setelah waktu buka.`);
-      return { tes: t, tanggal: j.tanggal, waktu_buka: j.buka, waktu_tutup: j.tutup };
-    });
+    const jadwal = this.daftarTes()
+      .filter((t) => this.jadwal()[t].aktif && this.bisaDipilih(t))
+      .map((t) => {
+        const j = this.jadwal()[t];
+        if (!j.tanggal || !j.buka || !j.tutup) galat.push(`${LABEL_KODE_TES[t]}: tanggal dan jam wajib diisi.`);
+        else if (j.tutup <= j.buka) galat.push(`${LABEL_KODE_TES[t]}: waktu tutup harus setelah waktu buka.`);
+        return { tes: t, tanggal: j.tanggal, waktu_buka: j.buka, waktu_tutup: j.tutup };
+      });
+    const level = this.level();
     if (jadwal.length === 0) galat.push('Pilih minimal satu tes.');
     const template = this.ubahTemplateBaru() ? this.template() : null;
 
@@ -229,6 +297,7 @@ export class AdminToken implements OnInit {
       await this.kirimBuat(async () => {
         const hasil = await this.api.buatSesiKelompok({
           nama_sesi: this.namaSesi().trim(),
+          level,
           kuota: kuota!,
           email_penerima: email!,
           jadwal,
@@ -250,7 +319,7 @@ export class AdminToken implements OnInit {
     this.galatBuat.set(galat);
     if (galat.length > 0) return;
     await this.kirimBuat(async () => {
-      const hasil = await this.api.buatSesi({ nama_sesi: this.namaSesi().trim(), jadwal, peserta: p.peserta, template });
+      const hasil = await this.api.buatSesi({ nama_sesi: this.namaSesi().trim(), level, jadwal, peserta: p.peserta, template });
       this.sesiAdmin.simpanUndangan(hasil.sesi_id, hasil.undangan);
       this.pesertaTeks.set('');
       this.pesan.set(

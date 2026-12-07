@@ -606,6 +606,13 @@
   &:last-child {
     border-bottom: none;
   }
+
+  // Tes di luar paket level atau belum tersedia (B-05): redup, tidak bisa dicentang.
+  &.tidak-tersedia .centang {
+    color: var(--teks-redup);
+    font-weight: 600;
+    cursor: not-allowed;
+  }
 }
 
 .centang {
@@ -614,6 +621,13 @@
   gap: 8px;
   font-weight: 700;
   color: var(--navy);
+}
+
+.keterangan-tes {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 500;
+  font-style: italic;
 }
 
 // Tanggal satu baris penuh, jam Buka dan Tutup berdampingan

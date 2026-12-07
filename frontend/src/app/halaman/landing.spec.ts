@@ -5,6 +5,18 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
+import type { LandingLevel } from '../core/model';
+
+/** Balasan server untuk /operator (paket Operator, label netral). */
+const OPERATOR: LandingLevel = {
+  aktif: true,
+  kartu: [
+    { tes: 'tes-1', label: 'Tes 1', ikon: 'calculator' },
+    { tes: 'tes-2', label: 'Tes 2', ikon: 'shapes' },
+    { tes: 'tes-3', label: 'Tes 3', ikon: 'layers' },
+  ],
+};
+const BELUM: LandingLevel = { aktif: false, kartu: [] };
 
 describe('layar awal dan route peserta', () => {
   let harness: RouterTestingHarness;
@@ -21,19 +33,37 @@ describe('layar awal dan route peserta', () => {
     harness = await RouterTestingHarness.create('/');
   });
 
-  // Navigasi antarhalaman ini tidak boleh memanggil backend.
+  // Semua permintaan ke backend harus dilayani di tes (tidak ada panggilan tak terduga).
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   const akar = (): HTMLElement => harness.fixture.nativeElement;
   const ada = (selektor: string): boolean => akar().querySelector(selektor) !== null;
   const url = (): string => TestBed.inject(Router).url;
+  const tautan = (): (string | null)[] => [...akar().querySelectorAll('a')].map((a) => a.getAttribute('href'));
+
+  /** Melayani satu permintaan GET yang ditunggu, lalu menunggu layar stabil. */
+  async function layani(alamat: string, isi: LandingLevel | null, status = 200): Promise<void> {
+    const r = await vi.waitFor(() => TestBed.inject(HttpTestingController).expectOne(alamat));
+    if (status === 200) r.flush(isi);
+    else r.flush(null, { status, statusText: 'Galat' });
+    await harness.fixture.whenStable();
+  }
+
+  async function buka(alamat: string, landing?: [string, LandingLevel]): Promise<void> {
+    const pindah = harness.navigateByUrl(alamat);
+    if (landing) await layani(`/api/peserta/level/${landing[0]}`, landing[1]);
+    await pindah;
+    await harness.fixture.whenStable();
+  }
 
   async function tekan(
     key: string,
     opsi: KeyboardEventInit = {},
     target: HTMLElement = document.body,
+    landing?: [string, LandingLevel],
   ): Promise<string> {
     target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...opsi }));
+    if (landing) await layani(`/api/peserta/level/${landing[0]}`, landing[1]);
     await harness.fixture.whenStable();
     return url();
   }
@@ -43,36 +73,44 @@ describe('layar awal dan route peserta', () => {
     expect(ada('a, button, input, li, [title], [aria-label]')).toBe(false);
   });
 
-  it.each(['p', 'P'])('%s ke /operator', async (key) => {
-    expect(await tekan(key)).toBe('/operator');
+  it.each(['o', 'O'])('%s ke landing Operator', async (key) => {
+    expect(await tekan(key, {}, document.body, ['operator', OPERATOR])).toBe('/operator');
     expect(ada('app-pilih-tes')).toBe(true);
+    expect(akar().querySelectorAll('.ubin-tes').length).toBe(3);
   });
 
-  it.each(['o', 'O'])('%s ke /belum-tersedia', async (key) => {
-    expect(await tekan(key)).toBe('/belum-tersedia');
+  it.each([
+    ['f', 'foreman'],
+    ['S', 'supervisor'],
+    ['k', 'koordinator'],
+    ['m', 'manager'],
+    ['n', 'senior-manager'],
+  ])('%s ke landing %s, yang selama belum aktif menampilkan Belum tersedia', async (key, level) => {
+    expect(await tekan(key, {}, document.body, [level, BELUM])).toBe(`/${level}`);
     expect(ada('app-belum-tersedia')).toBe(true);
+    expect(ada('.ubin-tes')).toBe(false);
   });
 
-  it('tombol lain, Ctrl+P, Alt+O, Cmd+P, dan tombol ditahan tidak berpindah', async () => {
-    for (const key of ['x', 'Enter', ' ', '1']) expect(await tekan(key)).toBe('/');
-    expect(await tekan('p', { ctrlKey: true })).toBe('/');
-    expect(await tekan('o', { altKey: true })).toBe('/');
-    expect(await tekan('p', { metaKey: true })).toBe('/');
-    expect(await tekan('p', { repeat: true })).toBe('/');
+  it('tombol lain, Ctrl+O, Alt+F, Cmd+O, dan tombol ditahan tidak berpindah', async () => {
+    for (const key of ['p', 'x', 'Enter', ' ', '1']) expect(await tekan(key)).toBe('/');
+    expect(await tekan('o', { ctrlKey: true })).toBe('/');
+    expect(await tekan('f', { altKey: true })).toBe('/');
+    expect(await tekan('o', { metaKey: true })).toBe('/');
+    expect(await tekan('o', { repeat: true })).toBe('/');
   });
 
   it('input yang sedang fokus diabaikan', async () => {
     const input = document.createElement('input');
     document.body.append(input);
     input.focus();
-    expect(await tekan('p', {}, input)).toBe('/');
+    expect(await tekan('o', {}, input)).toBe('/');
     input.remove();
   });
 
   it('memakai push: Back kembali ke layar awal', async () => {
     const router = TestBed.inject(Router);
     router.setUpLocationChangeListener();
-    await tekan('p');
+    await tekan('o', {}, document.body, ['operator', OPERATOR]);
     TestBed.inject(Location).back();
     await vi.waitFor(() => expect(url()).toBe('/'));
     await harness.fixture.whenStable();
@@ -80,44 +118,83 @@ describe('layar awal dan route peserta', () => {
   });
 
   it('tidak aktif di halaman lain', async () => {
-    await harness.navigateByUrl('/operator');
-    expect(await tekan('o')).toBe('/operator');
-    await harness.navigateByUrl('/belum-tersedia');
-    expect(await tekan('p')).toBe('/belum-tersedia');
+    await buka('/operator', ['operator', OPERATOR]);
+    expect(await tekan('f')).toBe('/operator');
+    await buka('/belum-tersedia');
+    expect(await tekan('o')).toBe('/belum-tersedia');
   });
 
   it('tombol Kembali di /belum-tersedia menuju layar awal', async () => {
-    await harness.navigateByUrl('/belum-tersedia');
+    await buka('/belum-tersedia');
     expect(akar().querySelector('a')?.getAttribute('href')).toBe('/');
   });
 
-  it('/operator tidak menautkan ke layar awal, dan penanda Selesai tetap tampil', async () => {
-    sessionStorage.setItem('psikotes_tes_selesai', '["KORAN"]');
-    await harness.navigateByUrl('/operator');
-    const tautan = [...akar().querySelectorAll('a')].map((a) => a.getAttribute('href'));
-    expect(tautan).toEqual(['/masuk/TIU5', '/masuk/TIU6']);
+  it('kartu landing menaut ke /level/tes-n tanpa kode tes, penanda Selesai per level tetap tampil', async () => {
+    sessionStorage.setItem('psikotes_tes_selesai', '["operator/tes-1","foreman/tes-2"]');
+    await buka('/operator', ['operator', OPERATOR]);
+    expect(tautan()).toEqual(['/operator/tes-2', '/operator/tes-3']);
     expect(akar().querySelectorAll('.ubin-tes.sudah').length).toBe(1);
+    expect(akar().textContent).not.toMatch(/TIU|Koran|Kraepelin|Papikostik|SJT/);
   });
 
-  it('tautan undangan lama /masuk dan jenis tes tak dikenal ke /operator', async () => {
-    await harness.navigateByUrl('/masuk');
+  it('level tidak dikenal atau belum aktif menampilkan Belum tersedia', async () => {
+    await buka('/tidak-ada', ['tidak-ada', BELUM]);
+    expect(ada('app-belum-tersedia')).toBe(true);
+    // Bukan bentuk slug: tidak bertanya ke server.
+    await buka('/Bukan_Slug');
+    expect(ada('app-belum-tersedia')).toBe(true);
+  });
+
+  it('daftar tes gagal dimuat: pesan dan tombol coba lagi', async () => {
+    const pindah = harness.navigateByUrl('/operator');
+    await layani('/api/peserta/level/operator', null, 500);
+    await pindah;
+    await vi.waitFor(() => expect(akar().querySelector('[role="alert"]')?.textContent).toContain('gagal dimuat'));
+    (akar().querySelector('[role="alert"] button') as HTMLButtonElement).click();
+    await layani('/api/peserta/level/operator', OPERATOR);
+    expect(akar().querySelectorAll('.ubin-tes').length).toBe(3);
+  });
+
+  it('tautan undangan lama /masuk dan /masuk/<kode tes> dialihkan ke slug netral', async () => {
+    await buka('/masuk', ['operator', OPERATOR]);
     expect(url()).toBe('/operator');
-    await harness.navigateByUrl('/masuk/LAIN');
+    // Landing yang sama dipakai ulang tanpa memuat ulang daftar tes.
+    await buka('/masuk/LAIN');
+    expect(url()).toBe('/operator');
+    // Verifikasi memeriksa sesi yang sudah ada; tanpa sesi tetap di formulir.
+    const pindah = harness.navigateByUrl('/masuk/TIU5');
+    await layani('/api/peserta/saya', null, 401);
+    await pindah;
+    expect(url()).toBe('/operator/tes-2');
+    expect(ada('app-verifikasi')).toBe(true);
+    expect(akar().querySelector('.label-tes')?.textContent?.trim()).toBe('Tes 2');
+    expect(tautan()).toContain('/operator');
+  });
+
+  it('verifikasi dengan slug tes yang salah kembali ke landing level', async () => {
+    const pindah = harness.navigateByUrl('/operator/TIU5');
+    await layani('/api/peserta/level/operator', OPERATOR);
+    await pindah;
     await vi.waitFor(() => expect(url()).toBe('/operator'));
   });
 
-  it('halaman selesai kembali ke /operator; alamat tak dikenal ke layar awal', async () => {
-    await harness.navigateByUrl('/selesai');
+  it('halaman selesai kembali ke landing level terakhir; alamat tak dikenal ke layar awal', async () => {
+    await buka('/selesai');
     expect(akar().querySelector('a')?.getAttribute('href')).toBe('/operator');
-    await harness.navigateByUrl('/tidak-ada');
+    sessionStorage.setItem('psikotes_level', 'foreman');
+    await buka('/');
+    await buka('/selesai');
+    expect(akar().querySelector('a')?.getAttribute('href')).toBe('/foreman');
+    await buka('/a/b/c');
     expect(url()).toBe('/');
   });
 
-  it('halaman tes tanpa sesi kembali ke /operator', async () => {
+  it('halaman tes tanpa sesi kembali ke landing level', async () => {
     const pindah = harness.navigateByUrl('/tes/instruksi');
     const http = TestBed.inject(HttpTestingController);
-    const permintaan = await vi.waitFor(() => http.expectOne('/api/peserta/saya'));
-    permintaan.flush(null, { status: 401, statusText: 'Unauthorized' });
+    // Tanpa menunggu layar stabil di antaranya: pengalihan langsung menunggu data landing (resolver).
+    (await vi.waitFor(() => http.expectOne('/api/peserta/saya'))).flush(null, { status: 401, statusText: 'Galat' });
+    await layani('/api/peserta/level/operator', OPERATOR);
     await pindah;
     expect(url()).toBe('/operator');
   });

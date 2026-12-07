@@ -1,7 +1,7 @@
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiPeserta, pesanGalat } from '../core/api.service';
-import { BUTIR_PER_SOAL_TIU6, CATATAN_ALAS_TIU6, LABEL_TES_PESERTA } from '../core/model';
+import { BUTIR_PER_SOAL_TIU6, CATATAN_ALAS_TIU6, labelTesPeserta } from '../core/model';
 import { statusNomor, type StatusNomor } from '../core/navigasi';
 import { PemuatGambar } from '../core/pemuat-gambar';
 import { PengerjaanService } from '../core/pengerjaan.service';
@@ -29,7 +29,7 @@ export class Kerjakan implements OnInit, OnDestroy {
   protected readonly instruksi = computed(() => this.pengerjaan.latihan()?.instruksi ?? null);
   protected readonly catatanAlasTiu6 = CATATAN_ALAS_TIU6;
   protected readonly jenis = computed(() => this.info()?.jenis_tes ?? null);
-  protected readonly labelTes = computed(() => (this.jenis() ? LABEL_TES_PESERTA[this.jenis()!] : ''));
+  protected readonly labelTes = computed(() => labelTesPeserta(this.info()?.tes));
   protected readonly sisa = computed(() => formatSisa(this.pengerjaan.sisaDetik() ?? 0));
   protected readonly hampirHabis = computed(() => (this.pengerjaan.sisaDetik() ?? 999) <= 60);
 

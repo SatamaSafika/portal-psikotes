@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { JawabanKoran, SoalKoran } from './koran';
-import type { DataLatihan, HasilPeriksa, InfoUjian, JawabanTersimpan, JenisTes, SoalPublik } from './model';
+import type { DataLatihan, HasilPeriksa, IdentitasTes, InfoUjian, JawabanTersimpan, LandingLevel, SoalPublik } from './model';
 
 const DASAR = '/api/peserta';
 
@@ -28,21 +28,27 @@ interface DataSetuju {
 export class ApiPeserta {
   private readonly http = inject(HttpClient);
 
-  /** Langkah 1: periksa token tanpa memakainya. Mode menentukan isian langkah 2; teks persetujuan ikut dikirim. */
-  cekToken(token: string, jenis_tes: JenisTes): Promise<{ mode: 'INDIVIDU' | 'KELOMPOK'; persetujuan: Persetujuan }> {
-    return firstValueFrom(
-      this.http.post<{ mode: 'INDIVIDU' | 'KELOMPOK'; persetujuan: Persetujuan }>(`${DASAR}/token`, { token, jenis_tes }),
-    );
+  /** Kartu landing satu level (tanpa cookie). */
+  landing(level: string): Promise<LandingLevel> {
+    return firstValueFrom(this.http.get<LandingLevel>(`${DASAR}/level/${encodeURIComponent(level)}`));
+  }
+
+  /**
+   * Langkah 1: periksa token tanpa memakainya. tes = slug pilihan peserta ("tes-2"); server mencocokkannya dengan
+   * level token. Mode menentukan isian langkah 2; teks persetujuan ikut dikirim.
+   */
+  cekToken(token: string, tes: string): Promise<{ mode: 'INDIVIDU' | 'KELOMPOK'; persetujuan: Persetujuan }> {
+    return firstValueFrom(this.http.post<{ mode: 'INDIVIDU' | 'KELOMPOK'; persetujuan: Persetujuan }>(`${DASAR}/token`, { token, tes }));
   }
 
   /** Langkah 2 individu: token, email, nama, dan persetujuan. */
-  masuk(data: { email: string; token: string; jenis_tes: JenisTes; nama: string } & DataSetuju): Promise<{ jenis_tes: JenisTes }> {
-    return firstValueFrom(this.http.post<{ jenis_tes: JenisTes }>(`${DASAR}/masuk`, data));
+  masuk(data: { email: string; token: string; tes: string; nama: string } & DataSetuju): Promise<IdentitasTes> {
+    return firstValueFrom(this.http.post<IdentitasTes>(`${DASAR}/masuk`, data));
   }
 
-  /** Langkah 2 kelompok: token, nama, dan persetujuan (klaim kuota di server). */
-  masukKelompok(data: { token: string; jenis_tes: JenisTes; nama: string; email: string } & DataSetuju): Promise<{ jenis_tes: JenisTes }> {
-    return firstValueFrom(this.http.post<{ jenis_tes: JenisTes }>(`${DASAR}/masuk-kelompok`, data));
+  /** Langkah 2 kelompok: token, nama, email, dan persetujuan (klaim kuota di server). */
+  masukKelompok(data: { token: string; tes: string; nama: string; email: string } & DataSetuju): Promise<IdentitasTes> {
+    return firstValueFrom(this.http.post<IdentitasTes>(`${DASAR}/masuk-kelompok`, data));
   }
 
   saya(): Promise<InfoUjian> {

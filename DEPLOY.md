@@ -255,7 +255,7 @@ Aturan yang harus dipenuhi:
 1. HTTPS untuk semua permintaan. HTTP 80 hanya untuk mengalihkan ke HTTPS.
 2. `/api/*` diteruskan ke `http://127.0.0.1:3000/api/*` dengan header `X-Forwarded-For` dan `X-Forwarded-Proto`.
 3. Berkas statis dilayani dari `frontend-web/`.
-4. Route lain yang bukan berkas, misalnya `/admin` dan `/masuk/KORAN`, dikembalikan ke `index.html` (route Angular).
+4. Route lain yang bukan berkas, misalnya `/admin`, `/operator`, dan `/operator/tes-1`, dikembalikan ke `index.html` (route Angular).
 5. `index.html` tidak di-cache (`Cache-Control: no-cache`). Berkas `.js` dan `.css` sudah ber-hash, jadi boleh di-cache lama.
 
 **IIS** (butuh modul URL Rewrite dan ARR, dengan proxy ARR diaktifkan di level server). Taruh `web.config` di `frontend-web/`:

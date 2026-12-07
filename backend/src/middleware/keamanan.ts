@@ -43,7 +43,9 @@ export function pasangKeamanan(app: Express, konfig: KonfigurasiAplikasi): void 
       keyGenerator: kunciPeserta,
       // Jalur sebelum peserta punya cookie (masuk, token, masuk-kelompok) punya batas sendiri; bila dihitung di sini,
       // satu ruang tes dengan satu IP bisa terkunci karena semua permintaan tanpa cookie dihitung per IP.
-      skip: (req) => req.path === '/masuk' || req.path === '/token' || req.path === '/masuk-kelompok',
+      // Landing level (/level/:slug) hanya membaca tes.json tanpa database, jadi juga tidak dihitung.
+      skip: (req) =>
+        req.path === '/masuk' || req.path === '/token' || req.path === '/masuk-kelompok' || req.path.startsWith('/level/'),
       message: { pesan: 'Terlalu banyak permintaan. Coba lagi nanti.' },
     }),
   );

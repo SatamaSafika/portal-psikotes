@@ -74,6 +74,7 @@ const DATA = {
   email: 'peserta.satu@contoh.test',
   nama: 'Peserta Satu',
   portalUrl: 'https://psikotes.contoh.test',
+  level: 'OPERATOR' as const,
   token: [
     { tes: 'TIU5' as const, token: 'AAAA-BBBB-CCCC-DDDD-EEEE', tanggal: '2026-11-10', waktu_buka: '08:00', waktu_tutup: '09:00' },
     { tes: 'KORAN' as const, token: 'FFFF-GGGG-HHHH-JJJJ-KKKK', tanggal: '2026-11-11', waktu_buka: '13:00', waktu_tutup: '14:00' },
@@ -97,13 +98,11 @@ test('undangan memuat setiap token dengan jadwal tesnya sendiri', () => {
   assert.ok(!/\{[a-z_]+\}/.test(u.subjek + u.isi), 'masih ada penanda yang belum terisi');
 });
 
-test('tautan mengikuti tes di token', () => {
+test('tautan menuju landing level sesi; level belum aktif ke Belum tersedia', () => {
   const url = 'https://psikotes.contoh.test';
-  for (const tes of ['KORAN', 'TIU5', 'TIU6']) assert.equal(tautanPortal(url, [{ tes }]), `${url}/operator`);
-  assert.equal(tautanPortal(url, [{ tes: 'KORAN' }, { tes: 'TIU5' }, { tes: 'TIU6' }]), `${url}/operator`);
-  // Jenis yang belum ada, dan campuran dengan tes yang sudah punya halaman.
-  assert.equal(tautanPortal(url, [{ tes: 'LAIN' }]), `${url}/belum-tersedia`);
-  assert.equal(tautanPortal(url, [{ tes: 'LAIN' }, { tes: 'TIU5' }]), `${url}/operator`);
+  assert.equal(tautanPortal(url, 'OPERATOR'), `${url}/operator`);
+  // Foreman ke atas masih aktif=false di tes.json sampai Papikostik dan SJT siap.
+  assert.equal(tautanPortal(url, 'FOREMAN'), `${url}/belum-tersedia`);
 });
 
 test('nama kosong diganti "Peserta"', () => {
@@ -135,11 +134,11 @@ test('mailto panjang ditandai', () => {
 test('masuk: email, token, tes pilihan, dan nama diseragamkan', () => {
   const t = buatTokenPeserta();
   assert.deepEqual(
-    validasiMasuk({ email: ' Peserta.Satu@Contoh.TEST ', token: t.toLowerCase(), jenis_tes: 'TIU6', nama: '  Peserta Satu ' }, normalisasiToken),
-    { email: 'peserta.satu@contoh.test', token: t.replace(/-/g, ''), jenis_tes: 'TIU6', nama: 'Peserta Satu' },
+    validasiMasuk({ email: ' Peserta.Satu@Contoh.TEST ', token: t.toLowerCase(), tes: 'tes-3', nama: '  Peserta Satu ' }, normalisasiToken),
+    { email: 'peserta.satu@contoh.test', token: t.replace(/-/g, ''), tes: 'tes-3', nama: 'Peserta Satu' },
   );
   // Tanpa tes pilihan dan nama tetap diterima (klien lama).
-  assert.deepEqual(validasiMasuk({ email: 'a@contoh.test', token: t }, normalisasiToken)?.jenis_tes, null);
+  assert.deepEqual(validasiMasuk({ email: 'a@contoh.test', token: t }, normalisasiToken)?.tes, null);
   assert.equal(validasiMasuk({ email: 'a@contoh.test', token: t, nama: '   ' }, normalisasiToken)?.nama, null);
 });
 
@@ -148,7 +147,9 @@ test('masuk: bentuk yang salah ditolak', () => {
   for (const salah of [
     { email: 'bukan-email', token: t },
     { email: 'a@contoh.test', token: 'salah' },
-    { email: 'a@contoh.test', token: t, jenis_tes: 'TIU7' },
+    { email: 'a@contoh.test', token: t, tes: 'tes-0' },
+    // Kode instrumen tidak diterima lagi sebagai pilihan tes (D-12).
+    { email: 'a@contoh.test', token: t, tes: 'TIU6' },
     { email: 'a@contoh.test', token: t, nama: 'x'.repeat(101) },
     null,
   ]) {
@@ -169,7 +170,8 @@ const SESI = {
 test('sesi valid: jadwal per tes urut baku, email jadi huruf kecil', () => {
   const v = validasiSesi(SESI);
   assert.deepEqual(v.galat, []);
-  assert.deepEqual(v.sesi!.jadwal, [TIU5, KORAN]);
+  // Urutan baku: Koran sebelum TIU 5 (B-05).
+  assert.deepEqual(v.sesi!.jadwal, [KORAN, TIU5]);
   assert.deepEqual(v.sesi!.peserta, [
     { email: 'peserta.satu@contoh.test', nama: 'Peserta Satu' },
     { email: 'peserta.dua@contoh.test', nama: null },

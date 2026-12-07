@@ -43,7 +43,8 @@ test('sesi kelompok valid: kuota, email penerima, 1 sampai 3 tes', () => {
   const v = validasiSesiKelompok({ nama_sesi: 'Magang Contoh', kuota: 40, email_penerima: ' Panitia@Contoh.TEST ', jadwal: JADWAL });
   assert.deepEqual(v.galat, []);
   assert.equal(v.sesi!.email_penerima, 'panitia@contoh.test');
-  assert.deepEqual(v.sesi!.jadwal.map((j) => j.tes), ['TIU5', 'KORAN']);
+  // Urutan baku: Koran sebelum TIU 5 (B-05).
+  assert.deepEqual(v.sesi!.jadwal.map((j) => j.tes), ['KORAN', 'TIU5']);
 });
 
 test('sesi kelompok: kuota di luar 1 sampai 1000, email salah, tanpa tes ditolak', () => {
@@ -64,20 +65,21 @@ test('nama peserta: dirapikan, 2 sampai 100 karakter', () => {
 
 test('langkah 1 dan 2: tes pilihan wajib, kelompok wajib nama', () => {
   const k = buatTokenKelompok();
-  assert.deepEqual(validasiCekToken({ token: k, jenis_tes: 'TIU5' }, normalisasiTokenApaSaja)?.jenis, 'KELOMPOK');
-  assert.equal(validasiCekToken({ token: k, jenis_tes: 'TIU7' }, normalisasiTokenApaSaja), null);
-  assert.equal(validasiCekToken({ token: 'salah', jenis_tes: 'TIU5' }, normalisasiTokenApaSaja), null);
+  assert.deepEqual(validasiCekToken({ token: k, tes: 'tes-2' }, normalisasiTokenApaSaja)?.jenis, 'KELOMPOK');
+  assert.equal(validasiCekToken({ token: k, tes: 'TIU5' }, normalisasiTokenApaSaja), null);
+  assert.equal(validasiCekToken({ token: k }, normalisasiTokenApaSaja), null);
+  assert.equal(validasiCekToken({ token: 'salah', tes: 'tes-2' }, normalisasiTokenApaSaja), null);
   assert.deepEqual(
-    validasiMasukKelompok({ token: k, jenis_tes: 'KORAN', nama: ' Budi  Santoso ', email: ' Budi@Contoh.TEST ' }, normalisasiTokenApaSaja),
-    { token: k.replace('-', ''), jenis_tes: 'KORAN', nama: 'Budi Santoso', email: 'budi@contoh.test' },
+    validasiMasukKelompok({ token: k, tes: 'tes-1', nama: ' Budi  Santoso ', email: ' Budi@Contoh.TEST ' }, normalisasiTokenApaSaja),
+    { token: k.replace('-', ''), tes: 'tes-1', nama: 'Budi Santoso', email: 'budi@contoh.test' },
   );
-  assert.equal(validasiMasukKelompok({ token: k, jenis_tes: 'KORAN', email: 'budi@contoh.test' }, normalisasiTokenApaSaja), null);
+  assert.equal(validasiMasukKelompok({ token: k, tes: 'tes-1', email: 'budi@contoh.test' }, normalisasiTokenApaSaja), null);
   // Email wajib (revisi HC 19 November 2026) dan formatnya diperiksa.
-  assert.equal(validasiMasukKelompok({ token: k, jenis_tes: 'KORAN', nama: 'Budi' }, normalisasiTokenApaSaja), null);
-  assert.equal(validasiMasukKelompok({ token: k, jenis_tes: 'KORAN', nama: 'Budi', email: 'budi@' }, normalisasiTokenApaSaja), null);
+  assert.equal(validasiMasukKelompok({ token: k, tes: 'tes-1', nama: 'Budi' }, normalisasiTokenApaSaja), null);
+  assert.equal(validasiMasukKelompok({ token: k, tes: 'tes-1', nama: 'Budi', email: 'budi@' }, normalisasiTokenApaSaja), null);
   // Token individu tidak bisa dipakai di jalur kelompok.
   assert.equal(
-    validasiMasukKelompok({ token: buatTokenPeserta(), jenis_tes: 'KORAN', nama: 'Budi', email: 'budi@contoh.test' }, normalisasiTokenApaSaja),
+    validasiMasukKelompok({ token: buatTokenPeserta(), tes: 'tes-1', nama: 'Budi', email: 'budi@contoh.test' }, normalisasiTokenApaSaja),
     null,
   );
 });
@@ -104,6 +106,7 @@ test('email token kelompok berisi sesi, kuota, dan token tiap tes', () => {
     namaSesi: 'Magang Contoh',
     kuota: 40,
     portalUrl: 'https://psikotes.contoh.test',
+    level: 'OPERATOR',
     token: [{ tes: 'TIU5', token: 'AAAAA-BBBBB', tanggal: '2026-11-10', waktu_buka: '08:00', waktu_tutup: '10:00' }],
   });
   assert.equal(u.email, 'panitia@contoh.test');

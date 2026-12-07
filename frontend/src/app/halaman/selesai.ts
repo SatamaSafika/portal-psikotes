@@ -1,6 +1,7 @@
 import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Ilustrasi } from '../bersama/ilustrasi';
+import { landingTerakhir } from '../core/level-peserta';
 import { KakiPortal } from '../tata-letak/kaki-portal';
 import { KepalaPortal } from '../tata-letak/kepala-portal';
 
@@ -19,7 +20,7 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
             <p class="kotak-peringatan">Waktu pengerjaan habis. Jawaban Anda telah dikirim otomatis.</p>
           }
           <p class="teks-redup teks-selesai">Jawaban Anda telah tersimpan. Terima kasih telah mengikuti tes. Tim HC akan menindaklanjuti hasilnya.</p>
-          <a class="tombol tombol-garis" routerLink="/operator">Kembali ke halaman utama</a>
+          <a class="tombol tombol-garis" [routerLink]="kembali">Kembali ke halaman utama</a>
         </div>
       </main>
       <app-kaki-portal />
@@ -29,4 +30,6 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
 export class Selesai {
   /** Dari ?alasan=waktu */
   readonly alasan = input<string | undefined>();
+  /** Landing level peserta (dicatat saat kirim), Operator bila tidak ada. */
+  protected readonly kembali = landingTerakhir();
 }

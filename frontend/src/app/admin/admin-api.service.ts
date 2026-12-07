@@ -7,10 +7,11 @@ import type {
   CatatanHc,
   DetailSesi,
   EmailKelompok,
-  JadwalTes,
+  JadwalBaru,
   JawabanNomor,
   ModeSesi,
   PesertaKelompok,
+  PilihanLevel,
   Ringkasan,
   SesiRingkas,
   Template,
@@ -51,9 +52,14 @@ export class ApiAdmin {
   detailSesi(id: number): Promise<DetailSesi> {
     return this.get(`/sesi/${id}`);
   }
+  /** Pilihan Level jabatan dan baris tes form Buat sesi tes (B-05). */
+  pilihanLevel(): Promise<PilihanLevel> {
+    return this.get('/level');
+  }
   buatSesi(data: {
     nama_sesi: string;
-    jadwal: JadwalTes[];
+    level: string;
+    jadwal: JadwalBaru[];
     peserta: { email: string; nama: string | null }[];
     template: Template | null;
   }): Promise<{ sesi_id: number; undangan: Undangan[] }> {
@@ -75,9 +81,10 @@ export class ApiAdmin {
   // ----- sesi serentak (token kelompok) -----
   buatSesiKelompok(data: {
     nama_sesi: string;
+    level: string;
     kuota: number;
     email_penerima: string;
-    jadwal: JadwalTes[];
+    jadwal: JadwalBaru[];
     template: Template | null;
   }): Promise<{ sesi_id: number; token: TokenKelompokBaru[]; email: EmailKelompok }> {
     return this.post('/sesi-kelompok', data);

@@ -28,15 +28,32 @@
       <input [value]="namaSesi()" (input)="namaSesi.set(nilai($event))" placeholder="Contoh: Sesi pagi" />
     </label>
 
+    <!-- Level jabatan (B-05): level belum aktif tampil tetapi tidak bisa dipilih. -->
+    <label class="isian">
+      <span>Level jabatan</span>
+      <select [value]="level()" (change)="pilihLevel(nilai($event))">
+        @for (l of pilihan().level; track l.kode) {
+          <option [value]="l.kode" [disabled]="!l.aktif" [selected]="l.kode === level()">
+            {{ l.label }}{{ l.aktif ? '' : ' (belum tersedia)' }}
+          </option>
+        }
+      </select>
+    </label>
+
     <fieldset class="kelompok">
-      <legend>Tes dan jadwal</legend>
-      @for (t of daftarTes; track t) {
+      <legend>Tes dan jadwal (urutan pengerjaan)</legend>
+      @for (t of daftarTes(); track t) {
         @let j = jadwal()[t];
-        <div class="baris-jadwal">
+        @let bisa = bisaDipilih(t);
+        <div class="baris-jadwal" [class.tidak-tersedia]="!bisa">
           <label class="centang">
-            <input type="checkbox" [checked]="j.aktif" (change)="ubahJadwal(t, 'aktif', centang($event))" /> {{ label[t] }}
+            <input type="checkbox" [checked]="j.aktif && bisa" [disabled]="!bisa"
+                   (change)="ubahJadwal(t, 'aktif', centang($event))" /> {{ labelKode[t] }}
+            @if (!bisa) {
+              <span class="keterangan-tes">{{ alasanTes(t) }}</span>
+            }
           </label>
-          @if (j.aktif) {
+          @if (j.aktif && bisa) {
             <div class="isian-jadwal">
               <label><span>Tanggal</span><input type="date" [value]="j.tanggal" (input)="ubahJadwal(t, 'tanggal', nilai($event))" /></label>
               <label><span>Buka</span><input type="time" [value]="j.buka" (input)="ubahJadwal(t, 'buka', nilai($event))" /></label>
@@ -103,7 +120,7 @@
         <select [value]="sesiId() ?? ''" (change)="pilihSesi(+nilai($event))">
           @for (s of daftarSesi(); track s.id) {
             <option [value]="s.id">
-              {{ s.nama_sesi }} · {{ s.tanggal }} · {{ s.mode === 'KELOMPOK' ? 'serentak' : 'individu' }} · {{ s.jumlah_peserta }} peserta
+              {{ s.nama_sesi }} · {{ s.tanggal }} · {{ labelLevel(s.level) }} · {{ s.mode === 'KELOMPOK' ? 'serentak' : 'individu' }} · {{ s.jumlah_peserta }} peserta
             </option>
           } @empty {
             <option value="">Belum ada sesi</option>

@@ -52,6 +52,7 @@ export async function buatSesiKelompok(
     namaSesi: sesi.nama_sesi,
     kuota: sesi.kuota,
     portalUrl: konfig.portalUrl,
+    level: sesi.level,
     token: baru,
   });
   return { sesi_id: hasil.sesiId, token: baru, email };
@@ -82,7 +83,7 @@ export async function tokenBaruKelompok(
   const email = k.email_penerima
     ? isiEmailKelompok(
         { subjek: k.template_subjek, isi: k.template_isi },
-        { email: k.email_penerima, namaSesi: k.nama_sesi, kuota: k.kuota, portalUrl: konfig.portalUrl, token: [baru] },
+        { email: k.email_penerima, namaSesi: k.nama_sesi, kuota: k.kuota, portalUrl: konfig.portalUrl, level: k.level, token: [baru] },
       )
     : null;
   return { token: baru, email };

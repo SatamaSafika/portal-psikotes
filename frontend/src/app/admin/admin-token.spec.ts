@@ -1,0 +1,124 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { AdminToken } from './admin-token';
+import type { PilihanLevel } from './admin-model';
+
+// Data dummy. Bentuk sama dengan GET /api/admin/level di server (tes.json).
+const PILIHAN: PilihanLevel = {
+  urutan: ['KORAN', 'TIU5', 'TIU6', 'PAPI', 'SJT'],
+  tersedia: ['KORAN', 'TIU5', 'TIU6'],
+  level: [
+    { kode: 'OPERATOR', label: 'Operator', aktif: true, tes: ['KORAN', 'TIU5', 'TIU6'] },
+    { kode: 'FOREMAN', label: 'Foreman', aktif: false, tes: ['KORAN', 'PAPI', 'SJT'] },
+    { kode: 'SUPERVISOR', label: 'Supervisor', aktif: false, tes: ['KORAN', 'PAPI', 'SJT'] },
+  ],
+};
+const TEMPLATE = { subjek: 'Undangan', isi: '{daftar_token}' };
+
+describe('form Buat sesi tes: Level jabatan dan 5 tes berurutan (B-05)', () => {
+  let fixture: ComponentFixture<AdminToken>;
+  let http: HttpTestingController;
+
+  async function buka(pilihan: PilihanLevel = PILIHAN): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AdminToken);
+    fixture.detectChanges();
+    http.expectOne('/api/admin/template-bawaan').flush(TEMPLATE);
+    http.expectOne('/api/admin/template-bawaan?mode=kelompok').flush(TEMPLATE);
+    http.expectOne('/api/admin/level').flush(pilihan);
+    http.expectOne('/api/admin/sesi').flush({ sesi: [] });
+    // ngOnInit asinkron: tunggu sampai pilihan level dari server terpasang di layar.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(baris().length).toBe(pilihan.urutan.length);
+    });
+  }
+
+  async function segarkan(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  afterEach(() => http.verify());
+
+  const akar = (): HTMLElement => fixture.nativeElement;
+  const baris = (): HTMLElement[] => [...akar().querySelectorAll<HTMLElement>('.baris-jadwal')];
+  const kotak = (b: HTMLElement): HTMLInputElement => b.querySelector('input[type="checkbox"]')!;
+  const status = () =>
+    baris().map((b) => [b.querySelector('.centang')!.textContent!.trim().replace(/\s+/g, ' '), kotak(b).checked, kotak(b).disabled]);
+
+  it('lima baris urut baku; Operator mencentang Koran, TIU 5, TIU 6; Papikostik dan SJT tidak bisa dicentang', async () => {
+    await buka();
+    expect(status()).toEqual([
+      ['Tes Koran / Kraepelin', true, false],
+      ['TIU 5', true, false],
+      ['TIU 6', true, false],
+      ['Papikostik bukan paket Operator', false, true],
+      ['SJT bukan paket Operator', false, true],
+    ]);
+  });
+
+  it('level belum aktif tampil dengan "(belum tersedia)" dan tidak bisa dipilih', async () => {
+    await buka();
+    const opsi = [...akar().querySelectorAll<HTMLOptionElement>('select option')].filter((o) => /Operator|Foreman|Supervisor/.test(o.text));
+    expect(opsi.map((o) => [o.text.trim(), o.disabled])).toEqual([
+      ['Operator', false],
+      ['Foreman (belum tersedia)', true],
+      ['Supervisor (belum tersedia)', true],
+    ]);
+  });
+
+  it('level aktif dengan tes yang belum tersedia: hanya tes tersedia di paket yang tercentang', async () => {
+    const aktif = { ...PILIHAN, level: PILIHAN.level.map((l) => (l.kode === 'FOREMAN' ? { ...l, aktif: true } : l)) };
+    await buka(aktif);
+    const pilih = akar().querySelector<HTMLSelectElement>('.form-sesi select')!;
+    pilih.value = 'FOREMAN';
+    pilih.dispatchEvent(new Event('change'));
+    await segarkan();
+    expect(status()).toEqual([
+      ['Tes Koran / Kraepelin', true, false],
+      ['TIU 5 bukan paket Foreman', false, true],
+      ['TIU 6 bukan paket Foreman', false, true],
+      ['Papikostik belum tersedia', false, true],
+      ['SJT belum tersedia', false, true],
+    ]);
+  });
+
+  it('jam bawaan mengikuti urutan baku dan tetap bisa diubah', async () => {
+    await buka();
+    const jam = baris()
+      .slice(0, 3)
+      .map((b) => [...b.querySelectorAll<HTMLInputElement>('input[type="time"]')].map((i) => i.value));
+    expect(jam).toEqual([
+      ['08:00', '09:00'],
+      ['09:30', '10:30'],
+      ['11:00', '12:00'],
+    ]);
+    const buka1 = baris()[0].querySelector<HTMLInputElement>('input[type="time"]')!;
+    buka1.value = '07:30';
+    buka1.dispatchEvent(new Event('input'));
+    await segarkan();
+    expect(baris()[0].querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('07:30');
+  });
+
+  it('level dan jadwal urut baku ikut terkirim saat membuat sesi individu', async () => {
+    await buka();
+    const isi = (sel: string, nilai: string) => {
+      const el = akar().querySelector<HTMLInputElement | HTMLTextAreaElement>(sel)!;
+      el.value = nilai;
+      el.dispatchEvent(new Event('input'));
+    };
+    isi('.form-sesi input:not([type])', 'Sesi Uji');
+    isi('.form-sesi textarea', 'peserta.satu@contoh.test, Peserta Satu');
+    // TIU 5 tidak diikutkan.
+    kotak(baris()[1]).click();
+    await segarkan();
+    akar().querySelector<HTMLFormElement>('.form-sesi')!.dispatchEvent(new Event('submit'));
+    const r = http.expectOne('/api/admin/sesi');
+    expect(r.request.method).toBe('POST');
+    expect(r.request.body.level).toBe('OPERATOR');
+    expect(r.request.body.jadwal.map((j: { tes: string }) => j.tes)).toEqual(['KORAN', 'TIU6']);
+  });
+});

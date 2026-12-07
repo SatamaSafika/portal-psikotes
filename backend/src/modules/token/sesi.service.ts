@@ -64,12 +64,18 @@ function barisDari(siap: PesertaBertoken[]): repo.BarisUjianBaru[] {
 }
 
 /** Menggabungkan id ujian hasil sisip (urutannya sama dengan baris) lalu mengisi template. */
-function susunUndangan(siap: PesertaBertoken[], ujianId: number[], template: Template, konfig: KonfigurasiAplikasi): UndanganPeserta[] {
+function susunUndangan(
+  siap: PesertaBertoken[],
+  ujianId: number[],
+  template: Template,
+  level: Level,
+  konfig: KonfigurasiAplikasi,
+): UndanganPeserta[] {
   let i = 0;
   return siap.map((p) => {
     const token = p.token.map((t) => ({ ...t, ujian_id: ujianId[i++] }));
     return {
-      ...isiUndangan(template, { email: p.email, nama: p.nama, portalUrl: konfig.portalUrl, token }),
+      ...isiUndangan(template, { email: p.email, nama: p.nama, portalUrl: konfig.portalUrl, level, token }),
       nama: p.nama,
       token,
     };
@@ -103,7 +109,7 @@ export async function buatSesi(
     throw galat;
   }
   if (!hasil) throw new GalatPermintaan(400, 'Jadwal tes paling awal sudah lewat');
-  return { sesi_id: hasil.sesiId, undangan: susunUndangan(siap, hasil.ujianId, tpl, konfig) };
+  return { sesi_id: hasil.sesiId, undangan: susunUndangan(siap, hasil.ujianId, tpl, sesi.level, konfig) };
 }
 
 async function sesiAtauGalat(sesiId: number): Promise<repo.SesiDetail> {
@@ -133,7 +139,7 @@ export async function tambahPeserta(sesiId: number, peserta: PesertaMasukan[], k
     if (repo.galatUnik(galat)) throw new GalatPermintaan(409, 'Sebagian email sudah terdaftar di sesi ini');
     throw galat;
   }
-  return susunUndangan(siap, ujianId, templateSesi(sesi), konfig);
+  return susunUndangan(siap, ujianId, templateSesi(sesi), sesi.level, konfig);
 }
 
 /** Token baru untuk satu peserta. Hanya token yang belum dipakai yang diganti; token lama langsung tidak berlaku. */
@@ -153,7 +159,7 @@ export async function tokenBaru(sesiId: number, email: string, konfig: Konfigura
   if (!(await repo.gantiToken(ganti))) {
     throw new GalatPermintaan(409, 'Status token berubah, muat ulang data sesi lalu coba lagi');
   }
-  return susunUndangan([siap], ujian.map((u) => u.id), templateSesi(sesi), konfig)[0];
+  return susunUndangan([siap], ujian.map((u) => u.id), templateSesi(sesi), sesi.level, konfig)[0];
 }
 
 /**

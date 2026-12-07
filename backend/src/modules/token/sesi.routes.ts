@@ -5,7 +5,9 @@ import type { KonfigurasiAplikasi } from '../../config/env.js';
 import { adminAktif, wajibAdmin } from '../admin/wajib-admin.js';
 import * as repo from './sesi.repo.js';
 import { GalatPermintaan, buatSesi, detailSesi, tambahPeserta, tokenBaru } from './sesi.service.js';
-import { validasiPeserta, validasiSesi } from './sesi.validasi.js';
+import { muatTes } from '../../config/tes.js';
+import { pilihanLevelAdmin } from '../level/level.js';
+import { DAFTAR_TES, validasiPeserta, validasiSesi } from './sesi.validasi.js';
 import { templateBawaan, validasiTemplate, type Template } from './undangan.js';
 
 function idDari(req: Request): number | null {
@@ -47,6 +49,11 @@ export function ruteSesiAdmin(konfig: KonfigurasiAplikasi): Router {
     } catch (e) {
       tanganiGalat(res, e);
     }
+  });
+
+  // Pilihan Level jabatan dan baris tes di form Buat sesi tes (B-05), dari tes.json.
+  rute.get('/level', wajibAdmin, (_req, res) => {
+    res.json(pilihanLevelAdmin(muatTes(), DAFTAR_TES));
   });
 
   rute.get('/sesi', wajibAdmin, async (_req, res) => {

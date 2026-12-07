@@ -1,5 +1,6 @@
-// Rute peserta: masuk dengan email dan token, info ujian, dan mulai ujian.
-// Tidak ada respons yang memuat kunci, skor, atau token.
+// Rute peserta: landing level, masuk dengan email dan token, info ujian, dan mulai ujian.
+// Tidak ada respons yang memuat kunci, skor, atau token. Peserta memilih tes dengan slug netral "tes-1..3" (D-12);
+// jenis tes ditentukan dari level token (B-04). /saya masih membawa jenis_tes untuk tampilan pengerjaan (K-28, B-07).
 import { Router, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import type { KonfigurasiAplikasi } from '../../config/env.js';
@@ -8,9 +9,10 @@ import { buatTokenSesi, hashTokenSesi, tulisCookieSesi } from '../../lib/cookie.
 import { infoUjian, masuk, mulai } from './peserta.repo.js';
 import { muatTes } from '../../config/tes.js';
 import { jumlahNomor } from '../tes/pengerjaan.validasi.js';
-import { cekTokenIndividu, cekTokenKelompok, klaimKelompok } from './kelompok.repo.js';
+import { cocokSlug, identitasPeserta, landingLevel } from '../level/level.js';
+import { cekTokenIndividu, cekTokenKelompok, klaimKelompok, tesToken } from './kelompok.repo.js';
 import { cekPersetujuan, muatPersetujuan } from './persetujuan.js';
-import { validasiCekToken, validasiEmailPeserta, validasiMasuk, validasiMasukKelompok } from './sesi.validasi.js';
+import { DAFTAR_TES, validasiCekToken, validasiEmailPeserta, validasiMasuk, validasiMasukKelompok } from './sesi.validasi.js';
 import type { JenisTes } from './undangan.js';
 import { hashTokenPeserta, normalisasiToken, normalisasiTokenApaSaja } from './token.js';
 import { COOKIE_PESERTA, COOKIE_PESERTA_MAKS_MS, ujianAktif, wajibPeserta } from './wajib-peserta.js';
@@ -74,15 +76,37 @@ function jumlahSoal(jenis: JenisTes): { jumlah_soal: number; jumlah_nomor: numbe
   };
 }
 
+/**
+ * Jenis tes dari token dan slug pilihan peserta (token mengunci level). Null untuk semua alasan gagal
+ * (token tidak ada, slug menunjuk tes lain, tes belum tersedia), supaya pemanggil membalas pesan seragam.
+ */
+async function petakanTes(tokenHash: string, mode: 'INDIVIDU' | 'KELOMPOK', slug: string | null) {
+  const t = await tesToken(tokenHash, mode);
+  const jenis = t ? cocokSlug(muatTes(), slug, t) : null;
+  return t && jenis && (DAFTAR_TES as string[]).includes(jenis) ? { jenis: jenis as JenisTes, level: t.level } : null;
+}
+
 /** Info ujian beserta durasi dan jumlah soal. sisa_detik tidak melebihi durasi (mulai_pada tersimpan dibulatkan ke detik). */
 async function infoDenganDurasi(id: number, jenis: JenisTes, durasi: number) {
   const info = await infoUjian(id);
   const sisa = info?.sisa_detik ?? null;
-  return { ...info, sisa_detik: sisa === null ? null : Math.min(sisa, durasi), durasi_detik: durasi, ...jumlahSoal(jenis) };
+  return {
+    ...info,
+    // Slug netral menggantikan kolom Level mentah (D-12).
+    ...identitasPeserta(muatTes(), jenis, info?.level ?? null),
+    sisa_detik: sisa === null ? null : Math.min(sisa, durasi),
+    durasi_detik: durasi,
+    ...jumlahSoal(jenis),
+  };
 }
 
 export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
   const rute = Router();
+
+  // Kartu landing satu level dari tes.json (label Tes 1/2/3, slug, ikon). Level belum aktif atau tidak dikenal: aktif false.
+  rute.get('/level/:slug', (req, res) => {
+    res.json(landingLevel(muatTes(), String(req.params.slug)));
+  });
 
   // Langkah 1: periksa token (individu atau kelompok) tanpa memakainya, lalu beri tahu mode untuk langkah 2.
   rute.post('/token', batasToken, async (req, res) => {
@@ -92,8 +116,9 @@ export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
     }
     const t = validasiCekToken(req.body, normalisasiTokenApaSaja);
     const hash = t ? hashTokenPeserta(t.token) : null;
+    const p = t && hash ? await petakanTes(hash, t.jenis, t.tes) : null;
     const sah =
-      t && hash ? (t.jenis === 'KELOMPOK' ? await cekTokenKelompok(hash, t.jenis_tes) : await cekTokenIndividu(hash, t.jenis_tes)) : false;
+      t && hash && p ? (t.jenis === 'KELOMPOK' ? await cekTokenKelompok(hash, p.jenis) : await cekTokenIndividu(hash, p.jenis)) : false;
     if (!t || !sah) {
       res.status(401).json({ pesan: GAGAL_TOKEN });
       return;
@@ -120,14 +145,16 @@ export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
       res.status(401).json({ pesan: GAGAL_TOKEN });
       return;
     }
+    const hash = hashTokenPeserta(m.token);
+    const p = await petakanTes(hash, 'KELOMPOK', m.tes);
     const sesi = buatTokenSesi();
-    const ujian = await klaimKelompok(hashTokenPeserta(m.token), m.jenis_tes, m.nama, m.email, hashTokenSesi(sesi), versi);
-    if (!ujian) {
+    const ujian = p ? await klaimKelompok(hash, p.jenis, m.nama, m.email, hashTokenSesi(sesi), versi) : null;
+    if (!p || !ujian) {
       res.status(401).json({ pesan: GAGAL_TOKEN });
       return;
     }
     tulisCookieSesi(res, COOKIE_PESERTA, sesi, COOKIE_PESERTA_MAKS_MS, konfig.produksi);
-    res.json({ jenis_tes: ujian.jenis_tes });
+    res.json(identitasPeserta(muatTes(), ujian.jenis_tes, p.level));
   });
 
   rute.post('/masuk', batasMasuk, async (req, res) => {
@@ -143,14 +170,16 @@ export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
       res.status(401).json({ pesan: GAGAL_MASUK });
       return;
     }
+    const hash = hashTokenPeserta(m.token);
+    const p = await petakanTes(hash, 'INDIVIDU', m.tes);
     const sesi = buatTokenSesi();
-    const ujian = await masuk(m.email, hashTokenPeserta(m.token), hashTokenSesi(sesi), m.jenis_tes, m.nama, versi);
-    if (!ujian) {
+    const ujian = p ? await masuk(m.email, hash, hashTokenSesi(sesi), p.jenis, m.nama, versi) : null;
+    if (!p || !ujian) {
       res.status(401).json({ pesan: GAGAL_MASUK });
       return;
     }
     tulisCookieSesi(res, COOKIE_PESERTA, sesi, COOKIE_PESERTA_MAKS_MS, konfig.produksi);
-    res.json({ jenis_tes: ujian.jenis_tes });
+    res.json(identitasPeserta(muatTes(), ujian.jenis_tes, p.level));
   });
 
   rute.get('/saya', wajibPeserta, async (_req, res) => {

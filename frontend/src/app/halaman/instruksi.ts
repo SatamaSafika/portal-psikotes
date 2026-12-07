@@ -1,7 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { pesanGalat } from '../core/api.service';
-import { CATATAN_ALAS_TIU6, LABEL_TES_PESERTA } from '../core/model';
+import { LEVEL_BAWAAN } from '../core/level-peserta';
+import { CATATAN_ALAS_TIU6, labelTesPeserta } from '../core/model';
 import { PengerjaanService } from '../core/pengerjaan.service';
 import { formatDurasi } from '../core/waktu';
 import { KakiPortal } from '../tata-letak/kaki-portal';
@@ -52,7 +53,7 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
               </ol>
               <div class="baris-tombol">
                 <a class="tombol tombol-utama" routerLink="/tes/latihan">Saya sudah membaca, lihat contoh</a>
-                <a class="tombol-tautan" routerLink="/operator">Kembali</a>
+                <a class="tombol-tautan" [routerLink]="kembali()">Kembali</a>
               </div>
             } @else {
             <ol class="langkah">
@@ -63,7 +64,7 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
             </ol>
             <div class="baris-tombol">
               <a class="tombol tombol-utama" routerLink="/tes/latihan">Saya sudah membaca, mulai latihan</a>
-              <a class="tombol-tautan" routerLink="/operator">Kembali</a>
+              <a class="tombol-tautan" [routerLink]="kembali()">Kembali</a>
             </div>
             }
           </div>
@@ -81,10 +82,9 @@ export class Instruksi implements OnInit {
   protected readonly catatanAlasTiu6 = CATATAN_ALAS_TIU6;
   protected readonly galat = signal('');
 
-  protected readonly labelTes = computed(() => {
-    const i = this.info();
-    return i ? LABEL_TES_PESERTA[i.jenis_tes] : '';
-  });
+  protected readonly labelTes = computed(() => labelTesPeserta(this.info()?.tes));
+  /** Landing level peserta (dari info ujian), bukan selalu Operator. */
+  protected readonly kembali = computed(() => ['/', this.info()?.level ?? LEVEL_BAWAAN]);
   protected readonly durasi = computed(() => formatDurasi(this.info()?.durasi_detik ?? 0));
   protected readonly jumlahSoal = computed(() => {
     const i = this.info();

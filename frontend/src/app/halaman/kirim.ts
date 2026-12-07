@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { pesanGalat } from '../core/api.service';
 import { Ikon } from '../core/ikon';
-import { LABEL_TES_PESERTA } from '../core/model';
+import { labelTesPeserta } from '../core/model';
 import { jumlahDijawab } from '../core/navigasi';
 import { PengerjaanService } from '../core/pengerjaan.service';
 import { formatSisa } from '../core/waktu';
@@ -48,10 +48,7 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
 })
 export class Kirim implements OnInit {
   private readonly pengerjaan = inject(PengerjaanService);
-  protected readonly labelTes = computed(() => {
-    const i = this.pengerjaan.info();
-    return i ? LABEL_TES_PESERTA[i.jenis_tes] : '';
-  });
+  protected readonly labelTes = computed(() => labelTesPeserta(this.pengerjaan.info()?.tes));
   protected readonly sisa = computed(() => formatSisa(this.pengerjaan.sisaDetik() ?? 0));
   /** TIU 5: 30 soal; TIU 6: 40 butir. */
   protected readonly total = computed(() => this.pengerjaan.info()?.jumlah_nomor ?? 0);

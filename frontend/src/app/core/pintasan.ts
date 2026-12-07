@@ -1,7 +1,15 @@
-/** Satu-satunya pemetaan navigasi layar awal. Hanya navigasi, bukan pembatas akses. */
+/**
+ * Satu-satunya pemetaan navigasi layar awal: huruf awal level (B-04, permintaan pemilik proyek 4 Desember 2026).
+ * Senior Manager memakai N karena S sudah dipakai Supervisor. Hanya navigasi, bukan pembatas akses; level yang
+ * belum aktif menampilkan "Belum tersedia" di landing-nya.
+ */
 const TUJUAN: Readonly<Record<string, string>> = {
-  p: '/operator',
-  o: '/belum-tersedia',
+  o: '/operator',
+  f: '/foreman',
+  s: '/supervisor',
+  k: '/koordinator',
+  m: '/manager',
+  n: '/senior-manager',
 };
 
 function sedangMengisi(target: EventTarget | null): boolean {

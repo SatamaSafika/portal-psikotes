@@ -1,9 +1,12 @@
 // Validasi masukan admin untuk sesi dan peserta. Fungsi murni, tanpa database.
-import { adalahKodeTes, adalahLevel, LEVEL, LEVEL_BAWAAN, type Level } from '../level/level.js';
+import { adalahKodeTes, adalahLevel, LEVEL, LEVEL_BAWAAN, POLA_SLUG_TES, type Level } from '../level/level.js';
 import type { JenisTes } from './undangan.js';
 
-/** Tes yang sudah tersedia di aplikasi. PAPI dan SJT menyusul (B-07, B-09). */
-export const DAFTAR_TES: JenisTes[] = ['TIU5', 'TIU6', 'KORAN'];
+/**
+ * Tes yang sudah tersedia di aplikasi, dalam urutan baku (sama dengan urutan di tes.json; dicek tes level.test).
+ * Dipakai juga untuk mengurutkan jadwal sesi. PAPI dan SJT menyusul (B-07, B-09).
+ */
+export const DAFTAR_TES: JenisTes[] = ['KORAN', 'TIU5', 'TIU6'];
 
 /** Level sesi dari masukan admin. Tidak dikirim = level bawaan (form HC lama tetap jalan). */
 function validasiLevel(x: unknown): { level: Level | null; galat: string[] } {
@@ -84,8 +87,8 @@ export interface MasukanMasuk {
   email: string;
   /** Token yang sudah dinormalisasi. */
   token: string;
-  /** Tes yang dipilih peserta di halaman awal. Null = tidak dicek (kompatibel dengan klien lama). */
-  jenis_tes: JenisTes | null;
+  /** Slug tes yang dipilih peserta ("tes-2"). Null = tidak dicek. Dipetakan ke jenis tes menurut level token (B-04). */
+  tes: string | null;
   /** Nama yang diketik peserta. Disimpan hanya bila HC belum mengisi nama. */
   nama: string | null;
 }
@@ -100,17 +103,17 @@ export function validasiMasuk(data: unknown, normalisasi: (t: string) => string 
   const token = typeof d.token === 'string' && d.token.length <= 64 ? normalisasi(d.token) : null;
   if (!email || !token) return null;
 
-  let jenis: JenisTes | null = null;
-  if (d.jenis_tes !== undefined && d.jenis_tes !== null) {
-    if (!DAFTAR_TES.includes(d.jenis_tes as JenisTes)) return null;
-    jenis = d.jenis_tes as JenisTes;
+  let tes: string | null = null;
+  if (d.tes !== undefined && d.tes !== null) {
+    if (typeof d.tes !== 'string' || !POLA_SLUG_TES.test(d.tes)) return null;
+    tes = d.tes;
   }
   let nama: string | null = null;
   if (typeof d.nama === 'string' && d.nama.trim() !== '') {
     if (d.nama.trim().length > 100) return null;
     nama = d.nama.trim();
   }
-  return { email, token, jenis_tes: jenis, nama };
+  return { email, token, tes, nama };
 }
 
 // ---------- sesi serentak / kelompok (Part 8b) ----------
@@ -160,15 +163,15 @@ export function validasiSesiKelompok(data: unknown): { sesi: SesiKelompokMasukan
   return { sesi: { nama_sesi: nama, level: lv.level!, kuota: kuota as number, email_penerima: email!, jadwal: j.jadwal }, galat };
 }
 
-/** Langkah 1 verifikasi: token apa saja (individu atau kelompok) dan tes yang dipilih. */
+/** Langkah 1 verifikasi: token apa saja (individu atau kelompok) dan slug tes yang dipilih ("tes-1".."tes-3"). */
 export function validasiCekToken(
   data: unknown,
   normalisasi: (t: string) => { jenis: 'INDIVIDU' | 'KELOMPOK'; token: string } | null,
-): { jenis: 'INDIVIDU' | 'KELOMPOK'; token: string; jenis_tes: JenisTes } | null {
+): { jenis: 'INDIVIDU' | 'KELOMPOK'; token: string; tes: string } | null {
   const d = (data ?? {}) as Record<string, unknown>;
-  if (!DAFTAR_TES.includes(d.jenis_tes as JenisTes) || typeof d.token !== 'string') return null;
+  if (typeof d.tes !== 'string' || !POLA_SLUG_TES.test(d.tes) || typeof d.token !== 'string') return null;
   const t = normalisasi(d.token);
-  return t ? { ...t, jenis_tes: d.jenis_tes as JenisTes } : null;
+  return t ? { ...t, tes: d.tes } : null;
 }
 
 /** Langkah 2 mode kelompok: token kelompok, tes yang dipilih, dan nama. */
@@ -184,13 +187,13 @@ export function validasiEmailPeserta(data: unknown): string | null {
 export function validasiMasukKelompok(
   data: unknown,
   normalisasi: (t: string) => { jenis: 'INDIVIDU' | 'KELOMPOK'; token: string } | null,
-): { token: string; jenis_tes: JenisTes; nama: string; email: string } | null {
+): { token: string; tes: string; nama: string; email: string } | null {
   const t = validasiCekToken(data, normalisasi);
   const d = data as Record<string, unknown> | null;
   const nama = validasiNama(d?.nama);
   const email = validasiEmailPeserta(d?.email);
   if (!t || t.jenis !== 'KELOMPOK' || !nama || !email) return null;
-  return { token: t.token, jenis_tes: t.jenis_tes, nama, email };
+  return { token: t.token, tes: t.tes, nama, email };
 }
 
 export function validasiJadwal(data: unknown): { jadwal: JadwalTes[]; galat: string[] } {

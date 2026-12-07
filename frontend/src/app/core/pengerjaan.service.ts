@@ -4,6 +4,7 @@ import { AntreanSimpan, type StatusSimpan } from './antrean-simpan';
 import { ApiPeserta, statusGalat } from './api.service';
 import { AntreanKoran, JamKoran, SusunanKoran, type SoalKoran } from './koran';
 import type { DataLatihan, InfoUjian, SoalPublik } from './model';
+import { ingatLevel } from './level-peserta';
 import { TesSelesai } from './tes-selesai';
 import { HitungMundur } from './waktu';
 
@@ -221,8 +222,11 @@ export class PengerjaanService {
     }
     this.antreanTiu().berhenti();
     this.antreanKoran()?.berhenti();
-    const jenis = this.info()?.jenis_tes;
-    if (jenis) this.tesSelesai.catat(jenis);
+    const info = this.info();
+    if (info) {
+      this.tesSelesai.catat(info.level, info.tes);
+      ingatLevel(info.level);
+    }
     this.reset();
     await this.router.navigate(['/selesai'], { queryParams: alasan === 'waktu' ? { alasan: 'waktu' } : {} });
   }

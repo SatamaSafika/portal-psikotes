@@ -2,7 +2,8 @@ import { Component, OnInit, computed, inject, input, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { ApiPeserta, pesanGalat, statusGalat, type Persetujuan } from '../core/api.service';
 import { Ikon } from '../core/ikon';
-import { DAFTAR_TES, LABEL_TES_PESERTA, type JenisTes } from '../core/model';
+import { ingatLevel } from '../core/level-peserta';
+import { labelTesPeserta, POLA_SLUG_LEVEL, POLA_SLUG_TES } from '../core/model';
 import { PengerjaanService } from '../core/pengerjaan.service';
 import { KakiPortal } from '../tata-letak/kaki-portal';
 import { KepalaPortal } from '../tata-letak/kepala-portal';
@@ -22,7 +23,8 @@ export function tampilToken(masukan: string): string {
 /**
  * Verifikasi dua langkah. Langkah 1: token saja; server memberi tahu mode tanpa memakai token.
  * Langkah 2: nama dan email. Individu: email harus sama dengan undangan. Serentak (kelompok): email wajib
- * tetapi tidak terikat ke token, hanya pembeda peserta bernama sama (revisi HC 19 November 2026). Tes yang dipilih ikut dikirim;
+ * tetapi tidak terikat ke token, hanya pembeda peserta bernama sama (revisi HC 19 November 2026; D-13 berlaku untuk
+ * semua level). Slug tes yang dipilih ("tes-2") ikut dikirim; server mencocokkannya dengan level token (B-04), dan
  * token untuk tes lain ditolak dengan pesan yang sama.
  */
 @Component({
@@ -57,7 +59,7 @@ export function tampilToken(masukan: string): string {
               }
               <div class="baris-tombol">
                 <button class="tombol tombol-utama" type="submit" [disabled]="memproses()">{{ memproses() ? 'Memeriksa...' : 'Lanjut' }}</button>
-                <a class="tombol-tautan" routerLink="/operator">Kembali</a>
+                <a class="tombol-tautan" [routerLink]="['/', level()]">Kembali</a>
               </div>
             </form>
           } @else {
@@ -112,7 +114,7 @@ export function tampilToken(masukan: string): string {
                 <button class="tombol tombol-utama" type="submit" [disabled]="memproses() || setuju() !== true">
                   {{ memproses() ? 'Memeriksa...' : 'Verifikasi dan lanjut' }}
                 </button>
-                <a class="tombol-tautan" routerLink="/operator">Kembali</a>
+                <a class="tombol-tautan" [routerLink]="['/', level()]">Kembali</a>
               </div>
               </div>
               </div>
@@ -129,7 +131,8 @@ export class Verifikasi implements OnInit {
   private readonly pengerjaan = inject(PengerjaanService);
   private readonly router = inject(Router);
 
-  /** Dari rute /masuk/:tes */
+  /** Dari rute /:level/:tes, contoh /operator/tes-2. */
+  readonly level = input.required<string>();
   readonly tes = input.required<string>();
   protected readonly mode = signal<'INDIVIDU' | 'KELOMPOK' | null>(null);
   protected readonly token = signal('');
@@ -145,18 +148,24 @@ export class Verifikasi implements OnInit {
   protected readonly wajibSetuju = WAJIB_SETUJU;
 
   protected labelTes(): string {
-    return LABEL_TES_PESERTA[this.tes() as JenisTes] ?? '';
+    return labelTesPeserta(this.tes());
   }
 
   async ngOnInit(): Promise<void> {
-    if (!DAFTAR_TES.includes(this.tes() as JenisTes)) {
-      await this.router.navigateByUrl('/operator');
+    if (!POLA_SLUG_LEVEL.test(this.level())) {
+      await this.router.navigateByUrl('/');
+      return;
+    }
+    if (!POLA_SLUG_TES.test(this.tes())) {
+      await this.router.navigate(['/', this.level()]);
       return;
     }
     // Sudah masuk untuk tes ini (mis. kembali ke halaman ini atau refresh): lanjutkan saja.
     try {
       const info = await this.pengerjaan.muatInfo();
-      if (info.jenis_tes === this.tes()) await this.router.navigateByUrl(info.mulai_pada ? '/tes/kerjakan' : '/tes/instruksi');
+      if (info.tes === this.tes() && info.level === this.level()) {
+        await this.router.navigateByUrl(info.mulai_pada ? '/tes/kerjakan' : '/tes/instruksi');
+      }
     } catch {
       // Belum ada sesi: tampilkan formulir.
     }
@@ -179,7 +188,7 @@ export class Verifikasi implements OnInit {
     }
     this.memproses.set(true);
     try {
-      const hasil = await this.api.cekToken(this.token().trim(), this.tes() as JenisTes);
+      const hasil = await this.api.cekToken(this.token().trim(), this.tes());
       this.persetujuan.set(hasil.persetujuan);
       this.setuju.set(null);
       this.mode.set(hasil.mode);
@@ -211,10 +220,14 @@ export class Verifikasi implements OnInit {
     }
     this.memproses.set(true);
     try {
-      const jenis_tes = this.tes() as JenisTes;
+      const tes = this.tes();
       const setuju = { setuju: true as const, persetujuan_versi: p.versi };
-      if (this.mode() === 'KELOMPOK') await this.api.masukKelompok({ token: this.token().trim(), jenis_tes, nama, email, ...setuju });
-      else await this.api.masuk({ email, token: this.token().trim(), jenis_tes, nama, ...setuju });
+      const hasil =
+        this.mode() === 'KELOMPOK'
+          ? await this.api.masukKelompok({ token: this.token().trim(), tes, nama, email, ...setuju })
+          : await this.api.masuk({ email, token: this.token().trim(), tes, nama, ...setuju });
+      // Level menurut token (bisa berbeda dengan landing yang dibuka): Kembali dan Selesai menuju landing itu.
+      ingatLevel(hasil.level);
       await this.pengerjaan.muatInfo();
       await this.router.navigateByUrl('/tes/instruksi');
     } catch (galat) {

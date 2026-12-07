@@ -1,9 +1,13 @@
-// Level jabatan dan paket tes (B-03). Tanpa database.
+// Level jabatan dan paket tes (B-03), kontrak peserta netral (B-04). Tanpa database.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { muatTes, validasiTes } from '../src/config/tes.js';
 import {
+  cocokSlug,
+  identitasPeserta,
+  landingLevel,
   levelDari,
+  pilihanLevelAdmin,
   levelDariSlug,
   nomorPeserta,
   paketLevel,
@@ -90,4 +94,85 @@ test('validasi sesi: level bawaan Operator, level tak dikenal ditolak, PAPI belu
   const kelompok = { nama_sesi: 'Uji', kuota: 10, email_penerima: 'pic@contoh.test', jadwal: dasar.jadwal };
   assert.equal(validasiSesiKelompok(kelompok).sesi!.level, 'OPERATOR');
   assert.equal(validasiSesiKelompok({ ...kelompok, level: 'x' }).sesi, null);
+});
+
+// ---------- B-05: form HC ----------
+
+test('tes yang tersedia di aplikasi mengikuti urutan baku tes.json', () => {
+  assert.deepEqual(DAFTAR_TES, urutkanTes(K, DAFTAR_TES));
+});
+
+test('pilihan level form HC: enam level, paket urut baku, PAPI dan SJT belum tersedia', () => {
+  const p = pilihanLevelAdmin(K, DAFTAR_TES);
+  assert.deepEqual(p.urutan, ['KORAN', 'TIU5', 'TIU6', 'PAPI', 'SJT']);
+  assert.deepEqual(p.tersedia, ['KORAN', 'TIU5', 'TIU6']);
+  assert.deepEqual(
+    p.level.map((l) => [l.kode, l.aktif]),
+    [
+      ['OPERATOR', true],
+      ['FOREMAN', false],
+      ['SUPERVISOR', false],
+      ['KOORDINATOR', false],
+      ['MANAGER', false],
+      ['SENIOR_MANAGER', false],
+    ],
+  );
+  assert.deepEqual(p.level[0].tes, ['KORAN', 'TIU5', 'TIU6']);
+  assert.deepEqual(p.level[1].tes, ['KORAN', 'PAPI', 'SJT']);
+  assert.equal(p.level[5].label, 'Senior Manager');
+});
+
+// ---------- B-04: landing level dan slug netral ----------
+
+test('landing level: kartu Tes 1/2/3 urut baku tanpa nama tes; level belum aktif atau tak dikenal kosong', () => {
+  const op = landingLevel(K, 'operator');
+  assert.equal(op.aktif, true);
+  assert.deepEqual(
+    op.kartu.map((x) => [x.tes, x.label]),
+    [
+      ['tes-1', 'Tes 1'],
+      ['tes-2', 'Tes 2'],
+      ['tes-3', 'Tes 3'],
+    ],
+  );
+  assert.ok(!/KORAN|TIU|PAPI|SJT|koran|tiu|papi|sjt/.test(JSON.stringify(op)), 'tidak boleh memuat kode atau nama tes');
+  assert.deepEqual(landingLevel(K, 'foreman'), { aktif: false, kartu: [] });
+  for (const slug of ['', 'OPERATOR', 'tidak-ada', '__proto__', 'constructor']) {
+    assert.deepEqual(landingLevel(K, slug), { aktif: false, kartu: [] }, slug);
+  }
+});
+
+test('landing level aktif memakai paket level itu (Foreman: Kraepelin, Papikostik, SJT)', () => {
+  const k = { ...K, level: { ...K.level, FOREMAN: { ...K.level.FOREMAN, aktif: true } } };
+  const f = landingLevel(k, 'foreman');
+  assert.deepEqual(f.kartu.map((x) => x.tes), ['tes-1', 'tes-2', 'tes-3']);
+  // Ikon Tes 2 dan 3 Foreman berbeda dengan Operator, tetapi tetap tanpa nama tes.
+  assert.notDeepEqual(f.kartu.map((x) => x.ikon), landingLevel(k, 'operator').kartu.map((x) => x.ikon));
+});
+
+test('slug tes dipetakan menurut level token: tes-2 Operator = TIU5, tes-2 Foreman = PAPI', () => {
+  assert.equal(cocokSlug(K, 'tes-1', { jenis: 'KORAN', level: 'OPERATOR' }), 'KORAN');
+  assert.equal(cocokSlug(K, 'tes-2', { jenis: 'TIU5', level: 'OPERATOR' }), 'TIU5');
+  assert.equal(cocokSlug(K, 'tes-3', { jenis: 'TIU6', level: 'OPERATOR' }), 'TIU6');
+  assert.equal(cocokSlug(K, 'tes-2', { jenis: 'PAPI', level: 'FOREMAN' }), 'PAPI');
+  assert.equal(cocokSlug(K, 'tes-3', { jenis: 'SJT', level: 'SENIOR_MANAGER' }), 'SJT');
+  // Baris lama tanpa level dibaca Operator.
+  assert.equal(cocokSlug(K, 'tes-2', { jenis: 'TIU5', level: null }), 'TIU5');
+  // Tanpa slug (tidak dicek): jenis token apa adanya.
+  assert.equal(cocokSlug(K, null, { jenis: 'TIU6', level: 'OPERATOR' }), 'TIU6');
+});
+
+test('slug yang menunjuk tes lain, level yang tidak memuat tes token, atau jenis asing ditolak', () => {
+  assert.equal(cocokSlug(K, 'tes-3', { jenis: 'TIU5', level: 'OPERATOR' }), null);
+  assert.equal(cocokSlug(K, 'tes-2', { jenis: 'TIU5', level: 'FOREMAN' }), null);
+  assert.equal(cocokSlug(K, 'tes-2', { jenis: 'PAPI', level: 'OPERATOR' }), null);
+  assert.equal(cocokSlug(K, null, { jenis: 'PAPI', level: 'OPERATOR' }), null);
+  assert.equal(cocokSlug(K, 'tes-4', { jenis: 'KORAN', level: 'OPERATOR' }), null);
+  assert.equal(cocokSlug(K, 'tes-1', { jenis: 'LAIN', level: 'OPERATOR' }), null);
+});
+
+test('identitas peserta: slug tes dan slug landing, tanpa kode instrumen', () => {
+  assert.deepEqual(identitasPeserta(K, 'TIU5', 'OPERATOR'), { tes: 'tes-2', level: 'operator' });
+  assert.deepEqual(identitasPeserta(K, 'KORAN', null), { tes: 'tes-1', level: 'operator' });
+  assert.deepEqual(identitasPeserta(K, 'SJT', 'SENIOR_MANAGER'), { tes: 'tes-3', level: 'senior-manager' });
 });

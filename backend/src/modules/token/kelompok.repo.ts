@@ -3,6 +3,7 @@
 // Kolom database PascalCase (db/11); hasil query di-alias ke snake_case supaya tipe dan API tidak berubah.
 import sql from 'mssql';
 import { ambilPool } from '../../db/pool.js';
+import type { Level, TesToken } from '../level/level.js';
 import type { JadwalTes, SesiKelompokMasukan } from './sesi.validasi.js';
 import type { JenisTes, Template } from './undangan.js';
 
@@ -113,6 +114,8 @@ export async function daftarKelompokSesi(sesiId: number): Promise<KelompokAdmin[
 export interface KelompokDetail extends KelompokAdmin {
   sesi_id: number;
   nama_sesi: string;
+  /** Level sesi (db/14), untuk tautan landing di email token. */
+  level: Level;
   email_penerima: string | null;
   template_subjek: string;
   template_isi: string;
@@ -124,7 +127,7 @@ export async function ambilKelompok(id: number): Promise<KelompokDetail | null> 
     .request()
     .input('id', sql.Int, id)
     .query<KelompokDetail>(
-      `SELECT ${KOLOM_KELOMPOK}, k.SesiId AS sesi_id, s.NamaSesi AS nama_sesi, s.EmailPenerima AS email_penerima,
+      `SELECT ${KOLOM_KELOMPOK}, k.SesiId AS sesi_id, s.NamaSesi AS nama_sesi, s.Level AS level, s.EmailPenerima AS email_penerima,
               s.TemplateSubjek AS template_subjek, s.TemplateIsi AS template_isi
          FROM dbo.HCIS_Psikotes_Kelompok k JOIN dbo.HCIS_Psikotes_Sesi s ON s.Id = k.SesiId
         WHERE k.Id = @id`,
@@ -215,6 +218,25 @@ export async function ubahNama(ujianId: number, nama: string): Promise<boolean> 
     .input('nama', sql.NVarChar(100), nama)
     .query('UPDATE dbo.HCIS_Psikotes_Ujian SET Nama = @nama WHERE Id = @id');
   return hasil.rowsAffected[0] === 1;
+}
+
+/**
+ * Jenis tes dan level yang tersimpan untuk satu token, tanpa syarat status atau jadwal (itu dicek sesudahnya oleh
+ * cekToken*, masuk, dan klaimKelompok). Dipakai memetakan slug tes peserta ke jenis tes (B-04). Null bila tidak ada.
+ */
+export async function tesToken(tokenHash: string, mode: 'INDIVIDU' | 'KELOMPOK'): Promise<TesToken | null> {
+  const pool = await ambilPool();
+  const hasil = await pool
+    .request()
+    .input('hash', sql.Char(64), tokenHash)
+    .query<TesToken>(
+      mode === 'KELOMPOK'
+        ? `SELECT TOP (1) k.JenisTes AS jenis, s.Level AS level
+             FROM dbo.HCIS_Psikotes_Kelompok k JOIN dbo.HCIS_Psikotes_Sesi s ON s.Id = k.SesiId
+            WHERE k.TokenHash = @hash`
+        : `SELECT TOP (1) u.JenisTes AS jenis, u.Level AS level FROM dbo.HCIS_Psikotes_Ujian u WHERE u.TokenHash = @hash`,
+    );
+  return hasil.recordset[0] ?? null;
 }
 
 /** Langkah 1 (tanpa memakai kuota): token kelompok untuk tes ini masih bisa diklaim. */

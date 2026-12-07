@@ -4,6 +4,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FOLDER_CONFIG } from '../../config/jalur.js';
+import { muatTes } from '../../config/tes.js';
+import { labelPeserta, urutkanTes, type Level } from '../level/level.js';
 
 export type JenisTes = 'TIU5' | 'TIU6' | 'KORAN';
 
@@ -13,19 +15,6 @@ export const LABEL_TES: Record<JenisTes, string> = {
   TIU6: 'TIU 6',
   KORAN: 'Tes Koran',
 };
-
-/**
- * Nama tes di email undangan peserta dan email token kelompok (revisi HC 10 November 2026): jenis tes
- * dirahasiakan dari peserta, sama dengan kartu di portal peserta (frontend LABEL_TES_PESERTA).
- */
-export const LABEL_TES_PESERTA: Record<JenisTes, string> = {
-  KORAN: 'Tes 1',
-  TIU5: 'Tes 2',
-  TIU6: 'Tes 3',
-};
-
-/** Urutan blok token di email, sama dengan urutan kartu di portal peserta. */
-const URUTAN_PESERTA: JenisTes[] = ['KORAN', 'TIU5', 'TIU6'];
 
 /** Jadwal tiap tes berbeda, jadi tanggal dan jam ada di dalam {daftar_token}, bukan penanda sendiri. */
 export const PENANDA = ['nama', 'tautan', 'daftar_token'] as const;
@@ -97,6 +86,8 @@ export interface DataUndangan {
   email: string;
   nama: string | null;
   portalUrl: string;
+  /** Level sesi: menentukan landing di {tautan}. */
+  level: Level;
   token: TokenBerjadwal[];
 }
 
@@ -122,29 +113,30 @@ export function formatTanggal(tanggal: string): string {
 }
 
 /**
- * Satu blok per tes: nama samaran (Tes 1-3) dan jadwal, lalu token di baris sendiri, urut Tes 1, 2, 3.
- * Tanpa perataan spasi, karena Outlook merapatkan spasi ganda.
+ * Satu blok per tes: nama samaran (Tes 1-3, dari nomor_peserta di tes.json) dan jadwal, lalu token di baris sendiri,
+ * urut baku (sama dengan kartu di portal peserta). Tanpa perataan spasi, karena Outlook merapatkan spasi ganda.
  */
 export function daftarToken(token: TokenBerjadwal[]): string {
+  const k = muatTes();
+  const urut = urutkanTes(k, token.map((x) => x.tes));
   return [...token]
-    .sort((a, b) => URUTAN_PESERTA.indexOf(a.tes) - URUTAN_PESERTA.indexOf(b.tes))
-    .map((x) => `${LABEL_TES_PESERTA[x.tes]} - ${formatTanggal(x.tanggal)}, pukul ${x.waktu_buka}-${x.waktu_tutup}\nToken: ${x.token}`)
+    .sort((a, b) => urut.indexOf(a.tes) - urut.indexOf(b.tes))
+    .map((x) => `${labelPeserta(k, x.tes)} - ${formatTanggal(x.tanggal)}, pukul ${x.waktu_buka}-${x.waktu_tutup}\nToken: ${x.token}`)
     .join('\n\n');
 }
 
 /**
- * Halaman portal untuk penanda {tautan}, mengikuti tes di token: ada tes di halaman pilih tes, ke halaman itu;
- * selain itu ke halaman "Belum tersedia". Jenis tes baru yang belum punya halaman otomatis masuk cabang kedua.
+ * Halaman portal untuk penanda {tautan}: landing level sesi (B-04), atau "Belum tersedia" bila level itu belum aktif.
  */
-export function tautanPortal(portalUrl: string, token: readonly { tes: string }[]): string {
-  const adaHalaman = token.some((x) => (URUTAN_PESERTA as string[]).includes(x.tes));
-  return `${portalUrl}${adaHalaman ? '/operator' : '/belum-tersedia'}`;
+export function tautanPortal(portalUrl: string, level: Level): string {
+  const l = muatTes().level[level];
+  return `${portalUrl}/${l.aktif ? l.slug : 'belum-tersedia'}`;
 }
 
 export function isiUndangan(template: Template, data: DataUndangan): Undangan {
   const nilai: Record<(typeof PENANDA)[number], string> = {
     nama: data.nama?.trim() || 'Peserta',
-    tautan: tautanPortal(data.portalUrl, data.token),
+    tautan: tautanPortal(data.portalUrl, data.level),
     daftar_token: daftarToken(data.token),
   };
   // Satu kali lewat, jadi nilai yang kebetulan berisi "{...}" tidak diganti lagi.
@@ -167,6 +159,7 @@ export interface DataEmailKelompok {
   namaSesi: string;
   kuota: number;
   portalUrl: string;
+  level: Level;
   token: TokenBerjadwal[];
 }
 
@@ -175,7 +168,7 @@ export function isiEmailKelompok(template: Template, data: DataEmailKelompok): U
   const nilai: Record<(typeof PENANDA_KELOMPOK)[number], string> = {
     nama_sesi: data.namaSesi,
     kuota: String(data.kuota),
-    tautan: tautanPortal(data.portalUrl, data.token),
+    tautan: tautanPortal(data.portalUrl, data.level),
     daftar_token: daftarToken(data.token),
   };
   const ganti = (teks: string): string =>

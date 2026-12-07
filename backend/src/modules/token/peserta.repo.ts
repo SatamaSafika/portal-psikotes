@@ -80,6 +80,8 @@ export async function pakaiSesiPeserta(sesiHash: Buffer): Promise<UjianPeserta |
 
 export interface InfoUjian {
   jenis_tes: JenisTes;
+  /** Kolom Level (db/14); NULL pada baris lama. Rute mengganti ini dengan slug landing sebelum dikirim. */
+  level: string | null;
   /** Untuk header tes ("Peserta: ..."). Email bila nama kosong. */
   nama: string;
   nama_sesi: string;
@@ -102,7 +104,7 @@ export async function infoUjian(id: number): Promise<InfoUjian | null> {
     .request()
     .input('id', sql.Int, id)
     .query<InfoUjian>(
-      `SELECT JenisTes AS jenis_tes, COALESCE(NULLIF(Nama, ''), Email) AS nama, NamaSesi AS nama_sesi, Status AS status,
+      `SELECT JenisTes AS jenis_tes, Level AS level, COALESCE(NULLIF(Nama, ''), Email) AS nama, NamaSesi AS nama_sesi, Status AS status,
               CONVERT(CHAR(5), WaktuTutup, 108) AS waktu_tutup,
               CONVERT(VARCHAR(19), MulaiPada, 120) AS mulai_pada,
               CONVERT(VARCHAR(19), BatasSelesai, 120) AS batas_selesai,

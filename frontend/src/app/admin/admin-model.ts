@@ -10,10 +10,50 @@ export interface Interval {
 /** INDIVIDU = token per peserta; KELOMPOK = sesi serentak, satu token per tes dengan kuota. */
 export type ModeSesi = 'INDIVIDU' | 'KELOMPOK';
 
+/** Semua kode tes di form Buat sesi tes (B-05), termasuk yang belum tersedia. Data tersimpan masih JenisTes. */
+export type KodeTes = 'KORAN' | 'TIU5' | 'TIU6' | 'PAPI' | 'SJT';
+
+/** Nama tes untuk HC di form Buat sesi tes, urut baku. Tidak dipakai di halaman peserta. */
+export const LABEL_KODE_TES: Record<KodeTes, string> = {
+  KORAN: 'Tes Koran / Kraepelin',
+  TIU5: 'TIU 5',
+  TIU6: 'TIU 6',
+  PAPI: 'Papikostik',
+  SJT: 'SJT',
+};
+
+export interface LevelAdmin {
+  /** OPERATOR, FOREMAN, ..., SENIOR_MANAGER */
+  kode: string;
+  label: string;
+  /** Level belum aktif tampil "belum tersedia" dan tidak bisa dipilih. */
+  aktif: boolean;
+  /** Paket tes level ini, urut baku. */
+  tes: KodeTes[];
+}
+
+/** GET /api/admin/level (dari tes.json di server). */
+export interface PilihanLevel {
+  urutan: KodeTes[];
+  /** Tes yang sudah ada di aplikasi. */
+  tersedia: KodeTes[];
+  level: LevelAdmin[];
+}
+
+/** Jadwal satu tes saat membuat sesi. */
+export interface JadwalBaru {
+  tes: KodeTes;
+  tanggal: string;
+  waktu_buka: string;
+  waktu_tutup: string;
+}
+
 export interface SesiRingkas {
   id: number;
   nama_sesi: string;
   mode: ModeSesi;
+  /** Level jabatan sesi (db/14), contoh OPERATOR. */
+  level: string;
   tanggal: string;
   waktu_buka: string;
   waktu_tutup: string;

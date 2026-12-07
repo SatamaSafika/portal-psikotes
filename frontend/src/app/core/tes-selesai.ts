@@ -1,21 +1,32 @@
 import { Injectable, signal } from '@angular/core';
-import { DAFTAR_TES, type JenisTes } from './model';
+import { POLA_SLUG_LEVEL, POLA_SLUG_TES } from './model';
 
 const KUNCI = 'psikotes_tes_selesai';
 
-/** Isi sessionStorage yang sah saja: daftar jenis tes yang dikenal, tanpa duplikat. */
-export function uraiTesSelesai(mentah: string | null): JenisTes[] {
+/** Satu penanda: slug level dan slug tes, contoh "operator/tes-2" (B-04). Tanpa kode tes dan tanpa identitas. */
+export function kunciSelesai(level: string, tes: string): string {
+  return `${level}/${tes}`;
+}
+
+function sah(x: unknown): x is string {
+  if (typeof x !== 'string') return false;
+  const [level, tes, ...lebih] = x.split('/');
+  return lebih.length === 0 && POLA_SLUG_LEVEL.test(level ?? '') && POLA_SLUG_TES.test(tes ?? '');
+}
+
+/** Isi sessionStorage yang sah saja: penanda "level/tes-n" tanpa duplikat. Penanda lama (kode tes) diabaikan. */
+export function uraiTesSelesai(mentah: string | null): string[] {
   try {
     const data: unknown = JSON.parse(mentah ?? '[]');
     if (!Array.isArray(data)) return [];
-    return DAFTAR_TES.filter((t) => data.includes(t));
+    return [...new Set(data.filter(sah))];
   } catch {
     return [];
   }
 }
 
 /**
- * Tes yang sudah dikirim dari tab browser ini, untuk penanda "Selesai" di halaman pemilihan tes.
+ * Tes yang sudah dikirim dari tab browser ini, untuk penanda "Selesai" di landing level.
  * Hanya penanda tampilan: aturan sekali pakai tetap ditegakkan server (token tidak bisa dipakai ulang).
  * Disimpan di sessionStorage (hilang saat tab atau browser ditutup), bukan localStorage, karena di ruang tes
  * satu komputer bisa dipakai bergantian; peserta berikutnya tetap bisa masuk dengan tokennya sendiri.
@@ -23,10 +34,21 @@ export function uraiTesSelesai(mentah: string | null): JenisTes[] {
  */
 @Injectable({ providedIn: 'root' })
 export class TesSelesai {
-  readonly daftar = signal<JenisTes[]>(this.baca());
+  readonly daftar = signal<string[]>(this.baca());
 
-  catat(jenis: JenisTes): void {
-    const baru = DAFTAR_TES.filter((t) => t === jenis || this.daftar().includes(t));
+  sudah(level: string, tes: string): boolean {
+    return this.daftar().includes(kunciSelesai(level, tes));
+  }
+
+  /** Ada penanda Selesai untuk level ini (untuk tautan "Peserta lain"). */
+  adaDi(level: string): boolean {
+    return this.daftar().some((x) => x.startsWith(`${level}/`));
+  }
+
+  catat(level: string, tes: string): void {
+    const kunci = kunciSelesai(level, tes);
+    if (!sah(kunci) || this.daftar().includes(kunci)) return;
+    const baru = [...this.daftar(), kunci];
     this.daftar.set(baru);
     try {
       sessionStorage.setItem(KUNCI, JSON.stringify(baru));
@@ -45,7 +67,7 @@ export class TesSelesai {
     }
   }
 
-  private baca(): JenisTes[] {
+  private baca(): string[] {
     try {
       return uraiTesSelesai(sessionStorage.getItem(KUNCI));
     } catch {

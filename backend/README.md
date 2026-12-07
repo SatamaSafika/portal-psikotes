@@ -41,8 +41,9 @@ Rute admin (wajib login admin):
 
 | Rute | Hasil |
 | --- | --- |
-| `POST /api/admin/sesi` | Buat sesi: `nama_sesi`, `jadwal` (daftar `{ tes, tanggal, waktu_buka, waktu_tutup }`, satu per tes, `tes` = `TIU5`/`TIU6`/`KORAN`, tanggal YYYY-MM-DD, jam HH:MM), `peserta` (`email`, `nama` opsional), `template` opsional. Respons berisi token dan undangan siap kirim per peserta (subjek, isi, tautan `mailto`). **Token mentah hanya tampil di respons ini.** |
-| `GET /api/admin/sesi`, `GET /api/admin/sesi/:id` | Daftar sesi dan status token per peserta. Tanpa token. |
+| `GET /api/admin/level` | Pilihan form Buat sesi tes (B-05) dari `config/tes.json`: `urutan` (urutan baku 5 tes), `tersedia` (tes yang sudah ada di aplikasi), `level` (kode, label, aktif, paket tes). |
+| `POST /api/admin/sesi` | Buat sesi: `nama_sesi`, `level` (opsional, bawaan `OPERATOR`; level belum aktif atau tes di luar paket ditolak), `jadwal` (daftar `{ tes, tanggal, waktu_buka, waktu_tutup }`, satu per tes, `tes` = `KORAN`/`TIU5`/`TIU6`, tanggal YYYY-MM-DD, jam HH:MM; disimpan urut baku), `peserta` (`email`, `nama` opsional), `template` opsional. Respons berisi token dan undangan siap kirim per peserta (subjek, isi, tautan `mailto`). **Token mentah hanya tampil di respons ini.** Sesi serentak (`POST /api/admin/sesi-kelompok`) menerima `level` yang sama. |
+| `GET /api/admin/sesi`, `GET /api/admin/sesi/:id` | Daftar sesi (termasuk `level`) dan status token per peserta. Tanpa token. |
 | `PUT /api/admin/sesi/:id/template` | Simpan template undangan untuk sesi itu (`subjek`, `isi`). |
 | `POST /api/admin/sesi/:id/peserta` | Tambah peserta ke sesi. Respons berisi token dan undangan. |
 | `POST /api/admin/sesi/:id/token-baru` | Body `{ "email" }`. Ganti semua token yang belum dipakai milik email itu; token lama langsung tidak berlaku. |
@@ -52,10 +53,11 @@ Rute peserta:
 
 | Rute | Hasil |
 | --- | --- |
-| `POST /api/peserta/token` | Langkah 1 verifikasi. Body `{ "token", "jenis_tes" }`. Balasan `{ "mode": "INDIVIDU" | "KELOMPOK" }` bila token berlaku untuk tes itu sekarang; token tidak dipakai. Gagal: 401 dengan pesan seragam. Dibatasi 300 gagal per 15 menit per IP (yang berhasil tidak dihitung). |
-| `POST /api/peserta/masuk-kelompok` | Langkah 2 sesi serentak. Body `{ "token", "jenis_tes", "nama" }` (nama 2 sampai 100 karakter). Klaim satu kursi kuota secara atomik dan membuat catatan ujian sendiri. Berhasil: cookie `psikotes_peserta`. |
-| `POST /api/peserta/masuk` | Langkah 2 individu. Body `{ "email", "token", "jenis_tes"?, "nama"? }`. Token sekali pakai, harus di dalam jam sesi. `jenis_tes` (tes yang dipilih di halaman awal) harus sama dengan tes token; bila beda ditolak dan token tidak terpakai. `nama` disimpan hanya bila HC belum mengisi nama. Berhasil: cookie `psikotes_peserta`. |
-| `GET /api/peserta/saya` | Jenis tes, nama (atau email bila kosong), status, durasi, jumlah soal (`jumlah_soal`, `jumlah_nomor`, `jumlah_halaman` untuk Koran), sisa waktu dan `berjalan_ms` menurut jam server. |
+| `GET /api/peserta/level/:slug` | Landing level (B-04), tanpa cookie dan tanpa database. Balasan `{ "aktif", "kartu": [{ "tes": "tes-1", "label": "Tes 1", "ikon" }] }` dari `config/tes.json`, urut baku. Level belum aktif atau tidak dikenal: `{ "aktif": false, "kartu": [] }`. |
+| `POST /api/peserta/token` | Langkah 1 verifikasi. Body `{ "token", "tes" }`, `tes` slug netral `tes-1..3` (D-12). Server membaca level token lalu memetakan slug ke jenis tes (Operator `tes-2` = TIU 5, Foreman `tes-2` = Papikostik). Balasan `{ "mode": "INDIVIDU" | "KELOMPOK" }` bila token berlaku untuk tes itu sekarang; token tidak dipakai. Gagal: 401 dengan pesan seragam. Dibatasi 300 gagal per 15 menit per IP (yang berhasil tidak dihitung). |
+| `POST /api/peserta/masuk-kelompok` | Langkah 2 sesi serentak. Body `{ "token", "tes", "nama", "email" }` (nama 2 sampai 100 karakter, email wajib, D-13). Klaim satu kursi kuota secara atomik dan membuat catatan ujian sendiri. Berhasil: cookie `psikotes_peserta`, balasan `{ "tes": "tes-2", "level": "operator" }`. |
+| `POST /api/peserta/masuk` | Langkah 2 individu. Body `{ "email", "token", "tes"?, "nama"? }`. Token sekali pakai, harus di dalam jam sesi. `tes` (slug yang dipilih di landing) harus menunjuk tes token menurut level token; bila beda ditolak dan token tidak terpakai. `nama` disimpan hanya bila HC belum mengisi nama. Berhasil: cookie `psikotes_peserta`, balasan `{ "tes", "level" }`. |
+| `GET /api/peserta/saya` | Slug `tes` dan `level`, jenis tes (`jenis_tes`, masih dipakai tampilan pengerjaan; dinetralkan di B-07, K-28), nama (atau email bila kosong), status, durasi, jumlah soal (`jumlah_soal`, `jumlah_nomor`, `jumlah_halaman` untuk Koran), sisa waktu dan `berjalan_ms` menurut jam server. |
 | `POST /api/peserta/mulai` | Tulis `mulai_pada` dan `batas_selesai` di server. Aman diulang. |
 
 - Satu token per tes, dan setiap tes punya jadwal (tanggal, jam buka, jam tutup) sendiri, sama untuk semua peserta sesi itu. Jadwal disimpan per token di tabel ujian; kolom tanggal dan jam di tabel sesi hanya ringkasan hari pertama. Peserta tambahan mengikuti jadwal yang sudah ada.

@@ -59,6 +59,89 @@ export function levelDariSlug(k: KonfigurasiTes, slug: string): Level | null {
   return LEVEL.find((l) => k.level[l].slug === slug) ?? null;
 }
 
+// ---------- Form HC (B-05) ----------
+
+export interface LevelAdmin {
+  kode: Level;
+  label: string;
+  aktif: boolean;
+  /** Paket tes level ini, urut baku. */
+  tes: KodeTes[];
+}
+
+/**
+ * Isi pilihan Level jabatan dan baris tes di form "Buat sesi tes". tersedia = tes yang sudah ada di aplikasi;
+ * tes lain tampil "belum tersedia". Server tetap memeriksa ulang saat sesi dibuat (periksaPaket).
+ */
+export function pilihanLevelAdmin(
+  k: KonfigurasiTes,
+  tersedia: readonly string[],
+): { urutan: KodeTes[]; tersedia: KodeTes[]; level: LevelAdmin[] } {
+  return {
+    urutan: [...k.urutan],
+    tersedia: k.urutan.filter((t) => tersedia.includes(t)),
+    level: LEVEL.map((kode) => ({ kode, label: k.level[kode].label, aktif: k.level[kode].aktif, tes: paketLevel(k, kode) })),
+  };
+}
+
+// ---------- Kontrak peserta netral (B-04, D-12) ----------
+
+/** Slug tes yang dikirim peserta: "tes-1" sampai "tes-9". Bentuk saja; kecocokan dengan token dicek cocokSlug. */
+export const POLA_SLUG_TES = /^tes-[1-9]$/;
+
+/** Ikon kartu landing (nama ikon frontend). Generik, tidak menyebut nama tes. */
+const IKON_TES: Record<KodeTes, string> = {
+  KORAN: 'calculator',
+  TIU5: 'shapes',
+  TIU6: 'layers',
+  PAPI: 'list-ordered',
+  SJT: 'user-check',
+};
+
+/** Label yang dilihat peserta: "Tes 1", "Tes 2", "Tes 3". */
+export function labelPeserta(k: KonfigurasiTes, tes: KodeTes): string {
+  return `Tes ${nomorPeserta(k, tes)}`;
+}
+
+export interface KartuLanding {
+  tes: string;
+  label: string;
+  ikon: string;
+}
+
+/** Isi landing satu level untuk peserta. Level tidak dikenal atau belum aktif: aktif false tanpa kartu. */
+export function landingLevel(k: KonfigurasiTes, slug: string): { aktif: boolean; kartu: KartuLanding[] } {
+  const level = levelDariSlug(k, slug);
+  if (!level || !k.level[level].aktif) return { aktif: false, kartu: [] };
+  return {
+    aktif: true,
+    kartu: paketLevel(k, level).map((t) => ({ tes: slugTes(k, t), label: labelPeserta(k, t), ikon: IKON_TES[t] })),
+  };
+}
+
+/** Jenis tes dan level yang tersimpan untuk satu token (baris Ujian, atau Kelompok + Sesi). */
+export interface TesToken {
+  jenis: string;
+  level: string | null;
+}
+
+/**
+ * Token mengunci level (ADR 0001): slug pilihan peserta harus menunjuk jenis tes token itu menurut level token.
+ * slug null = tidak dicek (klien lama tanpa pilihan tes). Null bila tidak cocok; pemanggil membalas pesan seragam.
+ */
+export function cocokSlug(k: KonfigurasiTes, slug: string | null, token: TesToken): KodeTes | null {
+  if (!adalahKodeTes(token.jenis)) return null;
+  const level = levelDari(token.level);
+  if (!paketLevel(k, level).includes(token.jenis)) return null;
+  if (slug !== null && tesDariSlug(k, level, slug) !== token.jenis) return null;
+  return token.jenis;
+}
+
+/** Identitas tes untuk respons peserta: slug tes dan slug landing level, tanpa kode instrumen. */
+export function identitasPeserta(k: KonfigurasiTes, jenis: KodeTes, level: string | null): { tes: string; level: string } {
+  return { tes: slugTes(k, jenis), level: k.level[levelDari(level)].slug };
+}
+
 /**
  * Pemeriksaan sebelum sesi dibuat: level aktif, setiap tes termasuk paket level, dan sudah tersedia di aplikasi.
  * Mengembalikan daftar galat yang aman ditampilkan ke admin; kosong berarti boleh.

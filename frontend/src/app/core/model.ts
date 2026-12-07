@@ -11,17 +11,40 @@ export const LABEL_TES: Record<JenisTes, string> = {
   KORAN: 'Tes Koran / Kraepelin',
 };
 
-/**
- * Revisi HC 10 November 2026: di portal peserta nama tes diganti Tes 1, Tes 2, Tes 3, dan Tes Koran
- * tampil paling kiri (cenderung dikerjakan lebih awal). Dashboard HC tetap memakai LABEL_TES.
- */
+/** Urutan baku tes di dashboard HC (Koran, TIU 5, TIU 6). */
 export const DAFTAR_TES_PESERTA: JenisTes[] = ['KORAN', 'TIU5', 'TIU6'];
 
-export const LABEL_TES_PESERTA: Record<JenisTes, string> = {
-  KORAN: 'Tes 1',
-  TIU5: 'Tes 2',
-  TIU6: 'Tes 3',
-};
+/**
+ * Slug netral tes di portal peserta (B-04, D-12): "tes-1" sampai "tes-9". Peserta tidak pernah melihat kode tes;
+ * jenis tes ditentukan server dari level token.
+ */
+export const POLA_SLUG_TES = /^tes-[1-9]$/;
+/** Slug landing level, contoh "operator", "senior-manager" (sama dengan tes.json di server). */
+export const POLA_SLUG_LEVEL = /^[a-z]+(-[a-z]+)*$/;
+
+/** "tes-2" menjadi "Tes 2" (revisi HC 10 November 2026: nama tes disamarkan di portal peserta). */
+export function labelTesPeserta(slug: string | null | undefined): string {
+  return slug && POLA_SLUG_TES.test(slug) ? `Tes ${slug.slice(4)}` : '';
+}
+
+/** Satu kartu di landing level. ikon = nama ikon generik dari server. */
+export interface KartuLanding {
+  tes: string;
+  label: string;
+  ikon: string;
+}
+
+/** GET /api/peserta/level/:slug. aktif false = level belum tersedia atau tidak dikenal. */
+export interface LandingLevel {
+  aktif: boolean;
+  kartu: KartuLanding[];
+}
+
+/** Balasan masuk: slug tes dan slug landing level, tanpa kode tes. */
+export interface IdentitasTes {
+  tes: string;
+  level: string;
+}
 
 export const BUTIR_PER_SOAL_TIU6 = 5;
 
@@ -29,9 +52,16 @@ export const BUTIR_PER_SOAL_TIU6 = 5;
 export const CATATAN_ALAS_TIU6 =
   'Guntingan bangun datar yang diarsir/berwarna gelap merupakan alas dari bangun ruang tersebut.';
 
-/** GET /api/peserta/saya */
+/**
+ * GET /api/peserta/saya. jenis_tes masih dipakai untuk memilih tampilan pengerjaan (dinetralkan di B-07, K-28);
+ * label dan tautan peserta memakai tes dan level.
+ */
 export interface InfoUjian {
   jenis_tes: JenisTes;
+  /** Slug tes, contoh "tes-2". */
+  tes: string;
+  /** Slug landing level, contoh "operator". */
+  level: string;
   nama: string;
   nama_sesi: string;
   status: string;

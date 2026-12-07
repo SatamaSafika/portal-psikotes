@@ -35,7 +35,7 @@ async function postToken(token: string): Promise<number> {
   const r = await fetch(`${API}/api/peserta/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token, jenis_tes: 'TIU5' }),
+    body: JSON.stringify({ token, tes: 'tes-2' }),
   });
   return r.status;
 }
