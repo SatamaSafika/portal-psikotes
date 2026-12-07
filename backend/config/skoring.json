@@ -1,6 +1,6 @@
 {
   "_catatan": "Aturan dari HC, disampaikan pemilik proyek pada 29 Oktober 2026 (perlu dokumen tertulis HC). Batas 'min' inklusif, 'maks_eksklusif' tidak termasuk (null = tanpa batas atas). Tanpa penalti: hanya jumlah benar.",
-  "versi": "v2-2026-11-05",
+  "versi": "v3-2026-12-07",
   "dikonfirmasi_hc": "lisan, via pemilik proyek (29 Oktober 2026). Pembulatan N Koran dan retensi disetujui HC atas usulan pemilik proyek.",
   "durasi_detik": {
     "TIU5": 600,
@@ -122,7 +122,15 @@
       231,
       341,
       451
-    ]
+    ],
+    "aspek": {
+      "_catatan": "Empat aspek Kraepelin (B-06, sumber Kreplin.docx lewat Panduan Bridging v1.3 bagian 5.2 dan Lampiran D.1; docs/tes/kraepelin.md). Ketahanan = kategori_dan_skor di atas (N). Ambang = batas skor 2, 3, 4, 5. naik: nilai >= ambang; turun: nilai < ambang. Tanpa pembulatan sebelum dibandingkan (K-19, D-17). KV dan rata-rata B hanya atas interval sampai interval terakhir berisi jawaban (D-09); Ketelitian dibagi jumlah interval (22).",
+      "kategori": ["Kurang Sekali", "Kurang", "Rata-Rata", "Baik", "Baik Sekali"],
+      "kualitas": { "arah": "naik", "ambang": [87, 90, 93, 96] },
+      "ketelitian": { "arah": "turun", "ambang": [2.0, 1.5, 1.0, 0.5] },
+      "kestabilan": { "arah": "turun", "ambang": [20, 16, 12, 8] },
+      "kewajaran_kualitas_maks_persen": 30
+    }
   },
   "retensi": {
     "jawaban_bulan": 3,

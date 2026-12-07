@@ -147,6 +147,8 @@ export interface BarisHasil {
   kategori: string | null;
   skor_akhir: number | null;
   ringkasan_interval: unknown[] | null;
+  /** Koran: empat aspek Kraepelin dan cek kewajaran (B-06). null untuk TIU dan Koran yang belum dihitung ulang. */
+  hasil_rinci: unknown | null;
   /** Bukti persetujuan peserta (db/10); null untuk ujian sebelum fitur ini. */
   persetujuan_pada: string | null;
   persetujuan_versi: string | null;
@@ -207,6 +209,7 @@ export async function daftarHasil(f: { jenis: JenisTes | null; sesiId: number | 
               Email AS email, Nama AS nama, Status AS status, CONVERT(VARCHAR(19), SelesaiPada, 120) AS selesai_pada,
               JumlahBenar AS jumlah_benar, JumlahSalah AS jumlah_salah, JumlahDijawab AS jumlah_dijawab,
               NKoran AS n_koran, Kategori AS kategori, SkorAkhir AS skor_akhir, RingkasanInterval AS ringkasan_interval,
+              HasilRinci AS hasil_rinci,
               CONVERT(VARCHAR(19), PersetujuanPada, 120) AS persetujuan_pada, PersetujuanVersi AS persetujuan_versi,
               CatatanHc AS catatan_hc, CONVERT(VARCHAR(19), CatatanHcPada, 120) AS catatan_hc_pada, CatatanHcOleh AS catatan_hc_oleh
          FROM dbo.HCIS_Psikotes_Ujian
@@ -221,6 +224,7 @@ export async function daftarHasil(f: { jenis: JenisTes | null; sesiId: number | 
   return hasil.recordset.map((r) => ({
     ...r,
     ringkasan_interval: typeof r.ringkasan_interval === 'string' ? (JSON.parse(r.ringkasan_interval) as unknown[]) : null,
+    hasil_rinci: typeof r.hasil_rinci === 'string' ? (JSON.parse(r.hasil_rinci) as unknown) : null,
   }));
 }
 
@@ -238,11 +242,12 @@ export async function simpanHasil(id: number, h: HasilUjian, aturanVersi: string
     .input('aturan', sql.VarChar(20), aturanVersi)
     .input('n', sql.TinyInt, h.n_koran)
     .input('interval', sql.NVarChar(2000), h.ringkasan_interval === null ? null : JSON.stringify(h.ringkasan_interval))
+    .input('rinci', sql.NVarChar(4000), h.hasil_rinci === null ? null : JSON.stringify(h.hasil_rinci))
     .query(
       `UPDATE dbo.HCIS_Psikotes_Ujian
           SET JumlahBenar = @benar, JumlahSalah = @salah, JumlahDijawab = @dijawab, SkorMentah = @skor,
               Kategori = @kategori, SkorAkhir = @skorAkhir, AturanVersi = @aturan,
-              NKoran = @n, RingkasanInterval = @interval, DihitungPada = SYSDATETIME()
+              NKoran = @n, RingkasanInterval = @interval, HasilRinci = @rinci, DihitungPada = SYSDATETIME()
         WHERE Id = @id AND ${SELESAI}`,
     );
   return hasil.rowsAffected[0] === 1;

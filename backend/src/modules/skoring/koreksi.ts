@@ -5,6 +5,7 @@ import type { KonfigurasiTes } from '../../config/tes.js';
 import type { BankSoal, LajurKoran } from '../tes/bank.types.js';
 import { nomorDatarTiu6 } from '../tes/pengerjaan.validasi.js';
 import type { JenisTes } from '../token/undangan.js';
+import { hitungKraepelin, type HasilKraepelin } from './kraepelin.js';
 
 export interface BarisJawaban {
   nomor: number;
@@ -31,6 +32,8 @@ export interface HasilUjian {
   n_koran: number | null;
   /** Hanya Koran: tepat sejumlah interval (22). */
   ringkasan_interval: Interval[] | null;
+  /** Hanya Koran: empat aspek Kraepelin dan cek kewajaran (B-06, kolom HasilRinci). */
+  hasil_rinci: HasilKraepelin | null;
 }
 
 // ---------- kunci ----------
@@ -158,9 +161,11 @@ export function hitungHasil(
       jumlah_salah: r.salah,
       jumlah_dijawab: r.dikerjakan,
       skor_mentah: r.benar,
+      // Kategori dan SkorAkhir tetap = Ketahanan (N), seperti sebelum B-06 (ADR 0002).
       ...kategoriDari(n, k.kategori_dan_skor),
       n_koran: n,
       ringkasan_interval: r.interval,
+      hasil_rinci: hitungKraepelin(r.interval, n, k.kategori_dan_skor, k.aspek),
     };
   }
   const kunci = jenis === 'TIU5' ? kunciTiu5(bank.soal) : kunciTiu6(bank.soal, tes.tes.TIU6.butir_per_soal);
@@ -173,5 +178,6 @@ export function hitungHasil(
     ...kategoriDari(r.benar, skoring[jenis].kategori_dan_skor),
     n_koran: null,
     ringkasan_interval: null,
+    hasil_rinci: null,
   };
 }

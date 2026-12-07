@@ -217,6 +217,11 @@ export interface BarisHasil {
   kategori: string | null;
   skor_akhir: number | null;
   ringkasan_interval: Interval[] | null;
+  /**
+   * Koran: empat aspek Kraepelin dan cek kewajaran (B-06). null untuk TIU dan Koran yang belum dihitung ulang
+   * dengan aturan v3. Belum ditampilkan; dipakai tabel hasil (B-11) dan Review (B-12).
+   */
+  hasil_rinci?: HasilRinciKoran | null;
   /** Bukti persetujuan; null untuk ujian sebelum fitur persetujuan. */
   persetujuan_pada: string | null;
   persetujuan_versi: string | null;
@@ -224,6 +229,26 @@ export interface BarisHasil {
   catatan_hc: string | null;
   catatan_hc_pada: string | null;
   catatan_hc_oleh: string | null;
+}
+
+/** Satu aspek Kraepelin. null = tidak dapat dihitung (K-29), ditampilkan "–". */
+export interface NilaiAspek {
+  nilai: number | null;
+  skor: number | null;
+  kategori: string | null;
+}
+
+/** Isi HasilRinci Koran (backend modules/skoring/kraepelin.ts, versi_skema 1). */
+export interface HasilRinciKoran {
+  versi_skema: 1;
+  ketahanan: NilaiAspek;
+  kualitas: NilaiAspek;
+  ketelitian: NilaiAspek;
+  kestabilan: NilaiAspek;
+  rata_rata_benar: number | null;
+  interval_dihitung: number;
+  lolos_kewajaran: boolean;
+  alasan_kewajaran: ('tanpa_jawaban' | 'interval_kosong' | 'kualitas_rendah')[];
 }
 
 /** Catatan HC yang tersimpan beserta waktu dan admin penyimpannya. */

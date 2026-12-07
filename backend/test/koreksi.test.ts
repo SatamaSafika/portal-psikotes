@@ -93,7 +93,7 @@ test('contoh TIU 5 dihitung tangan', () => {
   const h = hitungHasil('TIU5', jawaban, { soal: BANK, koran: { lajur: [] } }, S, T);
   assert.deepEqual(h, {
     jumlah_benar: 6, jumlah_salah: 3, jumlah_dijawab: 9, skor_mentah: 6,
-    kategori: 'Kurang', skor_akhir: 2, n_koran: null, ringkasan_interval: null,
+    kategori: 'Kurang', skor_akhir: 2, n_koran: null, ringkasan_interval: null, hasil_rinci: null,
   });
 });
 
@@ -200,4 +200,15 @@ test('hitungHasil Koran memakai durasi skoring.json (22 interval) dan menyimpan 
   // 1 jawaban per detik (detik 0-120): 26 per interval untuk interval 1-4, sisanya 17 di interval 5.
   assert.deepEqual(h.ringkasan_interval!.slice(0, 6).map((x) => x.benar), [26, 26, 26, 26, 17, 0]);
   assert.ok(JSON.stringify(h.ringkasan_interval).length < 2000, 'muat di kolom NVARCHAR(2000)');
+  // B-06: empat aspek ikut dihitung; SkorAkhir tetap = Ketahanan. Selesai di interval 5 (D-09).
+  const r = h.hasil_rinci!;
+  assert.deepEqual(r.ketahanan, { nilai: 6, skor: 2, kategori: 'Kurang' });
+  assert.equal(r.interval_dihitung, 5);
+  assert.equal(r.lolos_kewajaran, true);
+  assert.ok(JSON.stringify(r).length < 4000, 'muat di kolom NVARCHAR(4000)');
+});
+
+test('hitungHasil TIU tidak punya hasil rinci', () => {
+  const h = hitungHasil('TIU6', [j(1, 'B')], { soal: BANK, koran: { lajur: [] } }, S, T);
+  assert.equal(h.hasil_rinci, null);
 });

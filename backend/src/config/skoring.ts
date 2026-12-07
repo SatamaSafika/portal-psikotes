@@ -13,6 +13,30 @@ export interface KategoriSkor {
   skor_akhir: number;
 }
 
+/**
+ * Ambang satu aspek Kraepelin (B-06). Empat ambang menghasilkan skor 1 sampai 5:
+ * - "naik" (makin tinggi makin baik): skor = 1 + jumlah ambang yang dicapai (nilai >= ambang);
+ * - "turun" (makin rendah makin baik): skor = 1 + jumlah ambang yang tidak dicapai (nilai < ambang).
+ */
+export interface AmbangAspek {
+  arah: 'naik' | 'turun';
+  ambang: number[];
+}
+
+/** Empat aspek Kraepelin dan cek kewajaran (docs/tes/kraepelin.md). Ketahanan memakai kategori_dan_skor N. */
+export interface AspekKraepelin {
+  /** Nama kategori untuk skor 1 sampai 5 (indeks 0 = skor 1). */
+  kategori: string[];
+  /** Kualitas = benar / (benar + salah) x 100. Ambang bilangan bulat persen. */
+  kualitas: AmbangAspek;
+  /** Ketelitian = salah / jumlah interval. Ambang dengan paling banyak 2 desimal. */
+  ketelitian: AmbangAspek;
+  /** Kestabilan = KV benar per interval (SD sampel / rata-rata x 100), tanpa pembulatan (K-19). Ambang bilangan bulat. */
+  kestabilan: AmbangAspek;
+  /** Tidak lolos cek kewajaran bila Kualitas <= nilai ini (persen, bilangan bulat). */
+  kewajaran_kualitas_maks_persen: number;
+}
+
 export interface KonfigurasiSkoring {
   versi: string;
   durasi_detik: Record<TesSkoring, number>;
@@ -26,6 +50,7 @@ export interface KonfigurasiSkoring {
     arah_pembulatan: 'setengah_ke_atas';
     ambang_total_benar?: number[];
     kategori_dan_skor: KategoriSkor[];
+    aspek: AspekKraepelin;
   };
   retensi: { jawaban_bulan: number; ujian_bulan: number };
 }
@@ -63,6 +88,42 @@ function validasiKategori(tes: string, daftar: unknown, galat: string[]): void {
   });
 }
 
+/** Ambang dengan paling banyak 2 desimal (dipakai sebagai bilangan bulat x 100 saat membandingkan). */
+const duaDesimal = (x: unknown): x is number => typeof x === 'number' && x >= 0 && Math.abs(x * 100 - Math.round(x * 100)) < 1e-9;
+
+function validasiAmbang(nama: string, a: Partial<AmbangAspek> | undefined, arahHarus: 'naik' | 'turun', bulat: boolean, galat: string[]): void {
+  const label = `KORAN.aspek.${nama}`;
+  if (a?.arah !== arahHarus) galat.push(`${label}: arah harus "${arahHarus}"`);
+  if (!Array.isArray(a?.ambang) || a.ambang.length !== 4) {
+    galat.push(`${label}: ambang harus berisi 4 angka (batas skor 2, 3, 4, 5)`);
+    return;
+  }
+  if (!a.ambang.every((x) => (bulat ? Number.isInteger(x) && x >= 0 : duaDesimal(x)))) {
+    galat.push(`${label}: ambang harus ${bulat ? 'bilangan bulat >= 0' : 'angka >= 0 dengan paling banyak 2 desimal'}`);
+    return;
+  }
+  // naik: ambang menaik (87, 90, ...); turun: ambang menurun (20, 16, ...).
+  const urut = a.ambang.every((x, i) => i === 0 || (arahHarus === 'naik' ? x > a.ambang![i - 1] : x < a.ambang![i - 1]));
+  if (!urut) galat.push(`${label}: ambang harus ${arahHarus === 'naik' ? 'menaik' : 'menurun'} tanpa nilai sama`);
+}
+
+function validasiAspek(aspek: Partial<AspekKraepelin> | undefined, galat: string[]): void {
+  if (!aspek || typeof aspek !== 'object') {
+    galat.push('KORAN.aspek wajib diisi (empat aspek Kraepelin)');
+    return;
+  }
+  if (!Array.isArray(aspek.kategori) || aspek.kategori.length !== 5 || !aspek.kategori.every((k) => typeof k === 'string' && k.trim() !== '')) {
+    galat.push('KORAN.aspek.kategori harus berisi 5 nama kategori (skor 1 sampai 5)');
+  }
+  validasiAmbang('kualitas', aspek.kualitas, 'naik', true, galat);
+  validasiAmbang('ketelitian', aspek.ketelitian, 'turun', false, galat);
+  validasiAmbang('kestabilan', aspek.kestabilan, 'turun', true, galat);
+  const w = aspek.kewajaran_kualitas_maks_persen;
+  if (!Number.isInteger(w) || (w as number) < 0 || (w as number) > 100) {
+    galat.push('KORAN.aspek.kewajaran_kualitas_maks_persen harus bilangan bulat 0 sampai 100');
+  }
+}
+
 /** Mengembalikan daftar galat. Kosong berarti valid. */
 export function validasiSkoring(data: unknown): string[] {
   const galat: string[] = [];
@@ -94,6 +155,7 @@ export function validasiSkoring(data: unknown): string[] {
         galat.push(`KORAN: ambang_total_benar tidak cocok dengan pembagi dan kategori (harusnya ${harapan.join(', ')})`);
       }
     }
+    validasiAspek(koran.aspek, galat);
   }
 
   const r = d?.retensi;

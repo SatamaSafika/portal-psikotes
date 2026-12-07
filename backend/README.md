@@ -107,6 +107,7 @@ Rute peserta (wajib sesi peserta):
 - Hasil dihitung otomatis saat ujian dikirim, dan setiap 15 detik untuk ujian `DIKIRIM`/`WAKTU_HABIS` yang belum punya hasil. Peserta tidak bisa melihat hasil.
 - Skor mentah = jumlah benar, tanpa penalti. TIU 6 per butir. Koran: kunci = digit terakhir dari jumlah dua angka bersebelahan; N = benar / 22 dibulatkan setengah ke atas (bilangan bulat); kategori Koran memakai N.
 - Koran: ringkasan `interval_detik` (26 detik, `config/skoring.json`) = 22 interval `{ dikerjakan, benar, salah }`, disimpan di kolom `ringkasan_interval`. Jawaban dengan waktu pada atau setelah durasi Koran (572 detik) tidak dihitung di skor maupun interval.
+- Koran (B-06): empat aspek Kraepelin (Ketahanan, Kualitas, Ketelitian, Kestabilan) dan cek kewajaran disimpan di kolom `HasilRinci` (JSON, `versi_skema` 1) dan dikirim sebagai `hasil_rinci` di `GET /api/admin/hasil`. Ambang di `skoring.json` `KORAN.aspek`; perbandingan tanpa pembulatan. Kategori dan skor akhir Koran tetap = Ketahanan (N). Ujian lama diisi lewat hitung ulang.
 - Admin melihat hasil per token di `GET /api/admin/sesi/:id` (benar, salah, dijawab, N, kategori, skor akhir, ringkasan interval, versi aturan, `undangan_dikirim_pada`).
 
 ## Dashboard HC (rute admin tambahan, wajib login admin)
