@@ -233,6 +233,13 @@ export interface BarisHasil {
   catatan_hc_oleh: string | null;
 }
 
+/** Ketentuan tiap tes dari server (tes.json dan skoring.json) untuk kolom Keterangan dan kalimat kewajaran Review (B-12). */
+export interface KetentuanTes {
+  KORAN: { durasi_detik: number; interval_detik: number; jumlah_interval: number; kewajaran_kualitas_maks_persen: number };
+  TIU5: { durasi_detik: number; jumlah_soal: number };
+  TIU6: { durasi_detik: number; jumlah_soal: number; butir_per_soal: number };
+}
+
 /** Satu aspek Kraepelin. null = tidak dapat dihitung (K-29), ditampilkan "–". */
 export interface NilaiAspek {
   nilai: number | null;

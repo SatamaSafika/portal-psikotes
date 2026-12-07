@@ -1,6 +1,6 @@
 // Logika murni dashboard HC: daftar peserta dari teks, skala grafik 22 interval, dan CSV untuk Excel.
 import { DAFTAR_TES, LABEL_TES } from '../core/model';
-import type { BarisHasil, CatatanHc, Interval, PesertaHasil } from './admin-model';
+import type { BarisHasil, CatatanHc, HasilRinciKoran, Interval, KetentuanTes, PesertaHasil } from './admin-model';
 
 // ---------- daftar peserta ----------
 
@@ -228,6 +228,46 @@ export function ringkasPerhatian(daftar: PesertaHasil[]): { peserta: number; cat
     for (const x of c) chip.set(x.kelompok, (chip.get(x.kelompok) ?? 0) + 1);
   }
   return { peserta, catatan, chip: [...chip].map(([label, jumlah]) => ({ label, jumlah })) };
+}
+
+// ---------- Review peserta (B-12) ----------
+
+/** Nama tes singkat di Review: Koran, TIU 5, TIU 6. */
+export const LABEL_TES_SINGKAT: Readonly<Record<string, string>> = { KORAN: 'Koran', TIU5: 'TIU 5', TIU6: 'TIU 6' };
+
+/**
+ * Kolom Keterangan Review (prototipe v54): "22 interval × 26 dtk · 572 dtk", "30 soal · 600 dtk", "8 × 5 butir · 600 dtk".
+ * Angka dari ketentuan server; kosong bila server belum mengirimnya.
+ */
+export function keteranganTes(t: BarisHasil, k: KetentuanTes | null): string {
+  if (!k) return '';
+  if (t.jenis_tes === 'KORAN') {
+    const x = k.KORAN;
+    return `${x.jumlah_interval} interval × ${x.interval_detik} dtk · ${x.durasi_detik} dtk`;
+  }
+  if (t.jenis_tes === 'TIU5') return `${k.TIU5.jumlah_soal} soal · ${k.TIU5.durasi_detik} dtk`;
+  return `${k.TIU6.jumlah_soal} × ${k.TIU6.butir_per_soal} butir · ${k.TIU6.durasi_detik} dtk`;
+}
+
+/** Skor Koran di Review: "(2, 4, 4, 5)" urut Ketahanan, Kualitas, Ketelitian, Kestabilan; "–" bila tidak ada. */
+export function tupelSkorKoran(t: BarisHasil): string {
+  return `(${aspekKraepelin(t).map((a) => a.skor ?? '–').join(', ')})`;
+}
+
+/**
+ * Kalimat cek kewajaran di Analisa Tes Kinerja (prototipe v54). Batas Kualitas dari ketentuan server (skoring.json).
+ * null bila Koran lama tanpa hasil rinci.
+ */
+export function kalimatKewajaran(r: HasilRinciKoran | null | undefined, k: KetentuanTes | null): { lolos: boolean; teks: string } | null {
+  if (!r) return null;
+  const batas = k ? `${k.KORAN.kewajaran_kualitas_maks_persen}%` : 'batas minimal';
+  if (r.lolos_kewajaran) {
+    return { lolos: true, teks: `Cek kewajaran lolos: tidak ada interval kosong dan Kualitas Kerja di atas ${batas}.` };
+  }
+  const alasan = r.alasan_kewajaran.map((x) =>
+    x === 'tanpa_jawaban' ? 'tidak ada jawaban' : x === 'interval_kosong' ? 'ada interval kosong sebelum jawaban terakhir' : `Kualitas Kerja ${batas} atau kurang`,
+  );
+  return { lolos: false, teks: `Cek kewajaran tidak lolos: ${alasan.join('; ')}.` };
 }
 
 /** "TIU 5: Baik · TIU 6: Cukup · Koran: Rata-Rata" */

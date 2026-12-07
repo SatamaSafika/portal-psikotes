@@ -101,7 +101,8 @@ describe('isi laporan Excel', () => {
 
   it('rekap satu baris per peserta, detail hanya jenis yang ada, plus keterangan', () => {
     const l = lembarLaporan(peserta, ket);
-    expect(l.map((x) => x.nama)).toEqual(['Rekap Peserta', 'TIU 5', 'Tes Koran - Kraepelin', 'Keterangan']);
+    // Lembar per tes urut baku (B-12, D-19): Koran dulu.
+    expect(l.map((x) => x.nama)).toEqual(['Rekap Peserta', 'Tes Koran - Kraepelin', 'TIU 5', 'Keterangan']);
     const rekap = l[0];
     expect(rekap.baris.length).toBe(1);
     const nilai = (judul: string) => rekap.baris[0][rekap.kolom.findIndex((k) => k.judul === judul)];

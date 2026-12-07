@@ -2,17 +2,20 @@
   Hasil dan laporan, tabel final prototipe v54 (HcHasil, B-11, D-18): kartu ringkasan, filter, pill Perlu perhatian,
   tabel lima grup kolom (Peserta, Sesi, Hasil tes, Perhatian, Aksi) dengan baris yang bisa dibuka.
   Tanpa highlight merah di UI (K-21): skor 1-2 oranye lembut, 3 abu, 4-5 hijau. Highlight merah hanya di Cetak PDF.
-  Review membuka Laporan Peserta di panel kanan; Jawaban membuka Detail jawaban di bawah tabel.
+  Review dan Detail jawaban tampil penuh menggantikan tabel (prototipe v54, B-12, D-19); Kembali/Tutup kembali ke tabel
+  dengan filter, pill, dan baris terbuka tetap.
 -->
-<div class="tanpa-cetak">
+<div class="tanpa-cetak" #atas>
+  @if (galat()) {
+    <div class="kotak-galat" role="alert">{{ galat() }}</div>
+  }
+
+  @if (layar() === 'tabel') {
   <div class="kepala-halaman">
     <h1 class="judul">Hasil dan laporan</h1>
     <span class="teks-redup">Satu baris per peserta per sesi</span>
   </div>
 
-  @if (galat()) {
-    <div class="kotak-galat" role="alert">{{ galat() }}</div>
-  }
   @if (terpotong()) {
     <div class="kotak-peringatan" role="status">Data terlalu banyak dan hanya yang terbaru ditampilkan. Pilih satu sesi agar lengkap.</div>
   }
@@ -83,7 +86,7 @@
     </div>
   </div>
 
-  <div class="tata-hasil" [class.ada-review]="review()">
+  <div class="tata-hasil">
     <div class="kolom-kanan">
       <div class="kartu kartu-tabel">
         <div class="kepala-kartu kepala-tabel-hasil">
@@ -277,69 +280,56 @@
           Filter, pill, Cari nama, Ekspor Excel, dan Ekspor PDF memakai baris yang sedang tampil.
         </app-catatan>
       </div>
-
-      @if (detail(); as p) {
-        <div class="kartu">
-          <div class="kepala-kartu">
-            <h2 class="judul-kartu">Detail jawaban · {{ p.nama }}</h2>
-            <button type="button" class="tombol-tautan" (click)="tutupDetail()">Tutup</button>
-          </div>
-          <div class="pilih-tes-detail" role="tablist" aria-label="Pilih tes">
-            @for (t of p.tes; track t.ujian_id) {
-              <button type="button" role="tab" class="tombol-aksi" [class.aktif]="detailTes()?.ujian_id === t.ujian_id"
-                      [attr.aria-selected]="detailTes()?.ujian_id === t.ujian_id" (click)="pilihTesDetail(t)">
-                {{ label[t.jenis_tes] }}
-              </button>
-            }
-          </div>
-          @if (detailTes(); as h) {
-            <div class="ringkas-jawaban">
-              <strong>
-                Benar {{ ringkasJawaban().benar }}, salah {{ ringkasJawaban().salah }}@if (h.jenis_tes !== 'KORAN') {, kosong {{ ringkasJawaban().kosong }}}.
-              </strong>
-              <app-catatan>
-                Kunci tidak ditampilkan. Hijau = benar, merah = salah, abu = kosong.
-                @if (h.jenis_tes === 'KORAN') { Hanya kotak yang dikerjakan yang ditampilkan, jadi kotak kosong tidak dihitung di sini. }
-                @if (h.jenis_tes === 'TIU6') { Nomor TIU 6 = (Soal - 1) x 5 + butir. }
-              </app-catatan>
-            </div>
-            <div class="grid-jawaban">
-              @for (j of jawabanTampil(); track j.nomor) {
-                <span class="sel-jawaban" [class.benar]="j.benar === true" [class.salah]="j.benar === false"
-                      [attr.title]="j.waktu_ms !== null ? 'detik ' + (j.waktu_ms / 1000).toFixed(1) : null">
-                  <small>{{ j.nomor }}</small>{{ j.jawaban ?? '–' }}
-                </span>
-              }
-            </div>
-            @if (h.jenis_tes === 'KORAN' && h.ringkasan_interval) {
-              <h3 class="judul-kartu judul-tracking">Tracking per {{ intervalDetik() }} detik</h3>
-              <app-grafik-interval [interval]="h.ringkasan_interval" [detik]="intervalDetik()" />
-              <app-catatan class="catatan-bawah">
-                Dikerjakan = benar + salah pada interval tersebut. Interval 1 = detik 0 sampai kurang dari {{ intervalDetik() }} sejak tes dimulai.
-                Peserta tidak melihat data ini. Interpretasi grafik oleh HC.
-              </app-catatan>
-            }
+    </div>
+  </div>
+  } @else if (layar() === 'jawaban' && detail(); as p) {
+    <!-- Detail jawaban (prototipe v54 HcJawaban): tampilan penuh, tab urut baku (Kraepelin dulu). -->
+    <div class="kartu kartu-detail-jawaban">
+      <div class="kepala-kartu">
+        <h1 class="judul-kartu judul-detail">Detail jawaban · {{ p.nama }}</h1>
+        <button type="button" class="tombol-tautan" (click)="tutupDetail()">Tutup</button>
+      </div>
+      <div class="pilih-tes-detail" role="tablist" aria-label="Pilih tes">
+        @for (t of p.tes; track t.ujian_id) {
+          <button type="button" role="tab" class="tombol-aksi" [class.aktif]="detailTes()?.ujian_id === t.ujian_id"
+                  [attr.aria-selected]="detailTes()?.ujian_id === t.ujian_id" (click)="pilihTesDetail(t)">
+            {{ label[t.jenis_tes] }}
+          </button>
+        }
+      </div>
+      @if (detailTes(); as h) {
+        <div class="ringkas-jawaban">
+          <strong>Benar {{ ringkasJawaban().benar }}, salah {{ ringkasJawaban().salah }}, kosong {{ ringkasJawaban().kosong }}</strong>
+          <app-catatan>
+            Kunci tidak ditampilkan. Hijau = benar, merah = salah, abu = kosong.
+            @if (h.jenis_tes === 'KORAN') { Hanya kotak yang dikerjakan yang ditampilkan di bawah; kotak kosong ikut dihitung di ringkasan. }
+            @if (h.jenis_tes === 'TIU6') { Nomor TIU 6 = (Soal - 1) x 5 + butir. }
+          </app-catatan>
+        </div>
+        <div class="grid-jawaban">
+          @for (j of jawabanTampil(); track j.nomor) {
+            <span class="sel-jawaban" [class.benar]="j.benar === true" [class.salah]="j.benar === false"
+                  [attr.title]="j.waktu_ms !== null ? 'detik ' + (j.waktu_ms / 1000).toFixed(1) : null">
+              <small>{{ j.nomor }}</small>{{ j.jawaban ?? '–' }}
+            </span>
           }
         </div>
+        @if (h.jenis_tes === 'KORAN' && h.ringkasan_interval) {
+          <h2 class="judul-kartu judul-tracking">Tracking per {{ intervalDetik() }} detik</h2>
+          <app-grafik-interval [interval]="h.ringkasan_interval" [detik]="intervalDetik()" />
+          <app-catatan class="catatan-bawah">
+            Dikerjakan = benar + salah pada interval tersebut. Interval 1 = detik 0 sampai kurang dari {{ intervalDetik() }} sejak tes dimulai.
+            Peserta tidak melihat data ini. Interpretasi grafik oleh HC.
+          </app-catatan>
+        }
       }
     </div>
-
-    @if (review(); as p) {
-      <aside class="kartu-polos panel-review">
-        <div class="kepala-kartu">
-          <h2 class="judul-kartu">Laporan peserta</h2>
-          <div class="grup-aksi">
-            <button type="button" class="tombol-aksi tombol-aksi-utama" (click)="cetak([p])"><app-ikon nama="printer" [ukuran]="16" />Cetak PDF</button>
-            <button type="button" class="tombol-aksi" (click)="bukaDetail(p)"><app-ikon nama="file-text" [ukuran]="16" />Detail jawaban</button>
-            <button type="button" class="tombol-aksi" (click)="tutupReview()">Tutup</button>
-          </div>
-        </div>
-        <app-laporan-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [catatan]="catatanUntuk(p)" [bisaDiisi]="true"
-                             [belumDisimpan]="belumDisimpan(p)" [menyimpan]="menyimpanCatatan()" [galatSimpan]="galatCatatan()"
-                             (ubahCatatan)="ubahCatatan(p, $event)" (simpanCatatan)="simpanCatatan(p)" />
-      </aside>
-    }
-  </div>
+  } @else if (review(); as p) {
+    <app-review-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [ketentuan]="ketentuan()" [catatan]="catatanUntuk(p)"
+                        [belumDisimpan]="belumDisimpan(p)" [menyimpan]="menyimpanCatatan()" [galatSimpan]="galatCatatan()"
+                        (ubahCatatan)="ubahCatatan(p, $event)" (simpanCatatan)="simpanCatatan(p)"
+                        (cetak)="cetak([p])" (detail)="bukaDetail(p)" (kembali)="tutupReview()" />
+  }
 </div>
 
 <!-- Hanya tampil saat mencetak. Satu peserta per halaman. -->

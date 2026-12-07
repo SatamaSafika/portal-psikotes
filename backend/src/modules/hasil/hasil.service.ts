@@ -1,12 +1,36 @@
 // Menghitung dan menyimpan hasil ujian yang sudah selesai (DIKIRIM atau WAKTU_HABIS).
 // Log hanya berisi jumlah atau id ujian, tanpa nama, email, jawaban, atau kunci.
-import { muatSkoring } from '../../config/skoring.js';
-import { muatTes } from '../../config/tes.js';
+import { muatSkoring, type KonfigurasiSkoring } from '../../config/skoring.js';
+import { muatTes, type KonfigurasiTes } from '../../config/tes.js';
 import { hitungHasil } from '../skoring/koreksi.js';
 import { muatBank } from '../tes/bank.js';
 import * as repo from './hasil.repo.js';
 
 export type StatusHitung = 'dihitung' | 'dilewati' | 'tidak_ada';
+
+/** Ketentuan tiap tes untuk kolom Keterangan di Review HC (B-12), dari tes.json dan skoring.json. */
+export interface KetentuanTes {
+  KORAN: { durasi_detik: number; interval_detik: number; jumlah_interval: number; kewajaran_kualitas_maks_persen: number };
+  TIU5: { durasi_detik: number; jumlah_soal: number };
+  TIU6: { durasi_detik: number; jumlah_soal: number; butir_per_soal: number };
+}
+
+/**
+ * Durasi resmi dari skoring.json (bukan durasi uji coba DURASI_UJI_DETIK), jumlah soal dari tes.json.
+ * Fungsi murni, supaya angka di layar HC tidak ditulis tetap di frontend (aturan keras 5).
+ */
+export function ketentuanTes(skoring: KonfigurasiSkoring, tes: KonfigurasiTes): KetentuanTes {
+  return {
+    KORAN: {
+      durasi_detik: skoring.durasi_detik.KORAN,
+      interval_detik: skoring.KORAN.interval_detik,
+      jumlah_interval: skoring.durasi_detik.KORAN / skoring.KORAN.interval_detik,
+      kewajaran_kualitas_maks_persen: skoring.KORAN.aspek.kewajaran_kualitas_maks_persen,
+    },
+    TIU5: { durasi_detik: skoring.durasi_detik.TIU5, jumlah_soal: tes.tes.TIU5.jumlah_soal },
+    TIU6: { durasi_detik: skoring.durasi_detik.TIU6, jumlah_soal: tes.tes.TIU6.jumlah_soal, butir_per_soal: tes.tes.TIU6.butir_per_soal },
+  };
+}
 
 /**
  * Hitung dan simpan hasil satu ujian dari jawaban mentah.

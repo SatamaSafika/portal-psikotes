@@ -9,6 +9,7 @@ import type {
   EmailKelompok,
   JadwalBaru,
   JawabanNomor,
+  KetentuanTes,
   ModeSesi,
   PesertaKelompok,
   PilihanLevel,
@@ -109,7 +110,8 @@ export class ApiAdmin {
   }
 
   /** Filter jenis tes dan tanggal diterapkan di layar per peserta, supaya laporan tetap memuat semua tesnya. */
-  hasil(sesi: string): Promise<{ hasil: BarisHasil[]; interval_detik: number; terpotong: boolean }> {
+  /** ketentuan opsional: server lama (sebelum B-12) tidak mengirimnya; Review lalu tanpa kolom Keterangan. */
+  hasil(sesi: string): Promise<{ hasil: BarisHasil[]; interval_detik: number; ketentuan?: KetentuanTes; terpotong: boolean }> {
     return this.get('/hasil', sesi ? new HttpParams().set('sesi', sesi) : undefined);
   }
   jawabanUjian(ujianId: number): Promise<{ jenis_tes: JenisTes; jawaban: JawabanNomor[] }> {

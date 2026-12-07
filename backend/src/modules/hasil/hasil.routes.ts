@@ -7,6 +7,7 @@ import { adminAktif, wajibAdmin } from '../admin/wajib-admin.js';
 import { kunciUntuk, tandaiJawaban } from '../skoring/koreksi.js';
 import { muatBank } from '../tes/bank.js';
 import * as repo from './hasil.repo.js';
+import { ketentuanTes } from './hasil.service.js';
 import { CATATAN_MAKS, validasiCatatan, validasiFilterHasil } from './hasil.validasi.js';
 
 function idDari(req: Request): number | null {
@@ -28,8 +29,14 @@ export function ruteHasilAdmin(): Router {
       return;
     }
     const hasil = await repo.daftarHasil(f);
-    // Panjang interval dari skoring.json untuk label grafik dan tabel Koran.
-    res.json({ hasil, interval_detik: muatSkoring().KORAN.interval_detik, terpotong: hasil.length === repo.BATAS_HASIL });
+    // Panjang interval dari skoring.json untuk label grafik dan tabel Koran; ketentuan untuk kolom Keterangan Review (B-12).
+    const skoring = muatSkoring();
+    res.json({
+      hasil,
+      interval_detik: skoring.KORAN.interval_detik,
+      ketentuan: ketentuanTes(skoring, muatTes()),
+      terpotong: hasil.length === repo.BATAS_HASIL,
+    });
   });
 
   // Catatan / komentar HC pada Laporan Peserta (revisi HC 19 November 2026): disimpan ke semua tes peserta di laporan itu.

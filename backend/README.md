@@ -114,7 +114,7 @@ Rute peserta (wajib sesi peserta):
 | Rute | Hasil |
 | --- | --- |
 | `GET /api/admin/ringkasan` | Total peserta selesai (data tersimpan), selesai hari ini, sedang mengerjakan (timer berjalan), semua per orang per sesi, dan jadwal hari ini (menurut jam server) |
-| `GET /api/admin/hasil?jenis=&sesi=&tanggal=` | Hasil ujian yang sudah selesai, filter opsional, maksimal 5000 baris. Balasan: `hasil`, `interval_detik`, `terpotong` |
+| `GET /api/admin/hasil?jenis=&sesi=&tanggal=` | Hasil ujian yang sudah selesai, filter opsional, maksimal 5000 baris. Balasan: `hasil`, `interval_detik`, `ketentuan` (B-12: durasi, jumlah soal, interval, batas kewajaran per tes dari tes.json/skoring.json, untuk kolom Keterangan Review), `terpotong` |
 | `GET /api/admin/ujian/:id/jawaban` | Jawaban per nomor dengan `benar` (true/false/null), tanpa kunci |
 | `GET /api/admin/template-bawaan` | Template email bawaan untuk diedit sebelum membuat sesi |
 | `POST /api/admin/sesi/:id/undangan-dikirim` | Body `{ "email" }`. Tandai undangan peserta sudah dibuka di aplikasi email (`db/08`) |

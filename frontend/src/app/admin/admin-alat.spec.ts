@@ -8,8 +8,11 @@ import {
   catatanPerhatian,
   formatTanggal,
   jadwalSingkat,
+  kalimatKewajaran,
   kelompokkanPeserta,
+  keteranganTes,
   labelLevel,
+  tupelSkorKoran,
   nadaSkor,
   persenKuota,
   ringkasHasil,
@@ -19,7 +22,7 @@ import {
   uraiKuota,
   uraiPeserta,
 } from './admin-alat';
-import type { BarisHasil, HasilRinciKoran, Interval, NilaiAspek } from './admin-model';
+import type { BarisHasil, HasilRinciKoran, Interval, KetentuanTes, NilaiAspek } from './admin-model';
 
 describe('tabel hasil v54 (B-11)', () => {
   const aspek = (skor: number | null, kategori: string | null): NilaiAspek => ({ nilai: skor, skor, kategori });
@@ -97,6 +100,36 @@ describe('tabel hasil v54 (B-11)', () => {
     });
   });
 
+  const KETENTUAN: KetentuanTes = {
+    KORAN: { durasi_detik: 572, interval_detik: 26, jumlah_interval: 22, kewajaran_kualitas_maks_persen: 30 },
+    TIU5: { durasi_detik: 600, jumlah_soal: 30 },
+    TIU6: { durasi_detik: 600, jumlah_soal: 8, butir_per_soal: 5 },
+  };
+
+  it('Review (B-12): keterangan per tes dari ketentuan server; kosong bila server belum mengirimnya', () => {
+    expect(keteranganTes(koran({}), KETENTUAN)).toBe('22 interval × 26 dtk · 572 dtk');
+    expect(keteranganTes(tiu('TIU5', 4), KETENTUAN)).toBe('30 soal · 600 dtk');
+    expect(keteranganTes(tiu('TIU6', 3), KETENTUAN)).toBe('8 × 5 butir · 600 dtk');
+    expect(keteranganTes(koran({}), null)).toBe('');
+  });
+
+  it('Review (B-12): tuple skor Koran urut 4 aspek, "–" untuk aspek tanpa nilai', () => {
+    expect(tupelSkorKoran(koran({ hasil_rinci: rinci() }))).toBe('(2, 4, 1, –)');
+    expect(tupelSkorKoran(koran({ hasil_rinci: null }))).toBe('(1, –, –, –)');
+  });
+
+  it('Review (B-12): kalimat cek kewajaran lolos/tidak lolos dengan batas dari server', () => {
+    expect(kalimatKewajaran(rinci(), KETENTUAN)).toEqual({
+      lolos: true,
+      teks: 'Cek kewajaran lolos: tidak ada interval kosong dan Kualitas Kerja di atas 30%.',
+    });
+    expect(kalimatKewajaran(rinci({ lolos_kewajaran: false, alasan_kewajaran: ['interval_kosong', 'kualitas_rendah'] }), KETENTUAN)).toEqual({
+      lolos: false,
+      teks: 'Cek kewajaran tidak lolos: ada interval kosong sebelum jawaban terakhir; Kualitas Kerja 30% atau kurang.',
+    });
+    expect(kalimatKewajaran(null, KETENTUAN)).toBeNull();
+  });
+
   it('level peserta: label baku, kode tak dikenal apa adanya, baris tanpa level dibaca Operator', () => {
     expect(labelLevel('SENIOR_MANAGER')).toBe('Senior Manager');
     expect(labelLevel('LAIN')).toBe('LAIN');
@@ -115,9 +148,10 @@ describe('hasil per peserta', () => {
   it('serentak: nama sama di satu sesi jadi satu baris, urut baku, huruf besar dan spasi diabaikan', () => {
     const r = kelompokkanPeserta([baris(1, 'KORAN', { kategori: 'Rata-Rata' }), baris(2, 'TIU5', { nama: ' peserta  SATU ' })]);
     expect(r.length).toBe(1);
-    expect(r[0].tes.map((t) => t.jenis_tes)).toEqual(['TIU5', 'KORAN']);
+    // Urutan baku dashboard (B-12, D-19): Koran, TIU 5, TIU 6.
+    expect(r[0].tes.map((t) => t.jenis_tes)).toEqual(['KORAN', 'TIU5']);
     expect(r[0].nama_sama).toBe(false);
-    expect(ringkasHasil(r[0])).toBe('TIU 5: Baik · Koran: Rata-Rata');
+    expect(ringkasHasil(r[0])).toBe('Koran: Rata-Rata · TIU 5: Baik');
   });
 
   it('serentak: dua catatan bernama sama untuk tes yang sama tidak digabung', () => {

@@ -1,0 +1,101 @@
+// Review peserta di layar (prototipe v54 HcLaporan, B-12, D-19). Data DUMMY (domain contoh.test).
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { kelompokkanPeserta } from './admin-alat';
+import type { BarisHasil, HasilRinciKoran, KetentuanTes, NilaiAspek, PesertaHasil } from './admin-model';
+import { ReviewPeserta } from './review-peserta';
+
+const aspek = (skor: number | null, kategori: string | null): NilaiAspek => ({ nilai: skor, skor, kategori });
+const RINCI: HasilRinciKoran = {
+  versi_skema: 1,
+  ketahanan: aspek(2, 'Kurang'),
+  kualitas: aspek(4, 'Baik'),
+  ketelitian: aspek(4, 'Baik'),
+  kestabilan: aspek(null, null),
+  rata_rata_benar: 11,
+  interval_dihitung: 1,
+  lolos_kewajaran: true,
+  alasan_kewajaran: [],
+};
+const KETENTUAN: KetentuanTes = {
+  KORAN: { durasi_detik: 572, interval_detik: 26, jumlah_interval: 22, kewajaran_kualitas_maks_persen: 30 },
+  TIU5: { durasi_detik: 600, jumlah_soal: 30 },
+  TIU6: { durasi_detik: 600, jumlah_soal: 8, butir_per_soal: 5 },
+};
+const baris = (ujian_id: number, ubah: Partial<BarisHasil>): BarisHasil => ({
+  ujian_id, sesi_id: 1, nama_sesi: 'Sesi Uji', tanggal: '2026-12-07', jenis_tes: 'KORAN', level: 'OPERATOR', mode: 'KELOMPOK',
+  email: 'satu@contoh.test', nama: 'Peserta Satu', status: 'DIKIRIM', selesai_pada: null, jumlah_benar: 240, jumlah_salah: 12,
+  jumlah_dijawab: 252, n_koran: 11, kategori: 'Kurang', skor_akhir: 2, ringkasan_interval: null, hasil_rinci: RINCI,
+  persetujuan_pada: null, persetujuan_versi: null, catatan_hc: null, catatan_hc_pada: null, catatan_hc_oleh: null, ...ubah,
+});
+
+describe('Review peserta (B-12)', () => {
+  let fixture: ComponentFixture<ReviewPeserta>;
+
+  function buka(peserta: PesertaHasil, ketentuan: KetentuanTes | null = KETENTUAN): void {
+    fixture = TestBed.createComponent(ReviewPeserta);
+    fixture.componentRef.setInput('peserta', peserta);
+    fixture.componentRef.setInput('intervalDetik', 26);
+    fixture.componentRef.setInput('ketentuan', ketentuan);
+    fixture.detectChanges();
+  }
+
+  const akar = (): HTMLElement => fixture.nativeElement;
+  const teks = (el: Element | null): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const barisTabel = (i: number): string[][] =>
+    [...akar().querySelectorAll('.tabel-review')[i].querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map(teks));
+
+  // TIU 5 sengaja di depan: urutan tampil tetap baku (Koran dulu) karena mengikuti DAFTAR_TES.
+  const peserta = (): PesertaHasil =>
+    kelompokkanPeserta([
+      baris(2, { jenis_tes: 'TIU5', jumlah_benar: 22, jumlah_salah: 8, jumlah_dijawab: 30, kategori: 'Baik', skor_akhir: 4, n_koran: null, hasil_rinci: null }),
+      baris(1, {}),
+    ])[0];
+
+  it('identitas: nama, level, sesi dengan mode, tanggal', () => {
+    buka(peserta());
+    expect([...akar().querySelectorAll('.identitas-review > div')].map(teks)).toEqual([
+      'Nama Peserta Satu', 'Level Operator', 'Sesi Sesi Uji · Serentak', 'Tanggal 7 Desember 2026',
+    ]);
+  });
+
+  it('Hasil per tes urut baku, keterangan dari server, skor Koran berupa empat angka', () => {
+    buka(peserta());
+    expect(barisTabel(0)).toEqual([
+      ['Koran', '240', '12', '252', '22 interval × 26 dtk · 572 dtk', '(2, 4, 4, –) Ketahanan · Kualitas · Ketelitian · Kestabilan'],
+      ['TIU 5', '22', '8', '30', '30 soal · 600 dtk', '4 Baik'],
+    ]);
+  });
+
+  it('Analisa Tes Kinerja: 4 aspek "Kerja", aspek tanpa nilai tidak dapat dihitung, kalimat kewajaran', () => {
+    buka(peserta());
+    expect(barisTabel(1)).toEqual([
+      ['Ketahanan Kerja', '2', 'Kurang'],
+      ['Kualitas Kerja', '4', 'Baik'],
+      ['Ketelitian Kerja', '4', 'Baik'],
+      ['Kestabilan Kerja', '–', 'Tidak dapat dihitung'],
+    ]);
+    const kalimat = akar().querySelector('.kalimat-kewajaran')!;
+    expect(teks(kalimat)).toBe('Cek kewajaran lolos: tidak ada interval kosong dan Kualitas Kerja di atas 30%.');
+    expect(kalimat.classList).not.toContain('tidak-lolos');
+    // Tanpa merah (K-21): kategori memakai nada chip, bukan data-skor.
+    expect(akar().querySelector('[data-skor]')).toBeNull();
+  });
+
+  it('Koran lama tanpa empat aspek: penjelasan, tanpa kalimat kewajaran; tanpa ketentuan: keterangan kosong', () => {
+    buka(kelompokkanPeserta([baris(1, { hasil_rinci: null })])[0], null);
+    expect(akar().querySelector('.kalimat-kewajaran')).toBeNull();
+    expect(teks(akar().querySelector('.analisa-kinerja'))).toContain('Analisa empat aspek belum tersedia');
+    expect(barisTabel(0)[0][4]).toBe('');
+  });
+
+  it('peserta tanpa Koran: tidak ada Analisa Tes Kinerja; tombol memancarkan aksi', () => {
+    buka(kelompokkanPeserta([baris(2, { jenis_tes: 'TIU6', kategori: 'Baik', skor_akhir: 4, hasil_rinci: null })])[0]);
+    expect(akar().querySelector('.analisa-kinerja')).toBeNull();
+    const dipancar: string[] = [];
+    fixture.componentInstance.cetak.subscribe(() => dipancar.push('cetak'));
+    fixture.componentInstance.detail.subscribe(() => dipancar.push('detail'));
+    fixture.componentInstance.kembali.subscribe(() => dipancar.push('kembali'));
+    akar().querySelectorAll<HTMLButtonElement>('.kepala-review button').forEach((b) => b.click());
+    expect(dipancar).toEqual(['cetak', 'detail', 'kembali']);
+  });
+});

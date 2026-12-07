@@ -29,6 +29,17 @@ test('catatan HC: bentuk salah ditolak', () => {
   }
 });
 import { tandaiJawaban } from '../src/modules/skoring/koreksi.js';
+import { muatSkoring } from '../src/config/skoring.js';
+import { muatTes } from '../src/config/tes.js';
+import { ketentuanTes } from '../src/modules/hasil/hasil.service.js';
+
+test('ketentuan tes untuk kolom Keterangan Review (B-12): dari skoring.json dan tes.json', () => {
+  assert.deepEqual(ketentuanTes(muatSkoring(), muatTes()), {
+    KORAN: { durasi_detik: 572, interval_detik: 26, jumlah_interval: 22, kewajaran_kualitas_maks_persen: 30 },
+    TIU5: { durasi_detik: 600, jumlah_soal: 30 },
+    TIU6: { durasi_detik: 600, jumlah_soal: 8, butir_per_soal: 5 },
+  });
+});
 
 test('filter hasil: kosong berarti tidak disaring', () => {
   assert.deepEqual(validasiFilterHasil({}), { jenis: null, sesiId: null, tanggal: null });

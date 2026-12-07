@@ -1,4 +1,4 @@
-import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Avatar } from '../bersama/avatar';
 import { Catatan } from '../bersama/catatan';
 import { pesanGalat } from '../core/api.service';
@@ -17,10 +17,11 @@ import {
   type NadaSkor,
 } from './admin-alat';
 import { ApiAdmin } from './admin-api.service';
-import type { BarisHasil, JawabanNomor, PesertaHasil, SesiRingkas } from './admin-model';
+import type { BarisHasil, JawabanNomor, KetentuanTes, PesertaHasil, SesiRingkas } from './admin-model';
 import { GrafikInterval } from './grafik-interval';
 import { lembarLaporan } from './laporan-excel';
 import { LaporanPeserta } from './laporan-peserta';
+import { ReviewPeserta } from './review-peserta';
 import { buatXlsx, unduhXlsx } from './xlsx';
 
 /**
@@ -34,7 +35,7 @@ import { buatXlsx, unduhXlsx } from './xlsx';
  */
 @Component({
   selector: 'app-admin-hasil',
-  imports: [GrafikInterval, LaporanPeserta, Ikon, Avatar, Catatan],
+  imports: [GrafikInterval, LaporanPeserta, ReviewPeserta, Ikon, Avatar, Catatan],
   templateUrl: './admin-hasil.html',
 })
 export class AdminHasil implements OnInit {
@@ -51,6 +52,10 @@ export class AdminHasil implements OnInit {
   protected readonly daftarSesi = signal<SesiRingkas[]>([]);
   private readonly hasil = signal<BarisHasil[]>([]);
   protected readonly intervalDetik = signal(0);
+  /** Ketentuan tes dari server untuk kolom Keterangan Review (B-12); null bila server lama tidak mengirimnya. */
+  protected readonly ketentuan = signal<KetentuanTes | null>(null);
+  /** Awal halaman, untuk menggulir ke atas saat berganti tampilan (tabel, Review, Detail jawaban). */
+  private readonly atas = viewChild<ElementRef<HTMLElement>>('atas');
   protected readonly terpotong = signal(false);
   protected readonly memuat = signal(false);
   protected readonly galat = signal('');
@@ -158,6 +163,19 @@ export class AdminHasil implements OnInit {
   /** Laporan yang dirender di area cetak. */
   protected readonly cetakan = signal<PesertaHasil[]>([]);
 
+  /**
+   * Tampilan yang sedang terbuka (B-12): Detail jawaban di atas Review, Review di atas tabel. Menutup Detail yang dibuka
+   * dari Review kembali ke Review; keadaan tabel (filter, pill, baris terbuka) tetap karena hanya disembunyikan.
+   */
+  protected readonly layar = computed<'tabel' | 'review' | 'jawaban'>(() =>
+    this.detail() ? 'jawaban' : this.review() ? 'review' : 'tabel',
+  );
+
+  /** Gulir ke awal halaman setelah berganti tampilan (scrollIntoView tidak ada di lingkungan tes). */
+  private keAtas(): void {
+    afterNextRender({ write: () => this.atas()?.nativeElement.scrollIntoView?.({ block: 'start' }) }, { injector: this.injector });
+  }
+
   // ----- Detail jawaban -----
   private readonly detailKunci = signal<string | null>(null);
   protected readonly detail = computed(() => this.peserta().find((p) => p.kunci === this.detailKunci()) ?? null);
@@ -200,6 +218,7 @@ export class AdminHasil implements OnInit {
       const r = await this.api.hasil(this.sesi());
       this.hasil.set(r.hasil);
       this.intervalDetik.set(r.interval_detik);
+      this.ketentuan.set(r.ketentuan ?? null);
       this.terpotong.set(r.terpotong);
       this.galat.set('');
     } catch (galat) {
@@ -213,11 +232,13 @@ export class AdminHasil implements OnInit {
     if (!this.bolehTinggalkanReview()) return;
     this.galatCatatan.set('');
     this.reviewKunci.set(p.kunci);
+    this.keAtas();
   }
 
   protected tutupReview(): void {
     if (!this.bolehTinggalkanReview()) return;
     this.reviewKunci.set(null);
+    this.keAtas();
   }
 
   /** Peringatan bila catatan peserta yang sedang di-Review belum disimpan. Draf yang ditinggalkan dibuang. */
@@ -275,6 +296,8 @@ export class AdminHasil implements OnInit {
 
   protected async bukaDetail(p: PesertaHasil): Promise<void> {
     this.detailKunci.set(p.kunci);
+    this.keAtas();
+    // Tab pertama = tes pertama urut baku (Kraepelin dulu).
     await this.pilihTesDetail(p.tes[0]);
   }
 
@@ -282,6 +305,7 @@ export class AdminHasil implements OnInit {
     this.detailKunci.set(null);
     this.detailTes.set(null);
     this.jawaban.set([]);
+    this.keAtas();
   }
 
   protected async pilihTesDetail(t: BarisHasil): Promise<void> {

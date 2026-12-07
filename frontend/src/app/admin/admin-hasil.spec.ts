@@ -113,6 +113,37 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     expect(barisHasil().length).toBe(2);
   });
 
+  it('B-12: Review dan Detail jawaban tampil penuh; Kembali/Tutup memulihkan tabel dengan pill tetap', async () => {
+    await buka();
+    // Pill Perlu perhatian aktif, lalu buka Review peserta pertama.
+    akar().querySelectorAll<HTMLButtonElement>('.pill-tampilan .pill')[1].click();
+    await segarkan();
+    barisHasil()[0].querySelector<HTMLButtonElement>('.tombol-aksi-utama')!.click();
+    await segarkan();
+    expect(akar().querySelector('.tabel-hasil')).toBeNull();
+    expect(teks(akar().querySelector('.kepala-review h1'))).toBe('Laporan peserta');
+
+    // Detail jawaban dari Review: tab urut baku, Koran dulu (memuat jawaban Koran).
+    const http = TestBed.inject(HttpTestingController);
+    [...akar().querySelectorAll<HTMLButtonElement>('.kepala-review button')].find((b) => teks(b) === 'Detail jawaban')!.click();
+    (await vi.waitFor(() => http.expectOne('/api/admin/ujian/1/jawaban'))).flush({
+      jenis_tes: 'KORAN',
+      jawaban: [{ nomor: 1, jawaban: '3', benar: true, waktu_ms: 500 }, { nomor: 2, jawaban: null, benar: null, waktu_ms: null }],
+    });
+    await segarkan();
+    expect([...akar().querySelectorAll('.pilih-tes-detail [role="tab"]')].map(teks)).toEqual(['Tes Koran / Kraepelin', 'TIU 5']);
+    expect(teks(akar().querySelector('.ringkas-jawaban strong'))).toBe('Benar 1, salah 0, kosong 1');
+
+    // Tutup Detail kembali ke Review; Kembali ke tabel dengan pill Perlu perhatian masih aktif.
+    akar().querySelector<HTMLButtonElement>('.kartu-detail-jawaban .tombol-tautan')!.click();
+    await segarkan();
+    expect(akar().querySelector('.kepala-review')).not.toBeNull();
+    [...akar().querySelectorAll<HTMLButtonElement>('.kepala-review button')].find((b) => teks(b) === 'Kembali')!.click();
+    await segarkan();
+    expect(barisHasil().map((b) => teks(b.querySelector('strong')))).toEqual(['Peserta Satu']);
+    expect(akar().querySelectorAll('.pill-tampilan .pill')[1].getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('chevron membuka dan menutup baris detail: skor per tes, cek kewajaran, catatan, tautan review', async () => {
     await buka();
     const tombol = barisHasil()[0].querySelector<HTMLButtonElement>('.tombol-buka')!;
