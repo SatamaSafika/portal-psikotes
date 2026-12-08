@@ -6,7 +6,9 @@ import {
   batasAtas,
   buatCsv,
   catatanPerhatian,
+  formatHariTanggal,
   formatTanggal,
+  jamTitik,
   jadwalSingkat,
   kalimatKewajaran,
   kelompokkanPeserta,
@@ -17,12 +19,15 @@ import {
   persenKuota,
   ringkasHasil,
   ringkasPerhatian,
+  skalaGantt,
   skalaGrafik,
+  statusPerSesi,
   uraiEmail,
   uraiKuota,
   uraiPeserta,
+  urutJadwal,
 } from './admin-alat';
-import type { BarisHasil, HasilRinciKoran, Interval, KetentuanTes, NilaiAspek } from './admin-model';
+import type { BarisHasil, HasilRinciKoran, Interval, JadwalHariIni, KetentuanTes, NilaiAspek } from './admin-model';
 
 describe('tabel hasil v54 (B-11)', () => {
   const aspek = (skor: number | null, kategori: string | null): NilaiAspek => ({ nilai: skor, skor, kategori });
@@ -292,5 +297,59 @@ describe('jadwal ringkas', () => {
 
   it('tanggal tidak sah tetap tampil apa adanya', () => {
     expect(jadwalSingkat('', '08:00', '10:00')).toBe(' 08:00–10:00');
+  });
+});
+
+describe('Overview: gantt dan status per sesi (B-15)', () => {
+  const j = (sesi_id: number, jenis_tes: JenisTes, waktu_buka: string, waktu_tutup: string, status: JadwalHariIni['status'], nama = `Sesi ${sesi_id}`): JadwalHariIni => ({
+    sesi_id, nama_sesi: nama, jenis_tes, mode: 'INDIVIDU', jumlah_peserta: 3, kuota: null, waktu_buka, waktu_tutup, status,
+  });
+
+  it('tanggal server dan jam bertitik', () => {
+    expect(formatHariTanggal('2026-12-08')).toBe('Selasa, 8 Desember 2026');
+    expect(jamTitik('08:30')).toBe('08.30');
+  });
+
+  it('sumbu per jam dari jam bulat terawal sampai jam bulat terakhir; posisi bar dalam persen (prototipe)', () => {
+    const g = skalaGantt([
+      j(1, 'TIU5', '08:00', '11:00', 'BERJALAN'),
+      j(2, 'KORAN', '09:30', '11:00', 'BERJALAN'),
+      j(3, 'TIU6', '07:00', '08:00', 'SELESAI'),
+    ])!;
+    expect(g.tick).toEqual(['07.00', '08.00', '09.00', '10.00', '11.00']);
+    expect(g.bar).toEqual([{ kiri: 25, lebar: 75 }, { kiri: 62.5, lebar: 37.5 }, { kiri: 0, lebar: 25 }]);
+  });
+
+  it('jam tidak bulat dibulatkan ke luar; rentang minimal satu jam; tanpa jadwal = null', () => {
+    const g = skalaGantt([j(1, 'TIU5', '08:15', '08:45', 'BELUM_MULAI')])!;
+    expect(g.tick).toEqual(['08.00', '09.00']);
+    expect(g.bar).toEqual([{ kiri: 25, lebar: 50 }]);
+    expect(skalaGantt([])).toBeNull();
+  });
+
+  it('urutan: jam buka, nama sesi, lalu urut baku tes', () => {
+    const urut = urutJadwal([
+      j(2, 'TIU6', '08:00', '09:00', 'BERJALAN', 'B'),
+      j(1, 'TIU5', '08:00', '09:00', 'BERJALAN', 'A'),
+      j(1, 'KORAN', '08:00', '09:00', 'BERJALAN', 'A'),
+      j(3, 'KORAN', '07:00', '08:00', 'SELESAI', 'C'),
+    ]);
+    expect(urut.map((x) => `${x.nama_sesi}-${x.jenis_tes}`)).toEqual(['C-KORAN', 'A-KORAN', 'A-TIU5', 'B-TIU6']);
+  });
+
+  it('status per sesi: sesi multi-tes Berjalan sampai semua tesnya selesai', () => {
+    expect(
+      statusPerSesi([
+        // Sesi 1: Koran selesai, TIU 5 belum mulai = di antara dua tes, tetap Berjalan.
+        j(1, 'KORAN', '08:00', '09:00', 'SELESAI'),
+        j(1, 'TIU5', '09:30', '10:30', 'BELUM_MULAI'),
+        // Sesi 2: semua selesai.
+        j(2, 'TIU6', '07:00', '08:00', 'SELESAI'),
+        j(2, 'TIU5', '07:00', '08:00', 'SELESAI'),
+        // Sesi 3: belum ada yang mulai.
+        j(3, 'KORAN', '13:00', '14:00', 'BELUM_MULAI'),
+      ]),
+    ).toEqual({ BERJALAN: 1, SELESAI: 1, BELUM_MULAI: 1, total: 3 });
+    expect(statusPerSesi([])).toEqual({ BERJALAN: 0, SELESAI: 0, BELUM_MULAI: 0, total: 0 });
   });
 });

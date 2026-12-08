@@ -5,10 +5,14 @@ import { landingTerakhir } from '../core/level-peserta';
 
 /** Hanya halaman pengerjaan yang boleh dituju tombol "Coba lagi" (bukan alamat bebas dari URL). */
 const POLA_KEMBALI = /^\/tes(\/[a-z-]+)?$/;
+/** Halaman dashboard HC (B-15): Overview, Token dan jadwal, Hasil dan laporan. */
+const POLA_KEMBALI_ADMIN = /^\/admin(\/(token|hasil))?$/;
 
 /**
  * Gangguan koneksi atau server saat membuka halaman tes (B-18). Sesi peserta tidak hilang: "Coba lagi"
  * membuka halaman yang sama. Gaya sama dengan halaman Belum tersedia (styles/_landing.scss).
+ * Juga dipakai dashboard HC (B-15) bila server tidak bisa dihubungi saat membuka dashboard: teks tanpa "sesi tes",
+ * tanpa tautan ke landing peserta.
  */
 @Component({
   selector: 'app-gangguan',
@@ -21,7 +25,9 @@ const POLA_KEMBALI = /^\/tes(\/[a-z-]+)?$/;
         <h1>{{ judul() }}</h1>
         <p>{{ pesan() }}</p>
         <a class="belum-kembali" [routerLink]="tujuan()">Coba lagi</a>
-        <p><a class="belum-kembali" [routerLink]="landing">Kembali ke halaman utama</a></p>
+        @if (!admin()) {
+          <p><a class="belum-kembali" [routerLink]="landing">Kembali ke halaman utama</a></p>
+        }
       </div>
     </main>
   `,
@@ -33,12 +39,24 @@ export class Gangguan {
   readonly status = input<string | undefined>();
 
   protected readonly landing = landingTerakhir();
+  /** Dibuka dari dashboard HC (alamat kembali yang sah di bawah /admin). */
+  protected readonly admin = computed(() => POLA_KEMBALI_ADMIN.test(this.kembali() ?? ''));
   protected readonly tujuan = computed(() => {
     const k = this.kembali();
-    return k && POLA_KEMBALI.test(k) ? k : '/tes';
+    return k && (POLA_KEMBALI.test(k) || POLA_KEMBALI_ADMIN.test(k)) ? k : '/tes';
   });
   protected readonly judul = computed(() => (this.status() === '0' ? 'Koneksi terputus' : 'Layanan sedang terganggu'));
   protected readonly pesan = computed(() => {
+    if (this.admin()) {
+      switch (this.status()) {
+        case '0':
+          return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi.';
+        case '429':
+          return 'Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.';
+        default:
+          return 'Server sedang mengalami gangguan. Tunggu sebentar, lalu coba lagi. Bila berlanjut, hubungi tim IT.';
+      }
+    }
     switch (this.status()) {
       case '0':
         return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi. Sesi tes Anda tidak hilang.';

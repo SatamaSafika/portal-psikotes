@@ -181,22 +181,29 @@ export interface Template {
   isi: string;
 }
 
+export type StatusJadwal = 'BELUM_MULAI' | 'BERJALAN' | 'SELESAI';
+
+export interface JadwalHariIni {
+  sesi_id: number;
+  nama_sesi: string;
+  jenis_tes: JenisTes;
+  mode: ModeSesi;
+  /** Individu: jumlah token. Serentak: jumlah peserta yang sudah masuk (n dari kuota). */
+  jumlah_peserta: number;
+  kuota: number | null;
+  /** HH:MM */
+  waktu_buka: string;
+  waktu_tutup: string;
+  status: StatusJadwal;
+}
+
 export interface Ringkasan {
+  /** Tanggal hari ini menurut jam server (YYYY-MM-DD, B-15). Opsional supaya server lama tetap terbaca. */
+  tanggal_server?: string;
   total_selesai: number;
   selesai_hari_ini: number;
   sedang_mengerjakan: number;
-  jadwal_hari_ini: {
-    sesi_id: number;
-    nama_sesi: string;
-    jenis_tes: JenisTes;
-    mode: ModeSesi;
-    /** Individu: jumlah token. Serentak: jumlah peserta yang sudah masuk (n dari kuota). */
-    jumlah_peserta: number;
-    kuota: number | null;
-    waktu_buka: string;
-    waktu_tutup: string;
-    status: 'BELUM_MULAI' | 'BERJALAN' | 'SELESAI';
-  }[];
+  jadwal_hari_ini: JadwalHariIni[];
 }
 
 export interface BarisHasil {

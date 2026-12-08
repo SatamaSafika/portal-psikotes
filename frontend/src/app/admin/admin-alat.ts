@@ -1,6 +1,6 @@
 // Logika murni dashboard HC: daftar peserta dari teks, skala grafik 22 interval, dan CSV untuk Excel.
 import { DAFTAR_TES, LABEL_TES } from '../core/model';
-import type { BarisHasil, CatatanHc, HasilRinciKoran, Interval, KetentuanTes, PesertaHasil } from './admin-model';
+import type { BarisHasil, CatatanHc, HasilRinciKoran, Interval, JadwalHariIni, KetentuanTes, PesertaHasil, StatusJadwal } from './admin-model';
 
 // ---------- daftar peserta ----------
 
@@ -286,6 +286,77 @@ export function ringkasHasil(p: PesertaHasil): string {
 export function formatTanggal(tanggal: string): string {
   const [t, b, h] = tanggal.split('-').map(Number);
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(t, b - 1, h)));
+}
+
+/** "2026-12-08" menjadi "Selasa, 8 Desember 2026" (judul Overview). */
+export function formatHariTanggal(tanggal: string): string {
+  const [t, b, h] = tanggal.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(t, b - 1, h)),
+  );
+}
+
+// ---------- Overview (B-15) ----------
+
+/** "08:30" menjadi "08.30" (penulisan jam Indonesia, seperti prototipe). */
+export const jamTitik = (jam: string): string => jam.replace(':', '.');
+
+const menitDari = (jam: string): number => {
+  const [h, m] = jam.split(':').map(Number);
+  return h * 60 + m;
+};
+
+/** Jadwal hari ini urut jam buka, lalu nama sesi, lalu urut baku tes (Koran, TIU 5, TIU 6). */
+export function urutJadwal(jadwal: JadwalHariIni[]): JadwalHariIni[] {
+  return [...jadwal].sort(
+    (a, b) =>
+      menitDari(a.waktu_buka) - menitDari(b.waktu_buka) ||
+      a.nama_sesi.localeCompare(b.nama_sesi, 'id') ||
+      a.sesi_id - b.sesi_id ||
+      DAFTAR_TES.indexOf(a.jenis_tes) - DAFTAR_TES.indexOf(b.jenis_tes),
+  );
+}
+
+export interface SkalaGantt {
+  /** Label sumbu per jam, contoh ["07.00", "08.00"]. */
+  tick: string[];
+  /** Posisi bar dalam persen lebar lintasan, urutan sama dengan jadwal masukan. */
+  bar: { kiri: number; lebar: number }[];
+}
+
+/**
+ * Sumbu gantt per jam: dari jam bulat sebelum jam buka paling awal sampai jam bulat sesudah jam tutup paling akhir
+ * (minimal satu jam). null bila tidak ada jadwal.
+ */
+export function skalaGantt(jadwal: JadwalHariIni[]): SkalaGantt | null {
+  if (jadwal.length === 0) return null;
+  const awal = Math.floor(Math.min(...jadwal.map((j) => menitDari(j.waktu_buka))) / 60);
+  const akhir = Math.max(awal + 1, Math.ceil(Math.max(...jadwal.map((j) => menitDari(j.waktu_tutup))) / 60));
+  const total = (akhir - awal) * 60;
+  const persen = (menit: number): number => Math.round((menit / total) * 10000) / 100;
+  return {
+    tick: Array.from({ length: akhir - awal + 1 }, (_, i) => `${String(awal + i).padStart(2, '0')}.00`),
+    bar: jadwal.map((j) => {
+      const kiri = persen(menitDari(j.waktu_buka) - awal * 60);
+      return { kiri, lebar: Math.max(0, persen(menitDari(j.waktu_tutup) - awal * 60) - kiri) };
+    }),
+  };
+}
+
+/**
+ * Status per sesi untuk donut dan badge Overview (B-15, disetujui pemilik proyek 8 Desember): sesi berisi beberapa tes
+ * dengan jam berbeda. Selesai bila semua tesnya selesai, Belum mulai bila belum ada yang mulai, selain itu Berjalan.
+ */
+export function statusPerSesi(jadwal: JadwalHariIni[]): Record<StatusJadwal, number> & { total: number } {
+  const per = new Map<number, StatusJadwal[]>();
+  for (const j of jadwal) per.set(j.sesi_id, [...(per.get(j.sesi_id) ?? []), j.status]);
+  const hasil = { BELUM_MULAI: 0, BERJALAN: 0, SELESAI: 0, total: per.size };
+  for (const status of per.values()) {
+    if (status.every((s) => s === 'SELESAI')) hasil.SELESAI++;
+    else if (status.every((s) => s === 'BELUM_MULAI')) hasil.BELUM_MULAI++;
+    else hasil.BERJALAN++;
+  }
+  return hasil;
 }
 
 /** Jadwal ringkas untuk tabel: "Sel, 10 Nov 08:00–10:00". Tanggal YYYY-MM-DD, jam HH:MM. */

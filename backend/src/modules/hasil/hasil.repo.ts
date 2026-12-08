@@ -72,6 +72,8 @@ const TUTUP_K = `DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00:00' AS TIME(0)), k
 const ORANG = `CONCAT(SesiId, '|', COALESCE(Email, LOWER(LTRIM(RTRIM(Nama)))))`;
 
 export interface Ringkasan {
+  /** Tanggal hari ini menurut jam server database (YYYY-MM-DD), untuk judul Overview (B-15). */
+  tanggal_server: string;
   /** Semua peserta selesai yang datanya masih tersimpan (data dihapus 4 bulan setelah tes). */
   total_selesai: number;
   selesai_hari_ini: number;
@@ -97,6 +99,7 @@ export async function ringkasanHariIni(): Promise<Ringkasan> {
   const pool = await ambilPool();
   const angka = await pool.request().query<Omit<Ringkasan, 'jadwal_hari_ini'>>(
     `SELECT
+       CONVERT(CHAR(10), CAST(SYSDATETIME() AS DATE), 23) AS tanggal_server,
        (SELECT COUNT(DISTINCT ${ORANG}) FROM dbo.HCIS_Psikotes_Ujian WHERE ${SELESAI}) AS total_selesai,
        (SELECT COUNT(DISTINCT ${ORANG}) FROM dbo.HCIS_Psikotes_Ujian
          WHERE ${SELESAI} AND CAST(SelesaiPada AS DATE) = CAST(SYSDATETIME() AS DATE)) AS selesai_hari_ini,

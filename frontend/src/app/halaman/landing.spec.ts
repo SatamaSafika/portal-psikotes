@@ -229,11 +229,23 @@ describe('layar awal dan route peserta', () => {
     expect(akar().textContent).toContain('Terlalu banyak permintaan');
   });
 
-  it('halaman gangguan menolak alamat Coba lagi di luar halaman tes', async () => {
+  it('halaman gangguan menolak alamat Coba lagi di luar halaman tes dan dashboard HC', async () => {
     await buka('/gangguan?kembali=https:%2F%2Fcontoh.test&status=500');
     expect(tautan()[0]).toBe('/tes');
-    await buka('/gangguan?kembali=%2Fadmin&status=500');
+    await buka('/gangguan?kembali=%2Fadmin%2Fmasuk&status=500');
     expect(tautan()[0]).toBe('/tes');
+    await buka('/gangguan?kembali=%2Fadmin%2F..%2Fsaya&status=500');
+    expect(tautan()[0]).toBe('/tes');
+  });
+
+  it('B-15: gangguan dari dashboard HC kembali ke halaman dashboard, teks tanpa "sesi tes", tanpa tautan landing', async () => {
+    await buka('/gangguan?kembali=%2Fadmin%2Fhasil&status=503');
+    expect(tautan()).toEqual(['/admin/hasil']);
+    expect(akar().textContent).toContain('Server sedang mengalami gangguan');
+    expect(akar().textContent).not.toContain('Sesi tes');
+    await buka('/gangguan?kembali=%2Fadmin&status=0');
+    expect(tautan()).toEqual(['/admin']);
+    expect(akar().querySelector('h1')?.textContent).toContain('Koneksi terputus');
   });
 
   it('halaman selesai: "telah tersimpan" hanya bila semua jawaban tersimpan', async () => {
