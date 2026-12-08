@@ -1,7 +1,7 @@
 // Rute hasil untuk admin HC: ringkasan hari ini, tabel hasil, dan jawaban per nomor (tanpa kunci).
 // Semua wajib sesi admin. Peserta tidak punya rute hasil.
 import { Router, type Request } from 'express';
-import { muatSkoring } from '../../config/skoring.js';
+import { adaSkoring, muatSkoring } from '../../config/skoring.js';
 import { muatTes } from '../../config/tes.js';
 import { adminAktif, wajibAdmin } from '../admin/wajib-admin.js';
 import { kunciUntuk, tandaiJawaban } from '../skoring/koreksi.js';
@@ -60,6 +60,11 @@ export function ruteHasilAdmin(): Router {
     const bahan = id === null ? null : await repo.bahanHitung(id);
     if (!bahan) {
       res.status(404).json({ pesan: 'Ujian tidak ditemukan atau belum selesai' });
+      return;
+    }
+    // PAPI: belum ada penanda benar/salah (B-08); 409 dengan kode supaya layar HC menjelaskan, bukan gangguan.
+    if (!adaSkoring(bahan.jenis_tes)) {
+      res.status(409).json({ pesan: 'Detail jawaban tes ini belum tersedia', kode: 'SKORING_BELUM_TERSEDIA' });
       return;
     }
     const bank = await muatBank(bahan.bank_versi);

@@ -27,6 +27,7 @@ const KONFIG: KonfigurasiTes = {
     TIU5: { jumlah_soal: 3, jumlah_latihan: 2, jumlah_pilihan: 5 },
     TIU6: { jumlah_soal: 2, butir_per_soal: 5, jumlah_latihan: 2 },
     KORAN: { halaman: 2, lajur_per_halaman: 2, angka_per_lajur: 4, jumlah_latihan: 2 },
+    PAPI: { jumlah_nomor: 6, jumlah_dimensi: 4, muncul_per_dimensi: 3 },
   },
 };
 const PENANDA = 'PENJELASAN-DUMMY-JANGAN-BOCOR';
@@ -217,6 +218,7 @@ function bankTermuat(): BankTermuat {
     koran: koranDummy(),
     folder: '/bank/v1',
     gambar: new Set(h.gambarDipakai),
+    papi: null,
   };
 }
 

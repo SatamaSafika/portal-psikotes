@@ -1,18 +1,19 @@
 // Tipe data dari API backend (lihat backend/README.md). Tidak ada kunci soal di sini kecuali hasil periksa latihan.
 
-export type JenisTes = 'TIU5' | 'TIU6' | 'KORAN';
+export type JenisTes = 'TIU5' | 'TIU6' | 'KORAN' | 'PAPI';
 
 /**
- * Urutan baku tes di dashboard HC: Kraepelin (Koran), TIU 5, TIU 6 (Panduan Bridging v1.5; B-12, D-19).
+ * Urutan baku tes di dashboard HC: Kraepelin (Koran), TIU 5, TIU 6, Papikostik (Panduan Bridging v1.5; B-12, D-19).
  * Dipakai untuk filter, urutan tes per peserta di Review, Detail jawaban, Cetak, dan lembar Excel.
  */
-export const DAFTAR_TES: JenisTes[] = ['KORAN', 'TIU5', 'TIU6'];
+export const DAFTAR_TES: JenisTes[] = ['KORAN', 'TIU5', 'TIU6', 'PAPI'];
 
 /** Nama tes untuk dashboard HC (monitoring dan penilaian). Jangan dipakai di halaman peserta. */
 export const LABEL_TES: Record<JenisTes, string> = {
   TIU5: 'TIU 5',
   TIU6: 'TIU 6',
   KORAN: 'Tes Koran / Kraepelin',
+  PAPI: 'Papikostik',
 };
 
 /** Urutan baku tes di dashboard HC (Koran, TIU 5, TIU 6). */
@@ -83,7 +84,7 @@ export interface InfoUjian {
   durasi_detik: number;
   /** TIU 5: 30, TIU 6: 8 Soal, Koran: 988, Papikostik: 90. */
   jumlah_soal: number;
-  /** TIU 5: 30, TIU 6: 40 butir, Koran: 988. */
+  /** TIU 5: 30, TIU 6: 40 butir, Koran: 988, Papikostik: 90. */
   jumlah_nomor: number;
   /** Hanya Koran: jumlah halaman (13). */
   jumlah_halaman: number | null;
@@ -112,6 +113,22 @@ export interface SoalPublik {
   gambar: string;
   jumlah_butir?: number;
 }
+
+/** GET /api/peserta/soal untuk bentuk dua-pernyataan: urutan tetap, tanpa kode dimensi (B-07). */
+export interface SoalPapi {
+  nomor: number;
+  a: string;
+  b: string;
+}
+
+export interface DataSoalPapi {
+  instruksi: string;
+  soal: SoalPapi[];
+}
+
+/** Kotak instruksi singkat di atas pernyataan (prototipe v54 layar 18). Teks lengkap dari bank di layar Instruksi. */
+export const INSTRUKSI_SINGKAT_PAPI =
+  'setiap nomor memiliki dua pernyataan. Pilihlah salah satu pernyataan yang paling sesuai dengan diri Anda. Anda harus memilih salah satu yang dominan serta mengisi semua nomor.';
 
 export interface JawabanTersimpan {
   nomor: number;

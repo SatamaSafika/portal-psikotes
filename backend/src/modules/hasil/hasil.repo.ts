@@ -1,12 +1,19 @@
 // Akses data hasil. Hanya menyentuh dbo.HCIS_Psikotes_Ujian dan dbo.HCIS_Psikotes_Jawaban. Semua query berparameter.
 // Kolom database PascalCase (db/11); hasil query di-alias ke snake_case supaya tipe dan API tidak berubah.
 import sql from 'mssql';
+import { TES_SKORING } from '../../config/skoring.js';
 import { ambilPool } from '../../db/pool.js';
 import type { BarisJawaban, HasilUjian } from '../skoring/koreksi.js';
 import type { Level } from '../level/level.js';
 import type { JenisTes } from '../token/undangan.js';
 
 const SELESAI = `Status IN ('DIKIRIM', 'WAKTU_HABIS')`;
+// Hanya tes yang sudah punya skoring (PAPI menyusul di B-08), supaya penjadwal tidak mengulang ujian yang
+// pasti gagal dihitung. Daftar dari kode (TES_SKORING), bukan masukan pengguna; dicek polanya sebelum disusun ke SQL.
+const BISA_DIHITUNG = `JenisTes IN (${TES_SKORING.map((t) => {
+  if (!/^[A-Z0-9]+$/.test(t)) throw new Error('Kode tes tidak sah');
+  return `'${t}'`;
+}).join(', ')})`;
 
 /** Ujian selesai yang belum punya hasil. */
 export async function ujianBelumDihitung(batas: number): Promise<number[]> {
@@ -14,7 +21,9 @@ export async function ujianBelumDihitung(batas: number): Promise<number[]> {
   const hasil = await pool
     .request()
     .input('batas', sql.Int, batas)
-    .query<{ id: number }>(`SELECT TOP (@batas) Id AS id FROM dbo.HCIS_Psikotes_Ujian WHERE ${SELESAI} AND DihitungPada IS NULL ORDER BY Id`);
+    .query<{ id: number }>(
+      `SELECT TOP (@batas) Id AS id FROM dbo.HCIS_Psikotes_Ujian WHERE ${SELESAI} AND ${BISA_DIHITUNG} AND DihitungPada IS NULL ORDER BY Id`,
+    );
   return hasil.recordset.map((r) => r.id);
 }
 
@@ -25,7 +34,7 @@ export async function ujianSelesai(sesiId: number | null): Promise<number[]> {
     .request()
     .input('sesiId', sql.Int, sesiId)
     .query<{ id: number }>(
-      `SELECT Id AS id FROM dbo.HCIS_Psikotes_Ujian WHERE ${SELESAI} AND (@sesiId IS NULL OR SesiId = @sesiId) ORDER BY Id`,
+      `SELECT Id AS id FROM dbo.HCIS_Psikotes_Ujian WHERE ${SELESAI} AND ${BISA_DIHITUNG} AND (@sesiId IS NULL OR SesiId = @sesiId) ORDER BY Id`,
     );
   return hasil.recordset.map((r) => r.id);
 }

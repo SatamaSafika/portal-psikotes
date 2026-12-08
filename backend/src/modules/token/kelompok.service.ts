@@ -5,7 +5,7 @@ import { sandiToken } from '../../lib/sandi-token.js';
 import { muatTes } from '../../config/tes.js';
 import { muatBank } from '../tes/bank.js';
 import * as repo from './kelompok.repo.js';
-import { GalatPermintaan, periksaPaketSesi } from './sesi.service.js';
+import { GalatPermintaan, periksaPaketSesi, tesTersedia } from './sesi.service.js';
 import { galatUnik } from './sesi.repo.js';
 import { ringkasJadwal, type JadwalTes, type SesiKelompokMasukan } from './sesi.validasi.js';
 import { buatTokenKelompok, hashTokenPeserta, normalisasiTokenApaSaja } from './token.js';
@@ -27,7 +27,7 @@ export async function buatSesiKelompok(
 ): Promise<{ sesi_id: number; token: TokenKelompokBaru[]; email: Undangan }> {
   periksaPaketSesi(sesi.level, sesi.jadwal);
   const bankVersi = muatTes().bank_aktif;
-  await muatBank(bankVersi);
+  periksaPaketSesi(sesi.level, sesi.jadwal, tesTersedia(await muatBank(bankVersi)));
   const tpl = template ?? templateBawaan('KELOMPOK');
   const token = sesi.jadwal.map((jadwal) => ({ jadwal, token: buatTokenKelompok() }));
 

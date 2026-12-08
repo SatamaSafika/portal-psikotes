@@ -1,12 +1,13 @@
 // Menghitung dan menyimpan hasil ujian yang sudah selesai (DIKIRIM atau WAKTU_HABIS).
 // Log hanya berisi jumlah atau id ujian, tanpa nama, email, jawaban, atau kunci.
-import { muatSkoring, type KonfigurasiSkoring } from '../../config/skoring.js';
+import { adaSkoring, muatSkoring, type KonfigurasiSkoring } from '../../config/skoring.js';
 import { muatTes, type KonfigurasiTes } from '../../config/tes.js';
 import { hitungHasil } from '../skoring/koreksi.js';
 import { muatBank } from '../tes/bank.js';
 import * as repo from './hasil.repo.js';
 
-export type StatusHitung = 'dihitung' | 'dilewati' | 'tidak_ada';
+/** belum_didukung: tes belum punya skoring (PAPI sampai B-08); jawaban mentah tetap tersimpan untuk dihitung nanti. */
+export type StatusHitung = 'dihitung' | 'dilewati' | 'tidak_ada' | 'belum_didukung';
 
 /** Ketentuan tiap tes untuk kolom Keterangan di Review HC (B-12), dari tes.json dan skoring.json. */
 export interface KetentuanTes {
@@ -40,11 +41,13 @@ export function ketentuanTes(skoring: KonfigurasiSkoring, tes: KonfigurasiTes): 
 export async function hitungDanSimpan(id: number): Promise<StatusHitung> {
   const bahan = await repo.bahanHitung(id);
   if (!bahan) return 'tidak_ada';
+  const jenis = bahan.jenis_tes;
+  if (!adaSkoring(jenis)) return 'belum_didukung';
   if (bahan.jawaban.length === 0 && (bahan.jumlah_dijawab_lama ?? 0) > 0) return 'dilewati';
 
   const skoring = muatSkoring();
   const bank = await muatBank(bahan.bank_versi);
-  const hasil = hitungHasil(bahan.jenis_tes, bahan.jawaban, bank, skoring, muatTes());
+  const hasil = hitungHasil(jenis, bahan.jawaban, bank, skoring, muatTes());
   return (await repo.simpanHasil(id, hasil, skoring.versi)) ? 'dihitung' : 'tidak_ada';
 }
 
@@ -64,7 +67,7 @@ export async function hitungTertunda(): Promise<number> {
 
 /** Hitung ulang dari jawaban mentah dengan aturan skoring terbaru: semua ujian selesai, atau satu sesi. */
 export async function hitungUlang(sesiId: number | null): Promise<Record<StatusHitung | 'gagal', number>> {
-  const ringkas = { dihitung: 0, dilewati: 0, tidak_ada: 0, gagal: 0 };
+  const ringkas = { dihitung: 0, dilewati: 0, tidak_ada: 0, belum_didukung: 0, gagal: 0 };
   for (const id of await repo.ujianSelesai(sesiId)) {
     try {
       ringkas[await hitungDanSimpan(id)]++;

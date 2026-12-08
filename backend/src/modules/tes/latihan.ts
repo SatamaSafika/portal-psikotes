@@ -20,6 +20,8 @@ export function latihanPublik(bank: BankTermuat, jenis: JenisTes): LatihanPublik
       latihan: b.latihan.map(({ nomor, gambar, butir }) => ({ nomor, gambar, jumlah_butir: butir.length })),
     };
   }
+  // Papikostik tanpa contoh soal (D-23); instruksi dari bank, null bila bank belum memuatnya.
+  if (jenis === 'PAPI') return { instruksi: bank.papi?.instruksi ?? null, latihan: [] };
   // Latihan Koran belum punya bahan (Part 7).
   return { instruksi: null, latihan: [] };
 }

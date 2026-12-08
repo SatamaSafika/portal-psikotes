@@ -240,7 +240,7 @@ export function ringkasPerhatian(daftar: PesertaHasil[]): { peserta: number; cat
 // ---------- Review peserta (B-12) ----------
 
 /** Nama tes singkat di Review: Koran, TIU 5, TIU 6. */
-export const LABEL_TES_SINGKAT: Readonly<Record<string, string>> = { KORAN: 'Koran', TIU5: 'TIU 5', TIU6: 'TIU 6' };
+export const LABEL_TES_SINGKAT: Readonly<Record<string, string>> = { KORAN: 'Koran', TIU5: 'TIU 5', TIU6: 'TIU 6', PAPI: 'Papikostik' };
 
 /**
  * Kolom Keterangan Review (prototipe v54): "22 interval × 26 dtk · 572 dtk", "30 soal · 600 dtk", "8 × 5 butir · 600 dtk".

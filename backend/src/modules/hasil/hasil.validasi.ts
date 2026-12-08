@@ -1,7 +1,7 @@
 // Validasi filter halaman hasil admin. Fungsi murni.
 import type { JenisTes } from '../token/undangan.js';
 
-const DAFTAR: JenisTes[] = ['TIU5', 'TIU6', 'KORAN'];
+const DAFTAR: JenisTes[] = ['TIU5', 'TIU6', 'KORAN', 'PAPI'];
 
 export interface FilterHasil {
   jenis: JenisTes | null;

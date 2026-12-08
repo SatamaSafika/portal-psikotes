@@ -8,10 +8,13 @@ import { acakUrutan, benihUjian } from './acak.js';
 import { ujianAktif, wajibPeserta } from '../token/wajib-peserta.js';
 import { angkaKoran, jalurGambar, muatBank, soalPublik, type BankTermuat } from './bank.js';
 import { latihanPublik, periksaLatihan } from './latihan.js';
+import { soalPublikPapi } from './papikostik.js';
 import * as repo from './pengerjaan.repo.js';
 import { gambarBoleh, jumlahNomor, validasiJawabanTiu, validasiKoran } from './pengerjaan.validasi.js';
 
 const WAKTU_HABIS = 'Waktu pengerjaan sudah habis';
+/** Bank aktif tanpa papikostik.json yang sah. Masalah pemasangan di server, bukan kesalahan peserta. */
+const BANK_TIDAK_TERSEDIA = { pesan: 'Soal tes ini belum tersedia. Hubungi panitia.', kode: 'BANK_TIDAK_TERSEDIA' } as const;
 const toleransiKirim = (): number => muatTes().pengerjaan.toleransi_kirim_detik;
 
 /** Keadaan ujian dan bank versinya. Null (dan respons sudah dikirim) bila ujian tidak ditemukan. */
@@ -58,6 +61,15 @@ export function rutePengerjaan(): Router {
       res.json({ halaman: k.halaman, lajur_per_halaman: k.lajur_per_halaman, angka_per_lajur: k.angka_per_lajur, lajur: angkaKoran(s.bank) });
       return;
     }
+    if (jenis === 'PAPI') {
+      if (!s.bank.papi) {
+        res.status(503).json(BANK_TIDAK_TERSEDIA);
+        return;
+      }
+      // Urutan tetap 1 sampai 90 (D-23), tanpa kode dimensi.
+      res.json({ instruksi: s.bank.papi.instruksi, soal: soalPublikPapi(s.bank.papi) });
+      return;
+    }
     // Urutan tampil acak per peserta dan tetap sama setiap dimuat; nomor asli tetap dipakai untuk jawaban.
     const id = ujianAktif(res).id;
     res.json({ soal: acakUrutan(soalPublik(s.bank, jenis), benihUjian(id, jenis, s.keadaan.bank_versi)) });
@@ -86,16 +98,17 @@ export function rutePengerjaan(): Router {
     res.json({ jawaban: await repo.ambilJawaban(ujianAktif(res).id) });
   });
 
-  // TIU 5 dan TIU 6: simpan otomatis, boleh kosong dan boleh diubah.
+  // TIU 5, TIU 6, Papikostik: simpan otomatis dan boleh diubah (TIU boleh kosong, Papikostik tidak).
+  // kode (B-18): 400 di sini permanen, browser tidak mengulang kiriman yang sama.
   rute.put('/jawaban', async (req, res) => {
     const ujian = ujianAktif(res);
     if (ujian.jenis_tes === 'KORAN') {
-      res.status(400).json({ pesan: 'Tes Koran memakai POST /api/peserta/koran' });
+      res.status(400).json({ pesan: 'Tes Koran memakai POST /api/peserta/koran', kode: 'JAWABAN_INVALID' });
       return;
     }
     const v = validasiJawabanTiu(ujian.jenis_tes, (req.body as Record<string, unknown> | undefined)?.jawaban, muatTes());
     if (v.galat.length > 0) {
-      res.status(400).json({ pesan: 'Jawaban tidak valid', galat: v.galat });
+      res.status(400).json({ pesan: 'Jawaban tidak valid', galat: v.galat, kode: 'JAWABAN_INVALID' });
       return;
     }
     if (!(await repo.simpanTiu(ujian.id, toleransiKirim(), v.jawaban))) {
@@ -129,7 +142,17 @@ export function rutePengerjaan(): Router {
   });
 
   rute.post('/kirim', async (_req, res) => {
-    const id = ujianAktif(res).id;
+    const ujian = ujianAktif(res);
+    const id = ujian.id;
+    // Papikostik: kirim hanya setelah semua nomor terjawab di server (D-23). Waktu habis tetap menutup otomatis.
+    if (ujian.jenis_tes === 'PAPI') {
+      const terjawab = (await repo.ambilJawaban(id)).filter((j) => j.jawaban !== null).length;
+      const wajib = jumlahNomor('PAPI', muatTes());
+      if (terjawab < wajib) {
+        res.status(409).json({ pesan: `Masih ada ${wajib - terjawab} nomor yang belum tersimpan`, kode: 'BELUM_LENGKAP', belum: wajib - terjawab });
+        return;
+      }
+    }
     if (!(await repo.kirim(id, toleransiKirim()))) {
       res.status(409).json({ pesan: 'Ujian tidak bisa dikirim: belum dimulai atau waktu sudah habis' });
       return;

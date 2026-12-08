@@ -8,6 +8,8 @@ import { durasiDetik } from '../../config/durasi.js';
 import { buatTokenSesi, hashTokenSesi, tulisCookieSesi } from '../../lib/cookie.js';
 import { infoUjian, masuk, mulai } from './peserta.repo.js';
 import { muatTes } from '../../config/tes.js';
+import { muatBank } from '../tes/bank.js';
+import { keadaanUjian } from '../tes/pengerjaan.repo.js';
 import { jumlahNomor } from '../tes/pengerjaan.validasi.js';
 import { cocokSlug, identitasPeserta, infoNetral, landingLevel } from '../level/level.js';
 import { cekTokenIndividu, cekTokenKelompok, klaimKelompok, tesToken } from './kelompok.repo.js';
@@ -191,6 +193,14 @@ export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
   // Aman diulang: bila sudah mulai, mengembalikan waktu yang sudah tercatat.
   rute.post('/mulai', wajibPeserta, async (_req, res) => {
     const ujian = ujianAktif(res);
+    // Papikostik: pastikan bank ujian ini memuat soalnya SEBELUM timer berjalan, supaya waktu peserta tidak terbuang (B-07).
+    if (ujian.jenis_tes === 'PAPI') {
+      const keadaan = await keadaanUjian(ujian.id, muatTes().pengerjaan.toleransi_kirim_detik);
+      if (keadaan && !(await muatBank(keadaan.bank_versi)).papi) {
+        res.status(503).json({ pesan: 'Soal tes ini belum tersedia. Hubungi panitia.', kode: 'BANK_TIDAK_TERSEDIA' });
+        return;
+      }
+    }
     const durasi = durasiDetik(ujian.jenis_tes);
     await mulai(ujian.id, durasi);
     const info = await infoDenganDurasi(ujian.id, ujian.jenis_tes, durasi);

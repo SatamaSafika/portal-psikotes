@@ -17,6 +17,33 @@ describe('antrean simpan otomatis', () => {
     expect(a.status()).toBe('tersimpan');
   });
 
+  it('klik beruntun tanpa jeda: tetap tersimpan setiap jeda, tidak menunggu klik berhenti', async () => {
+    const kiriman: JawabanTersimpan[][] = [];
+    const a = new AntreanSimpan(async (k) => void kiriman.push(k), 800);
+    // Satu klik tiap 300 ms selama 3 detik (seperti memilih pernyataan lalu otomatis pindah nomor).
+    for (let n = 1; n <= 10; n++) {
+      a.tandai(n, 'A');
+      await vi.advanceTimersByTimeAsync(300);
+    }
+    expect(kiriman.length).toBeGreaterThanOrEqual(3);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(kiriman.flat().map((j) => j.nomor)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(a.status()).toBe('tersimpan');
+  });
+
+  it('lebih dari batas server (40 baris): dikirim bertahap, tidak pernah melebihi batas', async () => {
+    const kiriman: JawabanTersimpan[][] = [];
+    const a = new AntreanSimpan(async (k) => {
+      if (k.length > 40) throw new Error('400: lebih dari 40 baris');
+      kiriman.push(k);
+    }, 800, 3000, () => true);
+    for (let n = 1; n <= 90; n++) a.tandai(n, n % 2 ? 'A' : 'B');
+    expect(await a.kosongkan()).toBe(true);
+    expect(kiriman.map((k) => k.length)).toEqual([40, 40, 10]);
+    expect(a.ditolakPermanen).toBe(false);
+    expect(a.status()).toBe('tersimpan');
+  });
+
   it('gagal: jawaban dikembalikan dan dicoba lagi', async () => {
     let gagal = true;
     const kiriman: JawabanTersimpan[][] = [];
@@ -63,7 +90,8 @@ describe('antrean simpan otomatis', () => {
     a.tandai(1, '3');
     expect(await a.kosongkan()).toBe(false);
     expect(a.ditolakPermanen).toBe(true);
-    expect(a.status()).toBe('gagal');
+    // Jujur: bukan "mencoba lagi", karena memang tidak dicoba lagi.
+    expect(a.status()).toBe('ditolak');
     a.tandai(2, '4');
     await vi.advanceTimersByTimeAsync(30_000);
     expect(percobaan).toBe(1);

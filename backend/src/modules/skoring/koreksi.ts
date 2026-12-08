@@ -1,10 +1,9 @@
 // Koreksi dan skor. Fungsi murni, terpisah dari rute dan database (CLAUDE.md: skoring terpisah dari rute).
 // Tanpa penalti: skor mentah = jumlah benar; salah dan kosong tidak mengurangi.
-import type { KategoriSkor, KonfigurasiSkoring } from '../../config/skoring.js';
+import type { KategoriSkor, KonfigurasiSkoring, TesSkoring } from '../../config/skoring.js';
 import type { KonfigurasiTes } from '../../config/tes.js';
 import type { BankSoal, LajurKoran } from '../tes/bank.types.js';
 import { nomorDatarTiu6 } from '../tes/pengerjaan.validasi.js';
-import type { JenisTes } from '../token/undangan.js';
 import { hitungKraepelin, type HasilKraepelin } from './kraepelin.js';
 
 export interface BarisJawaban {
@@ -60,7 +59,8 @@ export function kunciKoran(lajur: Pick<LajurKoran, 'lajur' | 'angka'>[]): string
 }
 
 /** Kunci per nomor untuk satu jenis tes (indeks 0 = nomor 1). Hanya untuk server. */
-export function kunciUntuk(jenis: JenisTes, bank: { soal: BankSoal; koran: { lajur: LajurKoran[] } }, tes: KonfigurasiTes): string[] {
+/** Hanya tes yang sudah punya skoring. PAPI menyusul di B-08, jadi pemanggil wajib menyaring dulu (lihat adaSkoring). */
+export function kunciUntuk(jenis: TesSkoring, bank: { soal: BankSoal; koran: { lajur: LajurKoran[] } }, tes: KonfigurasiTes): string[] {
   if (jenis === 'TIU5') return kunciTiu5(bank.soal);
   if (jenis === 'TIU6') return kunciTiu6(bank.soal, tes.tes.TIU6.butir_per_soal);
   return kunciKoran(bank.koran.lajur);
@@ -146,7 +146,7 @@ export function koreksiKoran(
  * Durasi Koran selalu dari skoring.json (bukan durasi uji coba), supaya ringkasan selalu tepat 22 interval.
  */
 export function hitungHasil(
-  jenis: JenisTes,
+  jenis: TesSkoring,
   jawaban: BarisJawaban[],
   bank: { soal: BankSoal; koran: { lajur: LajurKoran[] } },
   skoring: KonfigurasiSkoring,

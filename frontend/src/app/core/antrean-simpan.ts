@@ -1,12 +1,17 @@
 import { signal } from '@angular/core';
 import type { JawabanTersimpan } from './model';
 
-export type StatusSimpan = 'tersimpan' | 'menyimpan' | 'gagal';
+/** ditolak = server menolak isi kiriman secara permanen (400): tidak dicoba lagi, layar wajib jujur. */
+export type StatusSimpan = 'tersimpan' | 'menyimpan' | 'gagal' | 'ditolak';
+
+/** Sama dengan KIRIMAN_TIU_MAKS di server: satu PUT /jawaban paling banyak sekian baris. */
+export const KIRIMAN_MAKS = 40;
 
 /**
- * Simpan otomatis TIU: perubahan dikumpulkan lalu dikirim sekaligus setelah jeda singkat.
- * Bila gagal, jawaban dikembalikan ke antrean dan dicoba lagi. Jawaban yang lebih baru untuk nomor
- * yang sama selalu menang atas yang lama.
+ * Simpan otomatis TIU dan dua-pernyataan: perubahan dikumpulkan lalu dikirim setelah jeda singkat, paling banyak
+ * KIRIMAN_MAKS baris per kiriman (sisanya kiriman berikutnya). Jeda dihitung dari perubahan pertama yang tertunda,
+ * bukan diulang setiap klik, supaya klik beruntun tidak menahan penyimpanan. Bila gagal, jawaban dikembalikan ke
+ * antrean dan dicoba lagi. Jawaban yang lebih baru untuk nomor yang sama selalu menang atas yang lama.
  */
 export class AntreanSimpan {
   readonly status = signal<StatusSimpan>('tersimpan');
@@ -22,14 +27,16 @@ export class AntreanSimpan {
     private readonly ulangMs = 3000,
     /** true bila galat berarti server menolak isi kiriman (400): tidak dicoba ulang selamanya (B-18). */
     private readonly galatPermanen: (galat: unknown) => boolean = () => false,
+    private readonly maksKiriman = KIRIMAN_MAKS,
   ) {}
 
   tandai(nomor: number, jawaban: string | null): void {
     if (this.berhentiTotal) return;
     this.tertunda.set(nomor, jawaban);
-    if (this.ditolak) return; // tidak dikirim lagi; status tetap 'gagal'
-    this.status.set('menyimpan');
-    this.jadwalkan(this.jedaMs);
+    if (this.ditolak) return; // tidak dikirim lagi; status tetap 'ditolak'
+    if (this.status() !== 'gagal') this.status.set('menyimpan');
+    // Sudah ada jadwal (jeda biasa atau coba ulang): jangan diundur, supaya klik beruntun tetap tersimpan.
+    if (this.pewaktu === null) this.jadwalkan(this.jedaMs);
   }
 
   get adaTertunda(): boolean {
@@ -45,10 +52,17 @@ export class AntreanSimpan {
   async kosongkan(): Promise<boolean> {
     this.batalJadwal();
     while (this.berjalan) await this.berjalan;
-    if (this.tertunda.size === 0 || this.berhentiTotal || this.ditolak) return this.tertunda.size === 0;
+    // Kiriman bertahap sampai antrean kosong, gagal, atau dihentikan.
+    while (this.tertunda.size > 0 && !this.berhentiTotal && !this.ditolak) {
+      if (!(await this.kirimSebagian())) return false;
+    }
+    return this.tertunda.size === 0;
+  }
 
-    const kiriman = [...this.tertunda].map(([nomor, jawaban]) => ({ nomor, jawaban }));
-    this.tertunda.clear();
+  /** Kirim paling banyak maksKiriman baris tertua. true bila berhasil. */
+  private async kirimSebagian(): Promise<boolean> {
+    const kiriman = [...this.tertunda].slice(0, this.maksKiriman).map(([nomor, jawaban]) => ({ nomor, jawaban }));
+    for (const j of kiriman) this.tertunda.delete(j.nomor);
     this.status.set('menyimpan');
     const proses = this.kirim(kiriman).then(
       () => {
@@ -58,16 +72,20 @@ export class AntreanSimpan {
       (galat: unknown) => {
         // Kembalikan, kecuali nomor yang sudah diubah lagi sejak itu.
         for (const j of kiriman) if (!this.tertunda.has(j.nomor)) this.tertunda.set(j.nomor, j.jawaban);
-        this.status.set('gagal');
-        if (this.galatPermanen(galat)) this.ditolak = true; // jangan mengulang selamanya
-        else if (!this.berhentiTotal) this.jadwalkan(this.ulangMs);
+        if (this.galatPermanen(galat)) {
+          this.ditolak = true; // jangan mengulang selamanya
+          this.status.set('ditolak');
+        } else {
+          this.status.set('gagal');
+          if (!this.berhentiTotal) this.jadwalkan(this.ulangMs);
+        }
         return false;
       },
     );
     this.berjalan = proses;
     const hasil = await proses;
     if (this.berjalan === proses) this.berjalan = null;
-    return hasil && this.tertunda.size === 0;
+    return hasil;
   }
 
   /** Hentikan semua pengiriman (misalnya waktu habis atau sesi berakhir). */

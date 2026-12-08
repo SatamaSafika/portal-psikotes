@@ -19,10 +19,11 @@ const K: KonfigurasiTes = muatTes();
 
 // ---------- nomor datar ----------
 
-test('jumlah nomor sesuai tes.json: 30, 40, 988', () => {
+test('jumlah nomor sesuai tes.json: 30, 40, 988, Papikostik 90', () => {
   assert.equal(jumlahNomor('TIU5', K), 30);
   assert.equal(jumlahNomor('TIU6', K), 40);
   assert.equal(jumlahNomor('KORAN', K), 988);
+  assert.equal(jumlahNomor('PAPI', K), 90);
 });
 
 test('nomor datar TIU 6 dan Koran', () => {
@@ -67,6 +68,28 @@ test('TIU 6: B, S, atau kosong untuk nomor 1 sampai 40', () => {
   assert.ok(validasiJawabanTiu('TIU6', [{ nomor: 41, jawaban: 'B' }], K).galat.length > 0);
   assert.ok(validasiJawabanTiu('TIU6', [{ nomor: 1, jawaban: 'b' }], K).galat.length > 0);
   assert.ok(validasiJawabanTiu('TIU6', [{ nomor: 1, jawaban: '1' }], K).galat.length > 0);
+});
+
+test('Papikostik (B-07): hanya A atau B untuk nomor 1 sampai 90, boleh diubah, tidak boleh kosong', () => {
+  const v = validasiJawabanTiu('PAPI', [{ nomor: 1, jawaban: 'A' }, { nomor: 90, jawaban: 'B' }], K);
+  assert.deepEqual(v.galat, []);
+  assert.deepEqual(v.jawaban, [{ nomor: 1, jawaban: 'A' }, { nomor: 90, jawaban: 'B' }]);
+  for (const salah of [
+    [{ nomor: 1, jawaban: null }],
+    [{ nomor: 1, jawaban: '' }],
+    [{ nomor: 1 }],
+    [{ nomor: 1, jawaban: 'a' }],
+    [{ nomor: 1, jawaban: 'C' }],
+    [{ nomor: 1, jawaban: 'AB' }],
+    [{ nomor: 1, jawaban: 1 }],
+    [{ nomor: 0, jawaban: 'A' }],
+    [{ nomor: 91, jawaban: 'A' }],
+    [{ nomor: 1, jawaban: 'A' }, { nomor: 1, jawaban: 'B' }],
+  ]) {
+    const hasil = validasiJawabanTiu('PAPI', salah, K);
+    assert.ok(hasil.galat.length > 0, JSON.stringify(salah));
+    assert.deepEqual(hasil.jawaban, [], 'satu baris salah menolak seluruh kiriman');
+  }
 });
 
 // ---------- Koran ----------
@@ -154,6 +177,9 @@ test('gambar: hanya milik jenis tes sendiri, soal hanya saat mengerjakan', () =>
   assert.equal(gambarBoleh('tiu5-01.png', 'TIU5', false), false);
   assert.equal(gambarBoleh('tiu5-01.png', 'TIU5', true), true);
   assert.equal(gambarBoleh('tiu6-01.png', 'TIU5', true), false);
+  // Papikostik tanpa gambar sama sekali.
+  assert.equal(gambarBoleh('tiu5-01.png', 'PAPI', true), false);
+  assert.equal(gambarBoleh('latihan-tiu6-01.png', 'PAPI', true), false);
   assert.equal(gambarBoleh('latihan-tiu6-01.png', 'TIU5', true), false);
   assert.equal(gambarBoleh('tiu5-01.png', 'KORAN', true), false);
   assert.equal(gambarBoleh('../soal.json', 'TIU5', true), false);

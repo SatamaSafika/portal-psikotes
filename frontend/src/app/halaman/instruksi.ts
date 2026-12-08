@@ -22,11 +22,13 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
           <div class="kartu">
             @if (info(); as i) {
               <div class="statistik">
-                <div><span class="teks-kecil">Durasi</span><span class="nilai">{{ durasi() }}</span></div>
+                <div><span class="teks-kecil">Durasi</span>&ngsp;<span class="nilai">{{ durasi() }}</span></div>
                 @if (i.bentuk === 'lajur-angka') {
-                  <div><span class="teks-kecil">Jumlah halaman</span><span class="nilai">{{ i.jumlah_halaman }} halaman</span></div>
+                  <div><span class="teks-kecil">Jumlah halaman</span>&ngsp;<span class="nilai">{{ i.jumlah_halaman }} halaman</span></div>
+                } @else if (i.bentuk === 'dua-pernyataan') {
+                  <div><span class="teks-kecil">Jumlah nomor</span>&ngsp;<span class="nilai">{{ i.jumlah_nomor }} nomor</span></div>
                 } @else {
-                  <div><span class="teks-kecil">Jumlah soal</span><span class="nilai">{{ jumlahSoal() }}</span></div>
+                  <div><span class="teks-kecil">Jumlah soal</span>&ngsp;<span class="nilai">{{ jumlahSoal() }}</span></div>
                 }
               </div>
             }
@@ -53,6 +55,17 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
               </ol>
               <div class="baris-tombol">
                 <a class="tombol tombol-utama" routerLink="/tes/latihan">Saya sudah membaca, lihat contoh</a>
+                <a class="tombol-tautan" [routerLink]="kembali()">Kembali</a>
+              </div>
+            } @else if (info()?.bentuk === 'dua-pernyataan') {
+              <!-- Prototipe v54 layar 17: tanpa latihan (D-23); paragraf di atas dari bank. -->
+              <ol class="langkah">
+                <li>Setiap nomor berisi dua pernyataan. Klik pernyataan yang paling menggambarkan diri Anda.</li>
+                <li>Tidak ada jawaban benar atau salah.</li>
+                <li>Semua {{ info()?.jumlah_nomor }} nomor harus diisi sebelum jawaban dapat dikirim. Klik pernyataan lain pada nomor yang sama untuk mengganti pilihan.</li>
+              </ol>
+              <div class="baris-tombol">
+                <a class="tombol tombol-utama" routerLink="/tes/kerjakan">Saya sudah membaca, mulai tes</a>
                 <a class="tombol-tautan" [routerLink]="kembali()">Kembali</a>
               </div>
             } @else {

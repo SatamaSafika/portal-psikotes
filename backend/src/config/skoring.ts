@@ -4,6 +4,9 @@ import { FOLDER_CONFIG } from './jalur.js';
 
 export type TesSkoring = 'TIU5' | 'TIU6' | 'KORAN';
 const DAFTAR_TES: TesSkoring[] = ['TIU5', 'TIU6', 'KORAN'];
+/** Tes yang sudah punya skoring. Ujian tes lain (PAPI sampai B-08) tidak diambil penjadwal hitung. */
+export const TES_SKORING: readonly TesSkoring[] = DAFTAR_TES;
+export const adaSkoring = (jenis: string): jenis is TesSkoring => (DAFTAR_TES as string[]).includes(jenis);
 /** Tes yang punya durasi: tes berkategori di atas, ditambah Papikostik (B-07, D-23; skoringnya di B-08). */
 export type TesBerdurasi = TesSkoring | 'PAPI';
 const TES_BERDURASI: TesBerdurasi[] = [...DAFTAR_TES, 'PAPI'];

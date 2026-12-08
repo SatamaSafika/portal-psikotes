@@ -4,10 +4,11 @@ import { Router, type Request, type Response } from 'express';
 import type { KonfigurasiAplikasi } from '../../config/env.js';
 import { adminAktif, wajibAdmin } from '../admin/wajib-admin.js';
 import * as repo from './sesi.repo.js';
-import { GalatPermintaan, buatSesi, detailSesi, tambahPeserta, tokenBaru } from './sesi.service.js';
+import { GalatPermintaan, buatSesi, detailSesi, tambahPeserta, tesTersedia, tokenBaru } from './sesi.service.js';
+import { muatBank } from '../tes/bank.js';
 import { muatTes } from '../../config/tes.js';
 import { pilihanLevelAdmin } from '../level/level.js';
-import { DAFTAR_TES, validasiPeserta, validasiSesi } from './sesi.validasi.js';
+import { validasiPeserta, validasiSesi } from './sesi.validasi.js';
 import { templateBawaan, validasiTemplate, type Template } from './undangan.js';
 
 function idDari(req: Request): number | null {
@@ -52,8 +53,19 @@ export function ruteSesiAdmin(konfig: KonfigurasiAplikasi): Router {
   });
 
   // Pilihan Level jabatan dan baris tes di form Buat sesi tes (B-05), dari tes.json.
-  rute.get('/level', wajibAdmin, (_req, res) => {
-    res.json(pilihanLevelAdmin(muatTes(), DAFTAR_TES));
+  // Tes "tersedia" mengikuti bank aktif (PAPI hanya bila papikostik.json sah, B-07).
+  rute.get('/level', wajibAdmin, async (_req, res) => {
+    const konfig = muatTes();
+    let tersedia;
+    try {
+      tersedia = tesTersedia(await muatBank(konfig.bank_aktif));
+    } catch (galat) {
+      // Bank rusak: jujur ke HC (bukan menampilkan semua tes "belum tersedia"); rincian hanya di log server.
+      console.error('Bank aktif tidak dapat dimuat:', galat instanceof Error ? galat.message : 'galat tidak dikenal');
+      res.status(503).json({ pesan: 'Bank soal aktif tidak dapat dimuat. Hubungi pengelola sistem.', kode: 'BANK_TIDAK_VALID' });
+      return;
+    }
+    res.json(pilihanLevelAdmin(konfig, tersedia));
   });
 
   rute.get('/sesi', wajibAdmin, async (_req, res) => {

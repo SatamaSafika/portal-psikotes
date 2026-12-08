@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { pesanGalat } from '../core/api.service';
 import { Ikon } from '../core/ikon';
 import { labelTesPeserta } from '../core/model';
@@ -22,9 +22,9 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
           <h1 class="judul">Kirim jawaban sekarang?</h1>
           <div class="kartu">
             <div class="statistik">
-              <div><span class="teks-kecil">Sudah dijawab</span><span class="nilai">{{ dijawab() }}</span></div>
+              <div><span class="teks-kecil">Sudah dijawab</span>&ngsp;<span class="nilai">{{ dijawab() }}</span></div>
               <div class="oranye">
-                <span class="teks-kecil">Belum dijawab</span><span class="nilai">{{ total() - dijawab() }}</span>
+                <span class="teks-kecil">Belum dijawab</span>&ngsp;<span class="nilai">{{ total() - dijawab() }}</span>
               </div>
             </div>
             <p class="teks-redup">
@@ -48,6 +48,7 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
 })
 export class Kirim implements OnInit {
   private readonly pengerjaan = inject(PengerjaanService);
+  private readonly router = inject(Router);
   protected readonly labelTes = computed(() => labelTesPeserta(this.pengerjaan.info()?.tes));
   protected readonly sisa = computed(() => formatSisa(this.pengerjaan.sisaDetik() ?? 0));
   /** TIU 5: 30 soal; TIU 6: 40 butir. */
@@ -59,6 +60,11 @@ export class Kirim implements OnInit {
   protected readonly galat = signal('');
 
   async ngOnInit(): Promise<void> {
+    // Dua-pernyataan: konfirmasi kirim berupa tahap di halaman pengerjaan (prototipe v54 layar 18).
+    if (this.pengerjaan.info()?.bentuk === 'dua-pernyataan') {
+      await this.router.navigateByUrl('/tes/kerjakan');
+      return;
+    }
     try {
       // Setelah refresh: pulihkan jawaban dan hitung mundur dari server.
       await this.pengerjaan.siapkanPengerjaan();

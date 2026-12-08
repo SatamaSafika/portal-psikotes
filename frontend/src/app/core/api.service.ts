@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { JawabanKoran, SoalKoran } from './koran';
-import type { DataLatihan, HasilPeriksa, IdentitasTes, InfoUjian, JawabanTersimpan, LandingLevel, SoalPublik } from './model';
+import type { DataLatihan, DataSoalPapi, HasilPeriksa, IdentitasTes, InfoUjian, JawabanTersimpan, LandingLevel, SoalPublik } from './model';
 
 const DASAR = '/api/peserta';
 
@@ -69,6 +69,11 @@ export class ApiPeserta {
 
   soal(): Promise<{ soal: SoalPublik[] }> {
     return firstValueFrom(this.http.get<{ soal: SoalPublik[] }>(`${DASAR}/soal`));
+  }
+
+  /** Bentuk dua-pernyataan: instruksi dan pernyataan A/B per nomor, tanpa kode dimensi. */
+  soalPapi(): Promise<DataSoalPapi> {
+    return firstValueFrom(this.http.get<DataSoalPapi>(`${DASAR}/soal`));
   }
 
   soalKoran(): Promise<SoalKoran> {

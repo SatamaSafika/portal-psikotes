@@ -4,7 +4,7 @@ import type { KonfigurasiAplikasi } from '../../config/env.js';
 import { bukaToken, sandiToken } from '../../lib/sandi-token.js';
 import { muatTes } from '../../config/tes.js';
 import { periksaPaket, type Level } from '../level/level.js';
-import { muatBank } from '../tes/bank.js';
+import { muatBank, type BankTermuat } from '../tes/bank.js';
 import { daftarKelompokSesi } from './kelompok.repo.js';
 import * as repo from './sesi.repo.js';
 import { DAFTAR_TES, ringkasJadwal, type JadwalTes, type PesertaMasukan, type SesiMasukan } from './sesi.validasi.js';
@@ -21,9 +21,17 @@ export class GalatPermintaan extends Error {
   }
 }
 
-/** Level aktif dan semua tes termasuk paket level itu serta sudah tersedia (ADR 0001). Dipakai juga sesi serentak. */
-export function periksaPaketSesi(level: Level, jadwal: readonly JadwalTes[]): void {
-  const galat = periksaPaket(muatTes(), level, jadwal.map((j) => j.tes), DAFTAR_TES);
+/** Tes yang benar-benar tersedia untuk satu bank: PAPI hanya bila bank memuat papikostik.json yang sah. */
+export function tesTersedia(bank: Pick<BankTermuat, 'papi'>): JenisTes[] {
+  return DAFTAR_TES.filter((t) => t !== 'PAPI' || bank.papi !== null);
+}
+
+/**
+ * Level aktif dan semua tes termasuk paket level itu serta sudah tersedia (ADR 0001). Dipakai juga sesi serentak.
+ * Tanpa daftar tersedia: hanya dukungan kode (dipanggil sebelum bank dimuat); dengan daftar: sesuai bank aktif.
+ */
+export function periksaPaketSesi(level: Level, jadwal: readonly JadwalTes[], tersedia: readonly JenisTes[] = DAFTAR_TES): void {
+  const galat = periksaPaket(muatTes(), level, jadwal.map((j) => j.tes), tersedia);
   if (galat.length > 0) throw new GalatPermintaan(400, galat.join('; '));
 }
 
@@ -91,7 +99,7 @@ export async function buatSesi(
   periksaPaketSesi(sesi.level, sesi.jadwal);
   const bankVersi = muatTes().bank_aktif;
   // Bank harus valid sebelum sesi dibuat, supaya peserta tidak mendapat token untuk bank rusak.
-  await muatBank(bankVersi);
+  periksaPaketSesi(sesi.level, sesi.jadwal, tesTersedia(await muatBank(bankVersi)));
   const tpl = template ?? templateBawaan();
   const siap = siapkanToken(sesi.peserta, sesi.jadwal);
 

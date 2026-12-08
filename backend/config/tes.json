@@ -34,6 +34,12 @@
       "lajur_per_halaman": 4,
       "angka_per_lajur": 20,
       "jumlah_latihan": 2
+    },
+    "PAPI": {
+      "_catatan": "B-07 (D-23): 90 nomor, dua pernyataan per nomor, 20 dimensi x 9 kemunculan. Urutan tetap 1-90, tanpa contoh soal. Kode dimensi hanya di bank/<versi>/papikostik.json.",
+      "jumlah_nomor": 90,
+      "jumlah_dimensi": 20,
+      "muncul_per_dimensi": 9
     }
   }
 }

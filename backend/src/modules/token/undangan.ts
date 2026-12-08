@@ -7,13 +7,14 @@ import { FOLDER_CONFIG } from '../../config/jalur.js';
 import { muatTes } from '../../config/tes.js';
 import { labelPeserta, urutkanTes, type Level } from '../level/level.js';
 
-export type JenisTes = 'TIU5' | 'TIU6' | 'KORAN';
+export type JenisTes = 'TIU5' | 'TIU6' | 'KORAN' | 'PAPI';
 
 /** Nama tes untuk HC (dashboard, laporan). Tidak dipakai di email yang dibaca peserta atau PIC. */
 export const LABEL_TES: Record<JenisTes, string> = {
   TIU5: 'TIU 5',
   TIU6: 'TIU 6',
   KORAN: 'Tes Koran',
+  PAPI: 'Papikostik',
 };
 
 /** Jadwal tiap tes berbeda, jadi tanggal dan jam ada di dalam {daftar_token}, bukan penanda sendiri. */

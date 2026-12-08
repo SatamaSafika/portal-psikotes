@@ -7,14 +7,16 @@ import { PemuatGambar } from '../core/pemuat-gambar';
 import { PengerjaanService } from '../core/pengerjaan.service';
 import { formatSisa } from '../core/waktu';
 import { KerjakanKoran } from '../koran/kerjakan-koran';
+import { KerjakanPapi } from '../papi/kerjakan-papi';
 
 /**
  * Pengerjaan TIU 5 dan TIU 6. Boleh melewati, mengosongkan (klik pilihan yang sama lagi), dan mengubah jawaban.
+ * Koran dan dua-pernyataan (Papikostik) memakai komponen sendiri di dalam halaman ini (kepala tes dan timer sama).
  * Timer dari server; jawaban disimpan otomatis; waktu habis -> kirim otomatis.
  */
 @Component({
   selector: 'app-kerjakan',
-  imports: [KerjakanKoran],
+  imports: [KerjakanKoran, KerjakanPapi],
   templateUrl: './kerjakan.html',
 })
 export class Kerjakan implements OnInit, OnDestroy {
@@ -52,7 +54,8 @@ export class Kerjakan implements OnInit, OnDestroy {
     try {
       await this.pengerjaan.siapkanPengerjaan();
       this.siap.set(true);
-      if (this.bentuk() !== 'lajur-angka') this.muatGambar();
+      // Hanya bentuk bergambar (TIU) yang mengunduh gambar soal.
+      if (this.bentuk() === 'pilihan-gambar' || this.bentuk() === 'benar-salah-gambar') this.muatGambar();
     } catch (galat) {
       this.galat.set(pesanGalat(galat));
     }

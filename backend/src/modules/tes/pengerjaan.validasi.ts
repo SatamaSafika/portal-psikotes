@@ -19,29 +19,46 @@ export const jumlahKotakKoran = (k: KonfigurasiTes): number =>
 /** Koran: nomor datar (lajur - 1) x kotak_per_lajur + kotak, mulai 1. Lajur dihitung dari 1 sampai 52. */
 export const nomorDatarKoran = (lajur: number, kotak: number, k: KonfigurasiTes): number => (lajur - 1) * kotakPerLajur(k) + kotak;
 
-/** Jumlah nomor jawaban per tes (TIU 5: 30, TIU 6: 40 butir, Koran: 988 kotak). */
+/** Jumlah nomor jawaban per tes (TIU 5: 30, TIU 6: 40 butir, Koran: 988 kotak, Papikostik: 90). */
 export function jumlahNomor(jenis: JenisTes, k: KonfigurasiTes): number {
-  if (jenis === 'TIU5') return k.tes.TIU5.jumlah_soal;
-  if (jenis === 'TIU6') return k.tes.TIU6.jumlah_soal * k.tes.TIU6.butir_per_soal;
-  return jumlahKotakKoran(k);
+  switch (jenis) {
+    case 'TIU5':
+      return k.tes.TIU5.jumlah_soal;
+    case 'TIU6':
+      return k.tes.TIU6.jumlah_soal * k.tes.TIU6.butir_per_soal;
+    case 'PAPI':
+      return k.tes.PAPI.jumlah_nomor;
+    case 'KORAN':
+      return jumlahKotakKoran(k);
+  }
 }
 
-// ---------- TIU 5 dan TIU 6 ----------
+// ---------- TIU 5, TIU 6, dan Papikostik ----------
+
+/** Tes yang jawabannya disimpan lewat PUT /jawaban (boleh diubah sebelum kirim). */
+export type TesPilihan = 'TIU5' | 'TIU6' | 'PAPI';
 
 export interface JawabanTiu {
   nomor: number;
-  /** null = dikosongkan. */
+  /** null = dikosongkan (hanya TIU). */
   jawaban: string | null;
 }
 
-/** Jawaban boleh kosong dan boleh diubah. Nomor tidak boleh ganda dalam satu kiriman. */
-export function validasiJawabanTiu(jenis: 'TIU5' | 'TIU6', data: unknown, k: KonfigurasiTes): { jawaban: JawabanTiu[]; galat: string[] } {
+/** Aturan isi jawaban per tes. Papikostik wajib memilih A atau B: tidak bisa dikosongkan (D-23). */
+function aturanIsi(jenis: TesPilihan, k: KonfigurasiTes): { pola: RegExp; bolehKosong: boolean; uraian: string } {
+  if (jenis === 'TIU5') return { pola: new RegExp(`^[1-${k.tes.TIU5.jumlah_pilihan}]$`), bolehKosong: true, uraian: `angka 1 sampai ${k.tes.TIU5.jumlah_pilihan}, atau kosong` };
+  if (jenis === 'TIU6') return { pola: /^[BS]$/, bolehKosong: true, uraian: 'B atau S, atau kosong' };
+  return { pola: /^[AB]$/, bolehKosong: false, uraian: 'A atau B' };
+}
+
+/** TIU boleh kosong dan boleh diubah; Papikostik boleh diubah tetapi tidak kosong. Nomor tidak boleh ganda dalam satu kiriman. */
+export function validasiJawabanTiu(jenis: TesPilihan, data: unknown, k: KonfigurasiTes): { jawaban: JawabanTiu[]; galat: string[] } {
   const galat: string[] = [];
   if (!Array.isArray(data) || data.length === 0 || data.length > KIRIMAN_TIU_MAKS) {
     return { jawaban: [], galat: [`jawaban harus berisi 1 sampai ${KIRIMAN_TIU_MAKS} baris`] };
   }
   const maks = jumlahNomor(jenis, k);
-  const pola = jenis === 'TIU5' ? new RegExp(`^[1-${k.tes.TIU5.jumlah_pilihan}]$`) : /^[BS]$/;
+  const { pola, bolehKosong, uraian } = aturanIsi(jenis, k);
   const jawaban: JawabanTiu[] = [];
   const terlihat = new Set<number>();
   data.forEach((b: { nomor?: unknown; jawaban?: unknown } | null, i) => {
@@ -57,12 +74,12 @@ export function validasiJawabanTiu(jenis: 'TIU5' | 'TIU6', data: unknown, k: Kon
     }
     terlihat.add(nomor);
     const isi = b?.jawaban;
-    if (isi === null || isi === '' || isi === undefined) {
+    if (bolehKosong && (isi === null || isi === '' || isi === undefined)) {
       jawaban.push({ nomor, jawaban: null });
     } else if (typeof isi === 'string' && pola.test(isi)) {
       jawaban.push({ nomor, jawaban: isi });
     } else {
-      galat.push(`${label}: jawaban harus ${jenis === 'TIU5' ? `angka 1 sampai ${k.tes.TIU5.jumlah_pilihan}` : 'B atau S'}, atau kosong`);
+      galat.push(`${label}: jawaban harus ${uraian}`);
     }
   });
   return { jawaban: galat.length > 0 ? [] : jawaban, galat };
@@ -160,7 +177,8 @@ export function validasiKoran(data: unknown, ctx: KonteksKoran): HasilValidasiKo
  * Gambar latihan boleh kapan saja selama sesi; gambar soal hanya selama pengerjaan berjalan.
  */
 export function gambarBoleh(nama: string, jenis: JenisTes, sedangMengerjakan: boolean): boolean {
-  if (jenis === 'KORAN') return false;
+  // Koran dan Papikostik tidak memakai gambar.
+  if (jenis !== 'TIU5' && jenis !== 'TIU6') return false;
   const cocok = /^(latihan-)?tiu([56])-\d{2}\.png$/.exec(nama);
   if (!cocok || `TIU${cocok[2]}` !== jenis) return false;
   return cocok[1] ? true : sedangMengerjakan;

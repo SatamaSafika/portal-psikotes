@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { AntreanSimpan, type StatusSimpan } from './antrean-simpan';
 import { ApiPeserta, kodeGalat, statusGalat } from './api.service';
 import { AntreanKoran, JamKoran, reaksiTolakKoran, SusunanKoran, type SoalKoran } from './koran';
-import type { DataLatihan, InfoUjian, SoalPublik } from './model';
+import type { DataLatihan, InfoUjian, SoalPapi, SoalPublik } from './model';
 import { ingatLevel } from './level-peserta';
 import { TesSelesai } from './tes-selesai';
 import { HitungMundur } from './waktu';
@@ -28,7 +28,7 @@ interface AntreanTutup {
 /**
  * Keadaan satu ujian peserta (satu token = satu tes): info dari server, soal, jawaban,
  * hitung mundur, simpan otomatis, dan kirim (termasuk kirim otomatis saat waktu habis).
- * TIU memakai simpan otomatis per nomor; Koran memakai kiriman berurutan dengan waktu_ms.
+ * TIU dan dua-pernyataan (B-07) memakai simpan otomatis per nomor; Koran memakai kiriman berurutan dengan waktu_ms.
  */
 @Injectable({ providedIn: 'root' })
 export class PengerjaanService {
@@ -39,6 +39,9 @@ export class PengerjaanService {
   readonly info = signal<InfoUjian | null>(null);
   readonly latihan = signal<DataLatihan | null>(null);
   readonly soal = signal<SoalPublik[]>([]);
+  /** Bentuk dua-pernyataan: pernyataan A/B per nomor (urutan tetap) dan instruksi dari bank. */
+  readonly soalPapi = signal<SoalPapi[]>([]);
+  readonly instruksiPapi = signal<string | null>(null);
   readonly soalKoran = signal<SoalKoran | null>(null);
   readonly susunanKoran = computed(() => {
     const s = this.soalKoran();
@@ -139,6 +142,12 @@ export class PengerjaanService {
       this.soalKoran.set(soal);
       this.jawaban.set(new Map(jawaban.jawaban.map((j) => [j.nomor, j.jawaban])));
       this.antreanKoran.set(this.antreanKoranBaru());
+    } else if (info.bentuk === 'dua-pernyataan') {
+      // Tanpa latihan (D-23): instruksi ikut di respons soal.
+      const [soal, jawaban] = await Promise.all([this.api.soalPapi(), this.api.jawaban()]);
+      this.soalPapi.set(soal.soal);
+      this.instruksiPapi.set(soal.instruksi);
+      this.jawaban.set(new Map(jawaban.jawaban.map((j) => [j.nomor, j.jawaban])));
     } else {
       const [soal, jawaban] = await Promise.all([this.api.soal(), this.api.jawaban(), this.muatLatihan()]);
       this.soal.set(soal.soal);
@@ -261,6 +270,14 @@ export class PengerjaanService {
       }
       await this.api.kirim();
     } catch (galat) {
+      // Dua-pernyataan: server menolak kirim karena masih ada nomor yang belum tersimpan (B-07). Bukan waktu habis:
+      // muat ulang jawaban dari server supaya navigasi menunjukkan nomor yang kosong, lalu peserta melanjutkan.
+      if (alasan === 'kirim' && kodeGalat(galat) === 'BELUM_LENGKAP') {
+        this.menutup = false;
+        this.jalankanWaktu();
+        await this.segarkanJawaban();
+        throw galat;
+      }
       if (alasan === 'kirim' && statusGalat(galat) !== 409 && statusGalat(galat) !== 401) {
         // Kirim manual gagal karena jaringan: biarkan peserta mencoba lagi.
         this.menutup = false;
@@ -282,10 +299,22 @@ export class PengerjaanService {
     await this.router.navigate(['/selesai'], { queryParams });
   }
 
+  /** Samakan jawaban di layar dengan yang tersimpan di server. Gagal: biarkan (galat kirim sudah ditampilkan). */
+  private async segarkanJawaban(): Promise<void> {
+    try {
+      const { jawaban } = await this.api.jawaban();
+      this.jawaban.set(new Map(jawaban.map((j) => [j.nomor, j.jawaban])));
+    } catch {
+      // Sengaja tidak dilempar: pesan "belum tersimpan" dari server lebih penting dan sudah diteruskan.
+    }
+  }
+
   private reset(): void {
     this.info.set(null);
     this.latihan.set(null);
     this.soal.set([]);
+    this.soalPapi.set([]);
+    this.instruksiPapi.set(null);
     this.soalKoran.set(null);
     this.jawaban.set(new Map());
     this.sisaDetik.set(null);

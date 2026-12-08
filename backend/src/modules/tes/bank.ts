@@ -6,6 +6,7 @@ import { FOLDER_BANK } from '../../config/jalur.js';
 import { muatTes } from '../../config/tes.js';
 import type { BankSoal, BerkasKoran, SoalPublik, TesGambar } from './bank.types.js';
 import { periksaKoran, petakanGambar, ratakanBank, susunTiu } from './bank.validasi.js';
+import { periksaPapi, type BankPapi } from './papikostik.js';
 
 export const POLA_VERSI_BANK = /^v[1-9]\d*$/;
 
@@ -16,6 +17,11 @@ export interface BankTermuat {
   folder: string;
   /** Nama berkas gambar yang dirujuk bank. Hanya nama ini yang boleh dilayani. */
   gambar: ReadonlySet<string>;
+  /**
+   * Bank Papikostik (B-07), null bila papikostik.json belum dipasang atau tidak valid.
+   * Opsional supaya TIU dan Koran (level Operator) tetap berjalan; PAPI dianggap belum tersedia.
+   */
+  papi: BankPapi | null;
 }
 
 const tersimpan = new Map<string, Promise<BankTermuat>>();
@@ -33,6 +39,32 @@ async function bacaJson(jalur: string, nama: string): Promise<unknown> {
     // Pesan bawaan JSON.parse bisa memuat potongan isi berkas, jadi tidak diteruskan.
     throw new Error(`${nama} bukan JSON yang valid`);
   }
+}
+
+/**
+ * papikostik.json opsional. Tidak ada: null tanpa catatan. Ada tetapi rusak: null, dicatat di log server
+ * (hanya jenis galat, tanpa isi berkas), supaya PAPI tidak tersedia alih-alih tampil setengah jadi.
+ */
+async function bacaPapi(folder: string, label: string): Promise<BankPapi | null> {
+  let teks: string;
+  try {
+    teks = await readFile(join(folder, 'papikostik.json'), 'utf8');
+  } catch (galat) {
+    if ((galat as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    console.error(`${label}/papikostik.json tidak dapat dibaca (${(galat as NodeJS.ErrnoException).code ?? 'galat tidak dikenal'}); Papikostik dianggap belum tersedia`);
+    return null;
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(teks);
+  } catch {
+    console.error(`${label}/papikostik.json bukan JSON yang valid; Papikostik dianggap belum tersedia`);
+    return null;
+  }
+  const hasil = periksaPapi(data, muatTes());
+  // Galat periksaPapi tidak memuat isi pernyataan atau kode dimensi, jadi aman dicatat.
+  if (!hasil.papi) console.error(`${label}/papikostik.json tidak valid; Papikostik dianggap belum tersedia:\n- ${hasil.galat.join('\n- ')}`);
+  return hasil.papi;
 }
 
 async function bacaBank(versi: string): Promise<BankTermuat> {
@@ -75,6 +107,7 @@ async function bacaBank(versi: string): Promise<BankTermuat> {
     koran: koran.koran,
     folder,
     gambar: new Set(tiu.gambarDipakai),
+    papi: await bacaPapi(folder, label),
   };
 }
 
