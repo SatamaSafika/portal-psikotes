@@ -29,8 +29,10 @@ const HASIL: BarisHasil[] = [
   // Peserta 1: Koran dengan 4 aspek (Ketahanan 2, tidak lolos kewajaran) + TIU 5.
   baris(1, 'satu@contoh.test', 'Peserta Satu', { hasil_rinci: RINCI }),
   baris(2, 'satu@contoh.test', 'Peserta Satu', { jenis_tes: 'TIU5', kategori: 'Baik', skor_akhir: 4, n_koran: null }),
-  // Peserta 2: hanya TIU 6 (tanpa catatan perhatian).
+  // Peserta 2: hanya TIU 6 Kurang Sekali (1 catatan perhatian, D-20).
   baris(3, 'dua@contoh.test', 'Peserta Dua', { jenis_tes: 'TIU6', kategori: 'Kurang Sekali', skor_akhir: 1, n_koran: null }),
+  // Peserta 3: hanya TIU 6 Baik (tanpa catatan perhatian).
+  baris(4, 'tiga@contoh.test', 'Peserta Tiga', { jenis_tes: 'TIU6', kategori: 'Baik', skor_akhir: 4, n_koran: null }),
 ];
 
 describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
@@ -45,7 +47,7 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     (await vi.waitFor(() => http.expectOne('/api/admin/hasil'))).flush({ hasil: HASIL, interval_detik: 26, terpotong: false });
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(barisHasil().length).toBe(2);
+      expect(barisHasil().length).toBe(3);
     });
   }
 
@@ -92,25 +94,26 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     expect(teks(sel(satu, 'Peserta'))).toContain('Operator');
   });
 
-  it('kartu dan pill Perlu perhatian: TIU Kurang tidak dihitung, pill menyaring baris', async () => {
+  it('kartu dan pill Perlu perhatian: Kraepelin dan TIU Kurang dihitung (D-20), pill menyaring baris', async () => {
     await buka();
     const kartu = akar().querySelector('.ringkasan-perhatian')!;
-    expect(teks(kartu.querySelector('.perhatian-angka'))).toBe('Perlu perhatian 1 dari 2 peserta, 2 catatan');
+    expect(teks(kartu.querySelector('.perhatian-angka'))).toBe('Perlu perhatian 2 dari 3 peserta, 3 catatan');
     // Email tidak tampil di tabel (prototipe v54).
     expect(teks(akar().querySelector('.tabel-hasil'))).not.toContain('@contoh.test');
-    expect([...kartu.querySelectorAll('.chip-perhatian li')].map(teks)).toEqual(['Ketahanan Kurang 1', 'Tidak lolos cek kewajaran 1']);
-    expect(teks(sel(barisHasil()[0], 'Perhatian'))).toBe('2 catatan');
-    expect(teks(sel(barisHasil()[1], 'Perhatian'))).toBe('—');
+    expect([...kartu.querySelectorAll('.chip-perhatian li')].map(teks)).toEqual([
+      'Ketahanan Kurang 1', 'Tidak lolos cek kewajaran 1', 'TIU 6 Kurang 1',
+    ]);
+    expect(barisHasil().map((b) => teks(sel(b, 'Perhatian')))).toEqual(['2 catatan', '1 catatan', '—']);
 
     const pill = [...akar().querySelectorAll<HTMLButtonElement>('.pill-tampilan .pill')];
-    expect(teks(pill[1])).toBe('Perlu perhatian 1');
+    expect(teks(pill[1])).toBe('Perlu perhatian 2');
     pill[1].click();
     await segarkan();
-    expect(barisHasil().map((b) => teks(b.querySelector('strong')))).toEqual(['Peserta Satu']);
+    expect(barisHasil().map((b) => teks(b.querySelector('strong')))).toEqual(['Peserta Satu', 'Peserta Dua']);
     expect(pill[1].getAttribute('aria-pressed')).toBe('true');
     pill[0].click();
     await segarkan();
-    expect(barisHasil().length).toBe(2);
+    expect(barisHasil().length).toBe(3);
   });
 
   it('B-12: Review dan Detail jawaban tampil penuh; Kembali/Tutup memulihkan tabel dengan pill tetap', async () => {
@@ -140,7 +143,7 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     expect(akar().querySelector('.kepala-review')).not.toBeNull();
     [...akar().querySelectorAll<HTMLButtonElement>('.kepala-review button')].find((b) => teks(b) === 'Kembali')!.click();
     await segarkan();
-    expect(barisHasil().map((b) => teks(b.querySelector('strong')))).toEqual(['Peserta Satu']);
+    expect(barisHasil().map((b) => teks(b.querySelector('strong')))).toEqual(['Peserta Satu', 'Peserta Dua']);
     expect(akar().querySelectorAll('.pill-tampilan .pill')[1].getAttribute('aria-pressed')).toBe('true');
   });
 

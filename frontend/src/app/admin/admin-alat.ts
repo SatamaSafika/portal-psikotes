@@ -194,14 +194,21 @@ export interface CatatanPerhatian {
 }
 
 /**
- * Catatan "Perlu perhatian" satu peserta (K-30, D-18), mengikuti aturan highlight PDF di STYLE_UI.md:
- * setiap aspek Kraepelin skor 1-2 (Kurang Sekali/Kurang) dan Kraepelin tidak lolos cek kewajaran.
- * TIU 5 dan TIU 6 tidak dihitung. Kecocokan Papikostik "Tidak Sesuai" dan SJT "Rendah" ditambahkan di B-08/B-10.
+ * Catatan "Perlu perhatian" satu peserta, urut tes baku (K-30; D-18 diubah HC 8 Des, D-20, B-11a):
+ * - setiap aspek Kraepelin skor 1-2 (Kurang Sekali/Kurang) dan Kraepelin tidak lolos cek kewajaran;
+ * - TIU 5 dan TIU 6 skor 1-2 (Kurang Sekali/Kurang).
+ * Kecocokan Papikostik "Tidak Sesuai" dan SJT "Rendah" ditambahkan di B-08/B-10.
  */
 export function catatanPerhatian(p: PesertaHasil): CatatanPerhatian[] {
   const catatan: CatatanPerhatian[] = [];
   for (const t of p.tes) {
-    if (t.jenis_tes !== 'KORAN') continue;
+    if (t.jenis_tes !== 'KORAN') {
+      if (t.skor_akhir !== null && t.skor_akhir <= 2) {
+        const nama = LABEL_TES_SINGKAT[t.jenis_tes];
+        catatan.push({ kelompok: `${nama} Kurang`, teks: `${nama}: ${t.skor_akhir} (${t.kategori ?? '-'})` });
+      }
+      continue;
+    }
     for (const a of aspekKraepelin(t)) {
       if (a.skor !== null && a.skor <= 2) {
         catatan.push({ kelompok: `${a.nama} Kurang`, teks: `Kinerja: ${a.nama} ${a.skor} (${a.kategori ?? '-'})` });
