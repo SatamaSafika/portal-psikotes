@@ -7,7 +7,7 @@ import { JEDA_SIMPAN_WAKTU_HABIS_MS, PERCOBAAN_SIMPAN_WAKTU_HABIS, PengerjaanSer
 
 /** Info ujian TIU 5 dummy: sudah mulai, sisa 2 detik. */
 const INFO: InfoUjian = {
-  jenis_tes: 'TIU5', tes: 'tes-2', level: 'operator', nama: 'Peserta Uji', nama_sesi: 'Sesi Uji', status: 'BERJALAN',
+  bentuk: 'pilihan-gambar', tes: 'tes-2', level: 'operator', nama: 'Peserta Uji', nama_sesi: 'Sesi Uji', status: 'BERJALAN',
   waktu_tutup: '2026-12-07T12:00:00', mulai_pada: '2026-12-07T09:00:00', batas_selesai: '2026-12-07T09:10:00',
   sisa_detik: 2, berjalan_ms: 598_000, durasi_detik: 600, jumlah_soal: 30, jumlah_nomor: 30, jumlah_halaman: null,
 };

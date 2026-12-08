@@ -57,11 +57,17 @@ export const CATATAN_ALAS_TIU6 =
   'Guntingan bangun datar yang diarsir/berwarna gelap merupakan alas dari bangun ruang tersebut.';
 
 /**
- * GET /api/peserta/saya. jenis_tes masih dipakai untuk memilih tampilan pengerjaan (dinetralkan di B-07, K-28);
- * label dan tautan peserta memakai tes dan level.
+ * Bentuk tampilan pengerjaan dari server (B-07, K-28): menjelaskan bentuk soal, bukan nama alat tes.
+ * lajur-angka = Koran, pilihan-gambar = TIU 5, benar-salah-gambar = TIU 6, dua-pernyataan = Papikostik.
+ */
+export type BentukTes = 'lajur-angka' | 'pilihan-gambar' | 'benar-salah-gambar' | 'dua-pernyataan' | 'situasi';
+
+/**
+ * GET /api/peserta/saya. Tanpa kode jenis tes (K-28): tampilan dipilih dari bentuk; label dan tautan peserta
+ * memakai tes dan level.
  */
 export interface InfoUjian {
-  jenis_tes: JenisTes;
+  bentuk: BentukTes;
   /** Slug tes, contoh "tes-2". */
   tes: string;
   /** Slug landing level, contoh "operator". */
@@ -75,7 +81,7 @@ export interface InfoUjian {
   sisa_detik: number | null;
   berjalan_ms: number | null;
   durasi_detik: number;
-  /** TIU 5: 30, TIU 6: 8 Soal, Koran: 988. */
+  /** TIU 5: 30, TIU 6: 8 Soal, Koran: 988, Papikostik: 90. */
   jumlah_soal: number;
   /** TIU 5: 30, TIU 6: 40 butir, Koran: 988. */
   jumlah_nomor: number;

@@ -10,7 +10,7 @@
   </div>
 </header>
 
-@if (jenis() === 'KORAN') {
+@if (bentuk() === 'lajur-angka') {
   @if (galat()) {
     <div class="wadah area-koran"><div class="kotak-galat" role="alert">{{ galat() }}</div></div>
   } @else if (siap()) {
@@ -29,7 +29,7 @@
       <div class="kartu-polos kartu-soal">
         <div class="kepala-soal">
           <span class="teks-redup">
-            Soal {{ indeks() + 1 }} dari {{ soal().length }}@if (jenis() === 'TIU6') { ({{ butir.length }} butir)}
+            Soal {{ indeks() + 1 }} dari {{ soal().length }}@if (bentuk() === 'benar-salah-gambar') { ({{ butir.length }} butir)}
           </span>
           <span class="status-simpan" [class.gagal]="statusSimpan() === 'gagal'" role="status">
             @switch (statusSimpan()) {
@@ -41,7 +41,7 @@
         </div>
         @if (instruksi()) {
           <!-- Satu baris: .instruksi memakai pre-wrap, spasi template akan ikut tampil. -->
-          <p class="instruksi" [class.instruksi-tiu6]="jenis() === 'TIU6'">{{ instruksi() }}@if (jenis() === 'TIU6') {<strong> {{ catatanAlasTiu6 }}</strong>}</p>
+          <p class="instruksi" [class.instruksi-tiu6]="bentuk() === 'benar-salah-gambar'">{{ instruksi() }}@if (bentuk() === 'benar-salah-gambar') {<strong> {{ catatanAlasTiu6 }}</strong>}</p>
         }
         <!-- Gambar disembunyikan sampai gambar soal ini benar-benar termuat, supaya gambar soal sebelumnya tidak tampil di soal ini. -->
         <div class="gambar-soal">
@@ -60,7 +60,7 @@
           }
         </div>
 
-        @if (jenis() === 'TIU5') {
+        @if (bentuk() === 'pilihan-gambar') {
           <p class="label-pilihan">Pilih nomor jawaban</p>
           <div class="pilihan-grid" role="radiogroup" [attr.aria-label]="'Jawaban soal ' + (indeks() + 1)">
             @for (p of pilihan5; track p) {
@@ -103,7 +103,7 @@
     <aside class="kolom-panel">
       <div class="kartu-polos">
         <strong class="judul-navigasi">Navigasi soal</strong>
-        <div class="grid-nomor" [class.empat-kolom]="jenis() === 'TIU6'">
+        <div class="grid-nomor" [class.empat-kolom]="bentuk() === 'benar-salah-gambar'">
           @for (x of soal(); track x.nomor; let i = $index) {
             <button type="button" [class]="'nomor ' + status(i)" [attr.aria-current]="i === indeks() ? 'step' : null"
                     [attr.aria-label]="'Soal ' + (i + 1)" (click)="ke(i)">{{ i + 1 }}</button>

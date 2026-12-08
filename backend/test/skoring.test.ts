@@ -54,3 +54,8 @@ test('interval Koran harus membagi habis durasi', () => {
 test('durasi harus bilangan bulat positif', () => {
   assert.match(galatDari((d) => (d.durasi_detik.KORAN = 0)), /durasi_detik\.KORAN/);
 });
+
+test('B-07: durasi Papikostik wajib ada, 900 detik di repo (D-23)', () => {
+  assert.equal(salinan().durasi_detik.PAPI, 900);
+  assert.match(galatDari((d) => delete (d.durasi_detik as Record<string, number>).PAPI), /durasi_detik\.PAPI/);
+});

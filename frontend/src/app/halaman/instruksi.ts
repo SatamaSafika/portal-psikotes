@@ -23,7 +23,7 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
             @if (info(); as i) {
               <div class="statistik">
                 <div><span class="teks-kecil">Durasi</span><span class="nilai">{{ durasi() }}</span></div>
-                @if (i.jenis_tes === 'KORAN') {
+                @if (i.bentuk === 'lajur-angka') {
                   <div><span class="teks-kecil">Jumlah halaman</span><span class="nilai">{{ i.jumlah_halaman }} halaman</span></div>
                 } @else {
                   <div><span class="teks-kecil">Jumlah soal</span><span class="nilai">{{ jumlahSoal() }}</span></div>
@@ -32,12 +32,12 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
             }
             @if (instruksi()) {
               <!-- Satu baris: .instruksi memakai pre-wrap, spasi template akan ikut tampil. -->
-              <p class="instruksi">{{ instruksi() }}@if (info()?.jenis_tes === 'TIU6') {<strong> {{ catatanAlasTiu6 }}</strong>}</p>
+              <p class="instruksi">{{ instruksi() }}@if (info()?.bentuk === 'benar-salah-gambar') {<strong> {{ catatanAlasTiu6 }}</strong>}</p>
             }
             @if (galat()) {
               <div class="kotak-galat" role="alert">{{ galat() }}</div>
             }
-            @if (info()?.jenis_tes === 'KORAN') {
+            @if (info()?.bentuk === 'lajur-angka') {
               <p>
                 Anda akan diberi daftar penjumlahan dua angka. Kerjakan secepat, seteliti mungkin, dan jawablah
                 sebanyak-banyaknya dengan tepat dalam waktu yang tersedia.
@@ -89,7 +89,7 @@ export class Instruksi implements OnInit {
   protected readonly jumlahSoal = computed(() => {
     const i = this.info();
     if (!i) return '';
-    return i.jenis_tes === 'TIU6' ? `${i.jumlah_soal} soal (${i.jumlah_nomor} butir)` : `${i.jumlah_soal} soal`;
+    return i.bentuk === 'benar-salah-gambar' ? `${i.jumlah_soal} soal (${i.jumlah_nomor} butir)` : `${i.jumlah_soal} soal`;
   });
 
   async ngOnInit(): Promise<void> {
@@ -97,7 +97,7 @@ export class Instruksi implements OnInit {
       await this.router.navigateByUrl('/tes/kerjakan');
       return;
     }
-    if (this.info()?.jenis_tes === 'KORAN') return; // instruksi Koran tetap di halaman ini
+    if (this.info()?.bentuk === 'lajur-angka') return; // instruksi Koran tetap di halaman ini
     try {
       this.instruksi.set((await this.pengerjaan.muatLatihan()).instruksi);
     } catch (galat) {

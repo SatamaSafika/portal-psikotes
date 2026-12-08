@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { muatTes, validasiTes } from '../src/config/tes.js';
 import {
+  BENTUK_TES,
+  KODE_TES,
   cocokSlug,
   identitasPeserta,
+  infoNetral,
   landingLevel,
   levelDari,
   pilihanLevelAdmin,
@@ -175,4 +178,15 @@ test('identitas peserta: slug tes dan slug landing, tanpa kode instrumen', () =>
   assert.deepEqual(identitasPeserta(K, 'TIU5', 'OPERATOR'), { tes: 'tes-2', level: 'operator' });
   assert.deepEqual(identitasPeserta(K, 'KORAN', null), { tes: 'tes-1', level: 'operator' });
   assert.deepEqual(identitasPeserta(K, 'SJT', 'SENIOR_MANAGER'), { tes: 'tes-3', level: 'senior-manager' });
+});
+
+test('K-28 (B-07): info peserta tanpa kode jenis tes, bentuk netral tanpa nama alat tes', () => {
+  const info = infoNetral({ jenis_tes: 'KORAN', nama: 'Peserta Uji', sisa_detik: 10 }, 'KORAN');
+  assert.deepEqual(info, { nama: 'Peserta Uji', sisa_detik: 10, bentuk: 'lajur-angka' });
+  assert.ok(!('jenis_tes' in info));
+  assert.deepEqual(infoNetral(null, 'PAPI'), { bentuk: 'dua-pernyataan' });
+  // Setiap tes punya bentuk berbeda, dan tidak ada yang memuat nama atau kode alat tes.
+  const bentuk = KODE_TES.map((t) => BENTUK_TES[t]);
+  assert.equal(new Set(bentuk).size, KODE_TES.length);
+  for (const b of bentuk) assert.doesNotMatch(b, /koran|kraepelin|tiu|papi|kostick|sjt/i);
 });

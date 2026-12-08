@@ -4,6 +4,9 @@ import { FOLDER_CONFIG } from './jalur.js';
 
 export type TesSkoring = 'TIU5' | 'TIU6' | 'KORAN';
 const DAFTAR_TES: TesSkoring[] = ['TIU5', 'TIU6', 'KORAN'];
+/** Tes yang punya durasi: tes berkategori di atas, ditambah Papikostik (B-07, D-23; skoringnya di B-08). */
+export type TesBerdurasi = TesSkoring | 'PAPI';
+const TES_BERDURASI: TesBerdurasi[] = [...DAFTAR_TES, 'PAPI'];
 
 export interface KategoriSkor {
   min: number;
@@ -39,7 +42,7 @@ export interface AspekKraepelin {
 
 export interface KonfigurasiSkoring {
   versi: string;
-  durasi_detik: Record<TesSkoring, number>;
+  durasi_detik: Record<TesBerdurasi, number>;
   TIU5: { masukan: 'total_benar'; kategori_dan_skor: KategoriSkor[] };
   TIU6: { masukan: 'total_benar'; kategori_dan_skor: KategoriSkor[] };
   KORAN: {
@@ -130,8 +133,10 @@ export function validasiSkoring(data: unknown): string[] {
   const d = data as Partial<KonfigurasiSkoring> & Record<string, unknown>;
   if (typeof d?.versi !== 'string' || d.versi === '') galat.push('versi wajib diisi');
 
-  for (const tes of DAFTAR_TES) {
+  for (const tes of TES_BERDURASI) {
     if (!bulatPositif(d?.durasi_detik?.[tes])) galat.push(`durasi_detik.${tes} harus bilangan bulat positif`);
+  }
+  for (const tes of DAFTAR_TES) {
     const bagian = d?.[tes] as { masukan?: unknown; kategori_dan_skor?: unknown } | undefined;
     if (bagian?.masukan !== 'total_benar') galat.push(`${tes}: masukan harus "total_benar"`);
     validasiKategori(tes, bagian?.kategori_dan_skor, galat);

@@ -9,7 +9,7 @@ import { buatTokenSesi, hashTokenSesi, tulisCookieSesi } from '../../lib/cookie.
 import { infoUjian, masuk, mulai } from './peserta.repo.js';
 import { muatTes } from '../../config/tes.js';
 import { jumlahNomor } from '../tes/pengerjaan.validasi.js';
-import { cocokSlug, identitasPeserta, landingLevel } from '../level/level.js';
+import { cocokSlug, identitasPeserta, infoNetral, landingLevel } from '../level/level.js';
 import { cekTokenIndividu, cekTokenKelompok, klaimKelompok, tesToken } from './kelompok.repo.js';
 import { cekPersetujuan, muatPersetujuan } from './persetujuan.js';
 import { DAFTAR_TES, validasiCekToken, validasiEmailPeserta, validasiMasuk, validasiMasukKelompok } from './sesi.validasi.js';
@@ -91,7 +91,8 @@ async function infoDenganDurasi(id: number, jenis: JenisTes, durasi: number) {
   const info = await infoUjian(id);
   const sisa = info?.sisa_detik ?? null;
   return {
-    ...info,
+    // K-28 (B-07): kode jenis tes tidak dikirim ke peserta; browser memilih tampilan dari bentuk netral.
+    ...infoNetral(info, jenis),
     // Slug netral menggantikan kolom Level mentah (D-12).
     ...identitasPeserta(muatTes(), jenis, info?.level ?? null),
     sisa_detik: sisa === null ? null : Math.min(sisa, durasi),

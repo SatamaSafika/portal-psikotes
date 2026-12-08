@@ -134,7 +134,7 @@ export class PengerjaanService {
     if (!this.sudahMulai()) this.terimaInfo(await this.api.mulai());
     const info = this.info()!;
 
-    if (info.jenis_tes === 'KORAN') {
+    if (info.bentuk === 'lajur-angka') {
       const [soal, jawaban] = await Promise.all([this.api.soalKoran(), this.api.jawaban()]);
       this.soalKoran.set(soal);
       this.jawaban.set(new Map(jawaban.jawaban.map((j) => [j.nomor, j.jawaban])));
@@ -192,7 +192,7 @@ export class PengerjaanService {
       else this.hitung = new HitungMundur(info.sisa_detik, sekarang);
       this.sisaDetik.set(this.hitung.sisa(sekarang));
     }
-    if (info.jenis_tes === 'KORAN' && info.berjalan_ms !== null) {
+    if (info.bentuk === 'lajur-angka' && info.berjalan_ms !== null) {
       if (this.jam) this.jam.sinkron(info.berjalan_ms, sekarang);
       else this.jam = new JamKoran(info.berjalan_ms, sekarang);
     }

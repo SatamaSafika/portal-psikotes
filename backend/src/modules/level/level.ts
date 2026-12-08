@@ -6,6 +6,25 @@ import type { KonfigurasiTes } from '../../config/tes.js';
 export const KODE_TES = ['KORAN', 'TIU5', 'TIU6', 'PAPI', 'SJT'] as const;
 export type KodeTes = (typeof KODE_TES)[number];
 
+/**
+ * Bentuk tampilan pengerjaan untuk browser peserta (B-07, K-28). Menjelaskan bentuk soal, bukan nama alat tes,
+ * supaya respons API peserta tidak memuat KORAN/TIU/PAPI/SJT (Panduan 6.1). Dashboard HC tetap memakai kode tes.
+ */
+export const BENTUK_TES = {
+  KORAN: 'lajur-angka',
+  TIU5: 'pilihan-gambar',
+  TIU6: 'benar-salah-gambar',
+  PAPI: 'dua-pernyataan',
+  SJT: 'situasi',
+} as const satisfies Record<KodeTes, string>;
+export type BentukTes = (typeof BENTUK_TES)[KodeTes];
+
+/** Info ujian untuk peserta: kolom jenis_tes dibuang, diganti bentuk netral (K-28). */
+export function infoNetral<T extends { jenis_tes?: unknown }>(info: T | null, jenis: KodeTes): Omit<T, 'jenis_tes'> & { bentuk: BentukTes } {
+  const { jenis_tes: _jenis, ...sisa } = info ?? ({} as T);
+  return { ...sisa, bentuk: BENTUK_TES[jenis] };
+}
+
 export const LEVEL = ['OPERATOR', 'FOREMAN', 'SUPERVISOR', 'KOORDINATOR', 'MANAGER', 'SENIOR_MANAGER'] as const;
 export type Level = (typeof LEVEL)[number];
 

@@ -1,7 +1,7 @@
 <div class="halaman">
   <app-kepala-portal [langkah]="4" />
   <main class="isi-halaman">
-    @if (jenis() === 'KORAN') {
+    @if (bentuk() === 'lajur-angka') {
       <div class="wadah"><app-latihan-koran /></div>
     } @else {
     <div class="wadah wadah-sedang">
@@ -21,13 +21,13 @@
         <div class="kartu">
           @if (instruksi()) {
             <!-- Satu baris: .instruksi memakai pre-wrap, spasi template akan ikut tampil. -->
-            <p class="instruksi" [class.instruksi-tiu6]="jenis() === 'TIU6'">{{ instruksi() }}@if (jenis() === 'TIU6') {<strong> {{ catatanAlasTiu6 }}</strong>}</p>
+            <p class="instruksi" [class.instruksi-tiu6]="bentuk() === 'benar-salah-gambar'">{{ instruksi() }}@if (bentuk() === 'benar-salah-gambar') {<strong> {{ catatanAlasTiu6 }}</strong>}</p>
           }
           <div class="gambar-soal">
             <img [src]="gambar(l.gambar)" alt="Gambar soal latihan {{ l.nomor }}" />
           </div>
 
-          @if (jenis() === 'TIU5') {
+          @if (bentuk() === 'pilihan-gambar') {
             <div class="pilihan-grid" role="radiogroup" [attr.aria-label]="'Jawaban latihan ' + l.nomor">
               @for (p of pilihan5; track p) {
                 @let h = hasil5(l.nomor);
@@ -48,7 +48,7 @@
                 }
               </div>
             }
-          } @else if (jenis() === 'TIU6') {
+          } @else if (bentuk() === 'benar-salah-gambar') {
             <table class="tabel-butir">
               <thead>
                 <tr><th>Butir</th><th>B</th><th>S</th><th>Kunci</th></tr>

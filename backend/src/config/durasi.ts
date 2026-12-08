@@ -1,4 +1,4 @@
-import { muatSkoring, type TesSkoring } from './skoring.js';
+import { muatSkoring, type TesBerdurasi } from './skoring.js';
 
 /**
  * Durasi uji coba: DURASI_UJI_DETIK di .env memperpendek durasi semua tes, supaya waktu habis
@@ -13,6 +13,6 @@ export function durasiUji(): number | null {
 }
 
 /** Durasi tes dalam detik: dari skoring.json, atau durasi uji coba di luar produksi. */
-export function durasiDetik(jenis: TesSkoring): number {
+export function durasiDetik(jenis: TesBerdurasi): number {
   return durasiUji() ?? muatSkoring().durasi_detik[jenis];
 }

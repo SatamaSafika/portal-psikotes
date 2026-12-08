@@ -27,7 +27,7 @@ export class Latihan implements OnInit {
   protected readonly pilihan5 = [1, 2, 3, 4, 5].map(String);
   protected readonly butir = Array.from({ length: BUTIR_PER_SOAL_TIU6 }, (_, i) => i + 1);
 
-  protected readonly jenis = computed(() => this.pengerjaan.info()?.jenis_tes ?? null);
+  protected readonly bentuk = computed(() => this.pengerjaan.info()?.bentuk ?? null);
   protected readonly labelTes = computed(() => labelTesPeserta(this.pengerjaan.info()?.tes));
   protected readonly instruksi = computed(() => this.pengerjaan.latihan()?.instruksi ?? null);
   protected readonly catatanAlasTiu6 = CATATAN_ALAS_TIU6;

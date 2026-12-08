@@ -5,8 +5,10 @@
   "durasi_detik": {
     "TIU5": 600,
     "TIU6": 600,
-    "KORAN": 572
+    "KORAN": 572,
+    "PAPI": 900
   },
+  "_catatan_durasi_papi": "Papikostik 15 menit (900 detik) dari Panduan Bridging v1.5 dan docs/tes/papikostik.md; prototipe v54 menulis [sesuai HC]. Keputusan pemilik proyek 8 Desember 2026 (D-23, B-07).",
   "TIU5": {
     "masukan": "total_benar",
     "kategori_dan_skor": [

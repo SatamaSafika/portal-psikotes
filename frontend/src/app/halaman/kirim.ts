@@ -52,7 +52,7 @@ export class Kirim implements OnInit {
   protected readonly sisa = computed(() => formatSisa(this.pengerjaan.sisaDetik() ?? 0));
   /** TIU 5: 30 soal; TIU 6: 40 butir. */
   protected readonly total = computed(() => this.pengerjaan.info()?.jumlah_nomor ?? 0);
-  protected readonly satuan = computed(() => (this.pengerjaan.info()?.jenis_tes === 'TIU6' ? 'butir' : 'soal'));
+  protected readonly satuan = computed(() => (this.pengerjaan.info()?.bentuk === 'benar-salah-gambar' ? 'butir' : 'soal'));
   protected readonly dijawab = computed(() => jumlahDijawab(this.total(), this.pengerjaan.jawaban()));
   protected readonly siap = signal(false);
   protected readonly mengirim = signal(false);

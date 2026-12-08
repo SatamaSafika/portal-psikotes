@@ -28,7 +28,7 @@ export class Kerjakan implements OnInit, OnDestroy {
   protected readonly statusSimpan = this.pengerjaan.statusSimpan;
   protected readonly instruksi = computed(() => this.pengerjaan.latihan()?.instruksi ?? null);
   protected readonly catatanAlasTiu6 = CATATAN_ALAS_TIU6;
-  protected readonly jenis = computed(() => this.info()?.jenis_tes ?? null);
+  protected readonly bentuk = computed(() => this.info()?.bentuk ?? null);
   protected readonly labelTes = computed(() => labelTesPeserta(this.info()?.tes));
   protected readonly sisa = computed(() => formatSisa(this.pengerjaan.sisaDetik() ?? 0));
   protected readonly hampirHabis = computed(() => (this.pengerjaan.sisaDetik() ?? 999) <= 60);
@@ -52,7 +52,7 @@ export class Kerjakan implements OnInit, OnDestroy {
     try {
       await this.pengerjaan.siapkanPengerjaan();
       this.siap.set(true);
-      if (this.jenis() !== 'KORAN') this.muatGambar();
+      if (this.bentuk() !== 'lajur-angka') this.muatGambar();
     } catch (galat) {
       this.galat.set(pesanGalat(galat));
     }
@@ -99,7 +99,7 @@ export class Kerjakan implements OnInit, OnDestroy {
 
   /** Nomor jawaban: TIU 5 = nomor soal; TIU 6 = nomor datar (soal - 1) x 5 + butir. */
   protected nomor(soalNomor: number, butir = 0): number {
-    return this.jenis() === 'TIU6' ? (soalNomor - 1) * BUTIR_PER_SOAL_TIU6 + butir : soalNomor;
+    return this.bentuk() === 'benar-salah-gambar' ? (soalNomor - 1) * BUTIR_PER_SOAL_TIU6 + butir : soalNomor;
   }
 
   protected nilai(nomor: number): string | null {
@@ -113,7 +113,7 @@ export class Kerjakan implements OnInit, OnDestroy {
 
   protected status(i: number): StatusNomor {
     const s = this.soal()[i];
-    const nomor = this.jenis() === 'TIU6' ? this.butir.map((b) => this.nomor(s.nomor, b)) : [s.nomor];
+    const nomor = this.bentuk() === 'benar-salah-gambar' ? this.butir.map((b) => this.nomor(s.nomor, b)) : [s.nomor];
     return statusNomor(i === this.indeks(), nomor, this.jawaban());
   }
 
