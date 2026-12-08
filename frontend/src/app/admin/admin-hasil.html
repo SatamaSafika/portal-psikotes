@@ -81,7 +81,7 @@
         <app-ikon nama="file-spreadsheet" />Ekspor Excel (.xlsx)
       </button>
       <button type="button" class="tombol tombol-garis-navy" [disabled]="peserta().length === 0" (click)="cetak(peserta())">
-        <app-ikon nama="printer" />Ekspor PDF
+        <app-ikon nama="printer" />Cetak PDF
       </button>
     </div>
   </div>
@@ -198,7 +198,7 @@
                 <td data-l="Aksi" class="g-batas">
                   <div class="grup-aksi">
                     <button type="button" class="tombol-aksi tombol-aksi-utama" title="Review" aria-label="Review" (click)="bukaReview(p)"><app-ikon nama="eye" [ukuran]="16" /><span class="label-aksi">Review</span></button>
-                    <button type="button" class="tombol-aksi" title="Cetak PDF" (click)="cetak([p])" [attr.aria-label]="'Cetak PDF ' + p.nama"><app-ikon nama="printer" [ukuran]="16" /></button>
+                    <button type="button" class="tombol-aksi" title="Cetak PDF" (click)="bukaPratinjau(p)" [attr.aria-label]="'Cetak PDF ' + p.nama"><app-ikon nama="printer" [ukuran]="16" /></button>
                     <button type="button" class="tombol-aksi" title="Detail jawaban" (click)="bukaDetail(p)" [attr.aria-label]="'Detail jawaban ' + p.nama"><app-ikon nama="file-text" [ukuran]="16" /></button>
                   </div>
                 </td>
@@ -277,7 +277,7 @@
           "–" berarti belum dihitung ulang atau tidak dapat dihitung, "—" berarti tidak diujikan. Kategori lengkap, interpretasi, dan
           highlight ada di Review, Cetak PDF, dan Ekspor Excel.
           Peserta serentak digabung menurut nama dalam sesi yang sama; nama sama untuk tes yang sama tidak digabung dan ditandai.
-          Filter, pill, Cari nama, Ekspor Excel, dan Ekspor PDF memakai baris yang sedang tampil.
+          Filter, pill, Cari nama, Ekspor Excel, dan Cetak PDF memakai baris yang sedang tampil.
         </app-catatan>
       </div>
     </div>
@@ -324,11 +324,27 @@
         }
       }
     </div>
+  } @else if (layar() === 'cetak' && pratinjau(); as p) {
+    <!-- Pratinjau cetak PDF (prototipe v54 HcCetakOperator, B-13). Nama perusahaan hanya muncul di hasil cetak (D-21). -->
+    <div class="pratinjau-cetak">
+      <div class="kepala-review">
+        <h1 class="judul">Pratinjau cetak PDF</h1>
+        <div class="grup-aksi">
+          <button type="button" class="tombol tombol-garis" (click)="cetak([p])"><app-ikon nama="printer" />Unduh PDF</button>
+          <button type="button" class="tombol tombol-garis" (click)="tutupPratinjau()">Kembali ke laporan</button>
+        </div>
+      </div>
+      <p class="kotak-info" role="note">
+        <app-ikon nama="info" />
+        <span>Pratinjau PDF mengikuti template laporan HC. Hanya PDF dan Excel yang memuat interpretasi, kesimpulan, dan deskripsi. Ekspor Excel memuat kolom yang sama dalam satu baris per peserta.</span>
+      </p>
+      <app-laporan-peserta class="kertas" [peserta]="p" [intervalDetik]="intervalDetik()" [catatan]="catatanUntuk(p)" />
+    </div>
   } @else if (review(); as p) {
     <app-review-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [ketentuan]="ketentuan()" [catatan]="catatanUntuk(p)"
                         [belumDisimpan]="belumDisimpan(p)" [menyimpan]="menyimpanCatatan()" [galatSimpan]="galatCatatan()"
                         (ubahCatatan)="ubahCatatan(p, $event)" (simpanCatatan)="simpanCatatan(p)"
-                        (cetak)="cetak([p])" (detail)="bukaDetail(p)" (kembali)="tutupReview()" />
+                        (cetak)="bukaPratinjau(p)" (detail)="bukaDetail(p)" (kembali)="tutupReview()" />
   }
 </div>
 

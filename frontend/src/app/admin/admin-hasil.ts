@@ -25,8 +25,9 @@ import { ReviewPeserta } from './review-peserta';
 import { buatXlsx, unduhXlsx } from './xlsx';
 
 /**
- * Hasil dan laporan: satu baris per peserta berisi ringkasan semua tesnya. Review membuka Laporan Peserta,
- * Cetak PDF mencetak laporan itu (Simpan sebagai PDF di dialog cetak), Detail jawaban membuka jawaban per nomor
+ * Hasil dan laporan: satu baris per peserta berisi ringkasan semua tesnya. Review membuka laporan di layar,
+ * Cetak PDF membuka Pratinjau cetak PDF (B-13, prototipe v54 HcCetakOperator) dengan tombol Unduh PDF (dialog cetak
+ * browser, Simpan sebagai PDF); tombol Cetak PDF di toolbar mencetak semua baris yang tampil. Detail jawaban membuka jawaban per nomor
  * dan tracking Koran per interval (benar/salah, tanpa kunci). Ekspor Excel (.xlsx) berisi rekap per peserta dan detail per tes. Hanya admin HC.
  *
  * Tabel final prototipe v54 (B-11, D-18): lima grup kolom (Peserta, Sesi, Hasil tes, Perhatian, Aksi), sub-kolom Hasil
@@ -76,7 +77,7 @@ export class AdminHasil implements OnInit {
     );
   });
 
-  /** Baris yang tampil (filter + pill). Ekspor Excel dan Ekspor PDF memakai baris ini. */
+  /** Baris yang tampil (filter + pill). Ekspor Excel dan Cetak PDF di toolbar memakai baris ini. */
   protected readonly peserta = computed(() => {
     const daftar = this.pesertaTersaring();
     return this.tampilan() === 'perhatian' ? daftar.filter((p) => catatanPerhatian(p).length > 0) : daftar;
@@ -164,12 +165,29 @@ export class AdminHasil implements OnInit {
   protected readonly cetakan = signal<PesertaHasil[]>([]);
 
   /**
-   * Tampilan yang sedang terbuka (B-12): Detail jawaban di atas Review, Review di atas tabel. Menutup Detail yang dibuka
-   * dari Review kembali ke Review; keadaan tabel (filter, pill, baris terbuka) tetap karena hanya disembunyikan.
+   * Tampilan yang sedang terbuka (B-12, B-13): Detail jawaban dan Pratinjau cetak di atas Review, Review di atas tabel.
+   * Menutup Detail atau Pratinjau yang dibuka dari Review kembali ke Review; keadaan tabel (filter, pill, baris terbuka)
+   * tetap karena hanya disembunyikan.
    */
-  protected readonly layar = computed<'tabel' | 'review' | 'jawaban'>(() =>
-    this.detail() ? 'jawaban' : this.review() ? 'review' : 'tabel',
+  protected readonly layar = computed<'tabel' | 'review' | 'jawaban' | 'cetak'>(() =>
+    this.detail() ? 'jawaban' : this.pratinjau() ? 'cetak' : this.review() ? 'review' : 'tabel',
   );
+
+  // ----- Pratinjau cetak PDF (B-13) -----
+  private readonly pratinjauKunci = signal<string | null>(null);
+  protected readonly pratinjau = computed(() => this.peserta().find((p) => p.kunci === this.pratinjauKunci()) ?? null);
+
+  /** Ikon Cetak di baris tabel dan tombol Cetak PDF di Review membuka pratinjau (prototipe v54). */
+  protected bukaPratinjau(p: PesertaHasil): void {
+    this.pratinjauKunci.set(p.kunci);
+    this.keAtas();
+  }
+
+  /** Kembali ke laporan: ke Review bila dibuka dari Review, selain itu ke tabel. */
+  protected tutupPratinjau(): void {
+    this.pratinjauKunci.set(null);
+    this.keAtas();
+  }
 
   /** Gulir ke awal halaman setelah berganti tampilan (scrollIntoView tidak ada di lingkungan tes). */
   private keAtas(): void {

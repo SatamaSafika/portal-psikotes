@@ -1635,3 +1635,24 @@ details.templat {
     border-left: none;
   }
 }
+
+// Catatan HC di Review: isian dan tombol Simpan catatan (revisi HC 19 November 2026). Dipindah dari _laporan.scss di B-13.
+.laporan-isian {
+  width: 100%;
+  font: inherit;
+  padding: 8px;
+  border: 1px solid var(--kontrol);
+  border-radius: var(--radius-kecil);
+}
+
+.baris-simpan-catatan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 8px;
+
+  .teks-galat {
+    color: var(--salah);
+  }
+}

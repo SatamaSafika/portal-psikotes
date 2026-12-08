@@ -147,6 +147,57 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     expect(akar().querySelectorAll('.pill-tampilan .pill')[1].getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('B-13: ikon Cetak dan tombol Review membuka Pratinjau cetak PDF; Unduh PDF mencetak; Kembali ke laporan pulang ke asal', async () => {
+    await buka();
+    const cetak = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const tombolPratinjau = (label: string): HTMLButtonElement =>
+      [...akar().querySelectorAll<HTMLButtonElement>('.pratinjau-cetak .kepala-review button')].find((b) => teks(b) === label)!;
+
+    // Dari ikon Cetak di baris tabel.
+    barisHasil()[0].querySelector<HTMLButtonElement>('[aria-label="Cetak PDF Peserta Satu"]')!.click();
+    await segarkan();
+    expect(akar().querySelector('.tabel-hasil')).toBeNull();
+    expect(teks(akar().querySelector('.pratinjau-cetak h1'))).toBe('Pratinjau cetak PDF');
+    expect(teks(akar().querySelector('.pratinjau-cetak .kotak-info'))).toContain('Pratinjau PDF mengikuti template laporan HC.');
+    expect(teks(akar().querySelector('.pratinjau-cetak .laporan-identitas'))).toContain('Peserta Satu');
+    expect(cetak).not.toHaveBeenCalled();
+
+    // Unduh PDF: laporan dirender di area cetak lalu dialog cetak browser.
+    tombolPratinjau('Unduh PDF').click();
+    await segarkan();
+    expect(akar().querySelectorAll('.area-cetak app-laporan-peserta').length).toBe(1);
+    expect(cetak).toHaveBeenCalledTimes(1);
+
+    // Kembali ke laporan dari tabel: kembali ke tabel.
+    tombolPratinjau('Kembali ke laporan').click();
+    await segarkan();
+    expect(barisHasil().length).toBe(3);
+
+    // Dari Review: Kembali ke laporan kembali ke Review.
+    barisHasil()[0].querySelector<HTMLButtonElement>('.tombol-aksi-utama')!.click();
+    await segarkan();
+    [...akar().querySelectorAll<HTMLButtonElement>('.kepala-review button')].find((b) => teks(b) === 'Cetak PDF')!.click();
+    await segarkan();
+    expect(akar().querySelector('.pratinjau-cetak')).not.toBeNull();
+    tombolPratinjau('Kembali ke laporan').click();
+    await segarkan();
+    expect(teks(akar().querySelector('.kepala-review h1'))).toBe('Laporan peserta');
+    cetak.mockRestore();
+  });
+
+  it('Cetak PDF di toolbar mencetak semua baris yang tampil, satu laporan per peserta', async () => {
+    await buka();
+    const cetak = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const tombol = [...akar().querySelectorAll<HTMLButtonElement>('button')].find((b) => teks(b) === 'Cetak PDF')!;
+    tombol.click();
+    await segarkan();
+    expect([...akar().querySelectorAll('.area-cetak app-laporan-peserta .laporan-identitas tr:first-child td')].map(teks)).toEqual([
+      ': Peserta Satu', ': Peserta Dua', ': Peserta Tiga',
+    ]);
+    expect(cetak).toHaveBeenCalledTimes(1);
+    cetak.mockRestore();
+  });
+
   it('chevron membuka dan menutup baris detail: skor per tes, cek kewajaran, catatan, tautan review', async () => {
     await buka();
     const tombol = barisHasil()[0].querySelector<HTMLButtonElement>('.tombol-buka')!;

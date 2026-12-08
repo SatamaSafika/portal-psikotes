@@ -1,21 +1,15 @@
-import { Component, computed, input, output } from '@angular/core';
-import type { JenisTes } from '../core/model';
-import { formatTanggal } from './admin-alat';
-import type { BarisHasil, PesertaHasil } from './admin-model';
+import { Component, computed, input } from '@angular/core';
+import { LABEL_TES_SINGKAT, aspekKraepelin, formatTanggal, labelLevel, type AspekTampil } from './admin-alat';
+import type { PesertaHasil } from './admin-model';
 import { GrafikInterval } from './grafik-interval';
 
-const JUDUL_TES: Record<JenisTes, string> = {
-  TIU5: 'Tes Intelegensi Umum (TIU 5)',
-  TIU6: 'Tes Intelegensi Umum (TIU 6)',
-  KORAN: 'Tes Koran / Kraepelin',
-};
-
 /**
- * Laporan Peserta: dokumen individual untuk Review dan cetak. Memuat identitas, hasil tiap tes yang selesai,
- * grafik Koran, dan catatan HC. Kolom N Koran tidak ditampilkan (revisi HC 10 November 2026; N tetap di Excel).
- * Format mengikuti contoh dokumen dari pemilik proyek (11 November 2026). Catatan HC disimpan di database lewat tombol
- * Simpan catatan (revisi HC 19 November 2026, menggantikan keputusan 5 November) dan ikut tercetak.
- * Tanpa kunci jawaban. Hanya untuk admin HC.
+ * Laporan Peserta untuk Cetak PDF (B-13), mengikuti prototipe v54 HcCetakOperator dan template Contoh Laporan HC:
+ * judul, identitas (Nama Kandidat, Level, Sesi, Tanggal), Analisa Tes Kinerja (4 aspek Kraepelin + grafik per interval),
+ * Analisa Tes TIU (D-20, menjawab K-11), lalu Catatan HC/Area Pengembangan. Bagian Papikostik dan SJT ditambah di B-08/B-10.
+ *
+ * Highlight merah (baris skor 1-2) hanya di sini, tidak di UI (K-21). Nama perusahaan hanya muncul di hasil cetak,
+ * tidak di pratinjau layar (keputusan pemilik proyek 8 Desember, D-21). Tanpa kunci jawaban. Hanya untuk admin HC.
  */
 @Component({
   selector: 'app-laporan-peserta',
@@ -23,110 +17,91 @@ const JUDUL_TES: Record<JenisTes, string> = {
   template: `
     @let p = peserta();
     <article class="laporan">
-      <header class="laporan-kepala">Portal Psikotes</header>
-      <h2 class="laporan-judul">Laporan Hasil Psikotes</h2>
-      <p class="laporan-subjudul">Ringkasan Hasil Peserta</p>
+      <h2 class="laporan-judul">
+        LAPORAN HASIL PSIKOTES SELEKSI
+        <span class="laporan-perusahaan hanya-cetak">PT BAKRIE AUTOPARTS</span>
+      </h2>
 
-      <dl class="laporan-identitas">
-        <dt>Nama Peserta</dt><dd>{{ p.nama }}</dd>
-        @if (p.email) {
-          <!-- Satu baris; email yang terlalu panjang dipotong (revisi HC 19 November 2026). Alamat lengkap ada di title dan Excel. -->
-          <dt>Email</dt><dd class="laporan-email" [attr.title]="p.email">{{ p.email }}</dd>
-        }
-        <dt>Sesi</dt><dd>{{ p.nama_sesi }}</dd>
-        <dt>Tanggal Tes</dt><dd>{{ tanggal() }}</dd>
-      </dl>
+      <table class="laporan-identitas">
+        <tbody>
+          <tr><th scope="row">Nama Kandidat</th><td>: {{ p.nama }}</td></tr>
+          <tr><th scope="row">Level</th><td>: {{ level() }}</td></tr>
+          <tr><th scope="row">Sesi</th><td>: {{ p.nama_sesi }} · {{ p.mode === 'KELOMPOK' ? 'Serentak' : 'Individu' }}</td></tr>
+          <tr><th scope="row">Tanggal</th><td>: {{ tanggal() }}</td></tr>
+        </tbody>
+      </table>
 
-      @for (t of p.tes; track t.ujian_id; let i = $index) {
+      @if (koran(); as k) {
         <section class="laporan-bagian">
-          <h3>{{ nomor(i) }} · {{ judul[t.jenis_tes] }}</h3>
+          <h3>Analisa Tes Kinerja</h3>
           <table class="laporan-tabel">
-            <thead>
-              <tr>
-                <th>{{ t.jenis_tes === 'KORAN' ? 'Dikerjakan' : 'Dijawab' }}</th><th>Benar</th><th>Salah</th>
-                <th>Kategori</th><th>Skor akhir</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Aspek Penilaian</th><th class="kol-skor">Skor</th><th>Kategori</th></tr></thead>
             <tbody>
-              <tr>
-                <td>{{ t.jumlah_dijawab ?? '—' }}</td><td>{{ t.jumlah_benar ?? '—' }}</td><td>{{ t.jumlah_salah ?? '—' }}</td>
-                <td class="laporan-kategori" [attr.data-skor]="t.skor_akhir">{{ t.kategori ?? 'Belum dihitung' }}</td><td>{{ t.skor_akhir ?? '—' }}</td>
-              </tr>
+              @for (a of aspek(); track a.nama) {
+                <tr [class.flag]="rendah(a.skor)">
+                  <td><b>{{ a.nama }} Kerja</b></td>
+                  <td>{{ a.skor ?? '—' }}</td>
+                  <td [class.flagc]="rendah(a.skor)">{{ a.kategori ?? a.ket ?? '—' }}</td>
+                </tr>
+              }
             </tbody>
           </table>
-          @if (t.status === 'WAKTU_HABIS') {
-            <p class="laporan-catatan-kecil">Terkirim otomatis karena waktu habis.</p>
-          }
-          @if (grafikDari(t); as iv) {
-            <app-grafik-interval [interval]="iv" [detik]="intervalDetik()" [denganTabel]="false" />
+          @if (k.ringkasan_interval; as iv) {
+            <app-grafik-interval [interval]="iv" [detik]="intervalDetik()" [denganTabel]="false" gaya="cetak" />
           }
         </section>
       }
 
-      <section class="laporan-bagian">
-        <h3>Catatan / Komentar HC</h3>
-        @if (bisaDiisi()) {
-          <textarea class="laporan-isian tanpa-cetak" rows="4" maxlength="2000" aria-label="Catatan atau komentar HC"
-                    [value]="catatan()" (input)="ubahCatatan.emit(nilai($event))"></textarea>
-          <div class="baris-simpan-catatan tanpa-cetak">
-            <button type="button" class="tombol-aksi tombol-aksi-sorot" [disabled]="!belumDisimpan() || menyimpan()"
-                    (click)="simpanCatatan.emit()">{{ menyimpan() ? 'Menyimpan...' : 'Simpan catatan' }}</button>
-            <span class="laporan-catatan-kecil" role="status">
-              @if (galatSimpan()) {
-                <span class="teks-galat">{{ galatSimpan() }}</span>
-              } @else if (belumDisimpan()) {
-                Belum disimpan.
-              } @else if (p.catatan.catatan_hc_pada; as w) {
-                Tersimpan {{ waktuSimpan(w) }} oleh {{ p.catatan.catatan_hc_oleh }}.
-              } @else {
-                Catatan disimpan di sistem dan ikut tercetak.
+      @if (tiu().length > 0) {
+        <section class="laporan-bagian">
+          <h3>Analisa Tes TIU</h3>
+          <table class="laporan-tabel">
+            <thead><tr><th>Tes</th><th class="kol-skor">Skor</th><th>Kategori</th></tr></thead>
+            <tbody>
+              @for (t of tiu(); track t.ujian_id) {
+                <tr [class.flag]="rendah(t.skor_akhir)">
+                  <td><b>{{ labelTes[t.jenis_tes] }}</b></td>
+                  <td>{{ t.skor_akhir ?? '—' }}</td>
+                  <td [class.flagc]="rendah(t.skor_akhir)">{{ t.kategori ?? 'Belum dihitung' }}</td>
+                </tr>
               }
-            </span>
-          </div>
-        }
-        <div class="laporan-catatan-cetak" [class.hanya-cetak]="bisaDiisi()">
-          @if (catatan().trim()) {
-            {{ catatan() }}
-          } @else {
-            <span></span><span></span><span></span>
-          }
-        </div>
-      </section>
+            </tbody>
+          </table>
+        </section>
+      }
 
-      <footer class="laporan-kaki">Dokumen internal HC · Portal Psikotes</footer>
+      <table class="laporan-catatan">
+        <tbody>
+          <tr>
+            <td>
+              <b>Catatan HC/Area Pengembangan</b>
+              <div class="laporan-catatan-isi">{{ catatan().trim() }}</div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </article>
   `,
 })
 export class LaporanPeserta {
   readonly peserta = input.required<PesertaHasil>();
   readonly intervalDetik = input.required<number>();
+  /** Catatan HC (draf bila ada, selain itu yang tersimpan). Kosong = kotak kosong untuk ditulis tangan. */
   readonly catatan = input('');
-  /** true di Review (ada kotak isian), false di salinan untuk cetak. */
-  readonly bisaDiisi = input(false);
-  /** Draf berbeda dari catatan yang tersimpan. */
-  readonly belumDisimpan = input(false);
-  readonly menyimpan = input(false);
-  readonly galatSimpan = input('');
-  readonly ubahCatatan = output<string>();
-  readonly simpanCatatan = output<void>();
 
-  /** "2026-11-19 10:32:05" menjadi "19 November 2026 10:32". */
-  protected waktuSimpan(w: string): string {
-    return `${formatTanggal(w.slice(0, 10))} ${w.slice(11, 16)}`;
-  }
-
-  protected readonly judul = JUDUL_TES;
+  protected readonly labelTes = LABEL_TES_SINGKAT;
+  protected readonly level = computed(() => labelLevel(this.peserta().level));
   protected readonly tanggal = computed(() => this.peserta().tanggal.map(formatTanggal).join(', '));
+  protected readonly koran = computed(() => this.peserta().tes.find((t) => t.jenis_tes === 'KORAN') ?? null);
+  protected readonly aspek = computed<AspekTampil[]>(() => {
+    const k = this.koran();
+    return k ? aspekKraepelin(k) : [];
+  });
+  /** TIU yang diikuti, urut baku (tes peserta sudah urut baku). */
+  protected readonly tiu = computed(() => this.peserta().tes.filter((t) => t.jenis_tes === 'TIU5' || t.jenis_tes === 'TIU6'));
 
-  protected nomor(i: number): string {
-    return String(i + 1).padStart(2, '0');
-  }
-
-  protected grafikDari(t: BarisHasil): BarisHasil['ringkasan_interval'] {
-    return t.jenis_tes === 'KORAN' ? t.ringkasan_interval : null;
-  }
-
-  protected nilai(e: Event): string {
-    return (e.target as HTMLTextAreaElement).value;
+  /** Kurang / Kurang Sekali (skor 1-2) diberi highlight di PDF. */
+  protected rendah(skor: number | null): boolean {
+    return skor !== null && skor <= 2;
   }
 }

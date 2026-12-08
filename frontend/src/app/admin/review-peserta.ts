@@ -18,7 +18,7 @@ import { GrafikInterval } from './grafik-interval';
 /**
  * Review peserta di layar (prototipe v54 HcLaporan, B-12, D-19): identitas, Hasil per tes, Analisa Tes Kinerja
  * (4 aspek Kraepelin + cek kewajaran), grafik Koran, dan Catatan HC. Hanya skor dan kategori; interpretasi dan
- * highlight hanya di Cetak PDF dan Ekspor Excel (K-21). Cetak PDF tetap memakai LaporanPeserta sampai B-13.
+ * highlight hanya di Cetak PDF dan Ekspor Excel (K-21). Tombol Cetak PDF membuka Pratinjau cetak PDF (B-13).
  * Tanpa kunci jawaban. Hanya untuk admin HC.
  */
 @Component({
