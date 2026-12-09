@@ -19,7 +19,13 @@ export interface KonfigurasiTes {
     TIU6: { jumlah_soal: number; butir_per_soal: number; jumlah_latihan: number };
     KORAN: { halaman: number; lajur_per_halaman: number; angka_per_lajur: number; jumlah_latihan: number };
     /** Papikostik (B-07): susunan saja. Kode dimensi tidak di sini (aturan keras 1), hanya di bank. */
-    PAPI: { jumlah_nomor: number; jumlah_dimensi: number; muncul_per_dimensi: number };
+    PAPI: {
+      jumlah_nomor: number;
+      jumlah_dimensi: number;
+      muncul_per_dimensi: number;
+      /** B-07 lanjutan (D-27): detik tanpa jawaban baru sebelum ujian dihentikan sebagai TIDAK_SELESAI. */
+      batas_pengaman_detik: number;
+    };
   };
 }
 
@@ -27,7 +33,7 @@ const KOLOM: { [T in keyof KonfigurasiTes['tes']]: (keyof KonfigurasiTes['tes'][
   TIU5: ['jumlah_soal', 'jumlah_latihan', 'jumlah_pilihan'],
   TIU6: ['jumlah_soal', 'butir_per_soal', 'jumlah_latihan'],
   KORAN: ['halaman', 'lajur_per_halaman', 'angka_per_lajur', 'jumlah_latihan'],
-  PAPI: ['jumlah_nomor', 'jumlah_dimensi', 'muncul_per_dimensi'],
+  PAPI: ['jumlah_nomor', 'jumlah_dimensi', 'muncul_per_dimensi', 'batas_pengaman_detik'],
 };
 
 /** Mengembalikan daftar galat. Kosong berarti valid. */

@@ -3,6 +3,7 @@
 // Kolom database PascalCase (db/11); hasil query di-alias ke snake_case supaya tipe dan API tidak berubah.
 import sql from 'mssql';
 import { ambilPool } from '../../db/pool.js';
+import { isiParameter, sqlAktivitasTerakhir, sqlLewatPengaman, sqlMasihBerjalan, type BatasWaktu } from '../tes/batas-waktu.js';
 import type { JenisTes } from './undangan.js';
 
 /** Awal sesi sebagai DATETIME2 dari kolom Tanggal dan WaktuBuka. */
@@ -57,14 +58,14 @@ export async function masuk(
 
 /**
  * Sesi peserta sah bila ujian masih BERJALAN dan:
- * belum mulai -> sebelum jam tutup sesi; sudah mulai -> sampai batas_selesai + toleransi.
+ * belum mulai -> sebelum jam tutup sesi; sudah mulai -> Koran/TIU sampai batas_selesai + toleransi sesi,
+ * Papikostik selama belum lewat batas pengaman sejak aktivitas terakhir (B-07 lanjutan, tanpa kirim paksa).
  */
-export async function pakaiSesiPeserta(sesiHash: Buffer): Promise<UjianPeserta | null> {
+export async function pakaiSesiPeserta(sesiHash: Buffer, b: BatasWaktu): Promise<UjianPeserta | null> {
   const pool = await ambilPool();
-  const hasil = await pool
-    .request()
+  const hasil = await isiParameter(pool.request(), b)
     .input('sesiHash', sql.VarBinary(32), sesiHash)
-    .input('toleransi', sql.Int, TOLERANSI_SESI_MENIT)
+    .input('toleransiSesi', sql.Int, TOLERANSI_SESI_MENIT)
     .query<UjianPeserta>(
       `UPDATE u
           SET SesiPesertaAktif = SYSDATETIME()
@@ -73,9 +74,30 @@ export async function pakaiSesiPeserta(sesiHash: Buffer): Promise<UjianPeserta |
         WHERE u.SesiPesertaHash = @sesiHash
           AND u.Status = 'BERJALAN'
           AND ((u.MulaiPada IS NULL AND SYSDATETIME() < u.BerlakuSampai)
-            OR (u.MulaiPada IS NOT NULL AND SYSDATETIME() <= DATEADD(MINUTE, @toleransi, u.BatasSelesai)))`,
+            OR (u.MulaiPada IS NOT NULL AND u.JenisTes <> @jenisAnjuran
+                AND SYSDATETIME() <= DATEADD(MINUTE, @toleransiSesi, u.BatasSelesai))
+            OR ${sqlMasihBerjalan('u')})`,
     );
   return hasil.recordset[0] ?? null;
+}
+
+/**
+ * Untuk sesi yang ditolak: true bila ujian di balik sesi ini dihentikan batas pengaman (TIDAK_SELESAI).
+ * Bila sudah lewat batas tetapi penutupan berkala belum berjalan, ditandai sekarang. Hanya membaca baris milik
+ * cookie peserta itu sendiri, jadi tidak membuka status ujian orang lain.
+ */
+export async function sesiDihentikan(sesiHash: Buffer, b: BatasWaktu): Promise<boolean> {
+  const pool = await ambilPool();
+  const hasil = await isiParameter(pool.request(), b)
+    .input('sesiHash', sql.VarBinary(32), sesiHash)
+    .query<{ status: string }>(
+      `UPDATE u
+          SET Status = 'TIDAK_SELESAI', SelesaiPada = ${sqlAktivitasTerakhir('u')}, SesiPesertaAktif = NULL
+         FROM dbo.HCIS_Psikotes_Ujian u
+        WHERE u.SesiPesertaHash = @sesiHash AND ${sqlLewatPengaman('u')};
+       SELECT Status AS status FROM dbo.HCIS_Psikotes_Ujian WHERE SesiPesertaHash = @sesiHash;`,
+    );
+  return hasil.recordset[0]?.status === 'TIDAK_SELESAI';
 }
 
 export interface InfoUjian {
@@ -91,6 +113,11 @@ export interface InfoUjian {
   batas_selesai: string | null;
   /** Sisa detik menurut jam server, null bila belum mulai. */
   sisa_detik: number | null;
+  /**
+   * Detik setelah batas_selesai menurut jam server (0 bila belum lewat, null bila belum mulai). Dipakai timer
+   * hitung naik Papikostik (5.4.2); tes lain sudah ditutup saat batas lewat.
+   */
+  lewat_detik: number | null;
   /**
    * Milidetik sejak mulai menurut jam server, null bila belum mulai. Dipakai browser untuk menyamakan
    * jam waktu_ms Koran setelah refresh, supaya waktu jawaban berikutnya tidak lebih kecil dari yang tersimpan.
@@ -111,6 +138,9 @@ export async function infoUjian(id: number): Promise<InfoUjian | null> {
               CASE WHEN BatasSelesai IS NULL THEN NULL
                    WHEN BatasSelesai <= SYSDATETIME() THEN 0
                    ELSE DATEDIFF(SECOND, SYSDATETIME(), BatasSelesai) END AS sisa_detik,
+              CASE WHEN BatasSelesai IS NULL THEN NULL
+                   WHEN SYSDATETIME() <= BatasSelesai THEN 0
+                   ELSE DATEDIFF(SECOND, BatasSelesai, SYSDATETIME()) END AS lewat_detik,
               -- MulaiPada DATETIME2(0) dibulatkan ke detik terdekat, jadi bisa sedikit di depan jam sekarang.
               CASE WHEN MulaiPada IS NULL THEN NULL
                    WHEN MulaiPada > SYSDATETIME() THEN 0

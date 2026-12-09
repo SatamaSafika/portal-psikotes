@@ -39,7 +39,9 @@
       "_catatan": "B-07 (D-23): 90 nomor, dua pernyataan per nomor, 20 dimensi x 9 kemunculan. Urutan tetap 1-90, tanpa contoh soal. Kode dimensi hanya di bank/<versi>/papikostik.json.",
       "jumlah_nomor": 90,
       "jumlah_dimensi": 20,
-      "muncul_per_dimensi": 9
+      "muncul_per_dimensi": 9,
+      "_catatan_waktu": "B-07 lanjutan (Panduan Bridging v1.11 5.4.2, D-26 s.d. D-29): durasi_detik.PAPI di skoring.json hanya batas anjuran, tanpa kirim paksa. batas_pengaman_detik: bila tidak ada jawaban baru selama sekian detik sejak jawaban terakhir (atau sejak mulai bila belum ada jawaban), ujian menjadi TIDAK_SELESAI tanpa skor.",
+      "batas_pengaman_detik": 1800
     }
   }
 }

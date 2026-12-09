@@ -5,6 +5,7 @@ import { TES_SKORING } from '../../config/skoring.js';
 import { ambilPool } from '../../db/pool.js';
 import type { BarisJawaban, HasilUjian } from '../skoring/koreksi.js';
 import type { Level } from '../level/level.js';
+import { TES_WAKTU_ANJURAN } from '../tes/batas-waktu.js';
 import type { JenisTes } from '../token/undangan.js';
 
 const SELESAI = `Status IN ('DIKIRIM', 'WAKTU_HABIS')`;
@@ -106,14 +107,17 @@ export interface Ringkasan {
 /** Ringkasan hari ini menurut jam server database, individu dan kelompok. */
 export async function ringkasanHariIni(): Promise<Ringkasan> {
   const pool = await ambilPool();
-  const angka = await pool.request().query<Omit<Ringkasan, 'jadwal_hari_ini'>>(
+  // Papikostik tetap "sedang mengerjakan" setelah batas anjuran lewat (tanpa kirim paksa, B-07 lanjutan);
+  // yang lewat batas pengaman sudah menjadi TIDAK_SELESAI oleh penutupan berkala.
+  const angka = await pool.request().input('jenisAnjuran', sql.VarChar(10), TES_WAKTU_ANJURAN).query<Omit<Ringkasan, 'jadwal_hari_ini'>>(
     `SELECT
        CONVERT(CHAR(10), CAST(SYSDATETIME() AS DATE), 23) AS tanggal_server,
        (SELECT COUNT(DISTINCT ${ORANG}) FROM dbo.HCIS_Psikotes_Ujian WHERE ${SELESAI}) AS total_selesai,
        (SELECT COUNT(DISTINCT ${ORANG}) FROM dbo.HCIS_Psikotes_Ujian
          WHERE ${SELESAI} AND CAST(SelesaiPada AS DATE) = CAST(SYSDATETIME() AS DATE)) AS selesai_hari_ini,
        (SELECT COUNT(DISTINCT ${ORANG}) FROM dbo.HCIS_Psikotes_Ujian
-         WHERE Status = 'BERJALAN' AND MulaiPada IS NOT NULL AND BatasSelesai > SYSDATETIME()) AS sedang_mengerjakan`,
+         WHERE Status = 'BERJALAN' AND MulaiPada IS NOT NULL
+           AND (BatasSelesai > SYSDATETIME() OR JenisTes = @jenisAnjuran)) AS sedang_mengerjakan`,
   );
   const jadwal = await pool.request().query<Ringkasan['jadwal_hari_ini'][number]>(
     `SELECT u.SesiId AS sesi_id, u.NamaSesi AS nama_sesi, u.JenisTes AS jenis_tes, 'INDIVIDU' AS mode,

@@ -9,17 +9,25 @@ import { ujianAktif, wajibPeserta } from '../token/wajib-peserta.js';
 import { angkaKoran, jalurGambar, muatBank, soalPublik, type BankTermuat } from './bank.js';
 import { latihanPublik, periksaLatihan } from './latihan.js';
 import { soalPublikPapi } from './papikostik.js';
+import { batasWaktu, responsTutup } from './batas-waktu.js';
 import * as repo from './pengerjaan.repo.js';
 import { gambarBoleh, jumlahNomor, validasiJawabanTiu, validasiKoran } from './pengerjaan.validasi.js';
 
-const WAKTU_HABIS = 'Waktu pengerjaan sudah habis';
 /** Bank aktif tanpa papikostik.json yang sah. Masalah pemasangan di server, bukan kesalahan peserta. */
 const BANK_TIDAK_TERSEDIA = { pesan: 'Soal tes ini belum tersedia. Hubungi panitia.', kode: 'BANK_TIDAK_TERSEDIA' } as const;
-const toleransiKirim = (): number => muatTes().pengerjaan.toleransi_kirim_detik;
+
+/**
+ * 409 saat ujian sudah tidak menerima jawaban, dengan kode menurut penyebab (B-07 lanjutan):
+ * WAKTU_HABIS (Koran/TIU), TES_DIHENTIKAN (batas pengaman Papikostik), TES_DITUTUP (sudah dikirim atau dibatalkan).
+ */
+async function balasTutup(res: Response, id: number): Promise<void> {
+  const b = batasWaktu();
+  res.status(409).json(responsTutup(await repo.alasanTutup(id, b), b.pengamanDetik));
+}
 
 /** Keadaan ujian dan bank versinya. Null (dan respons sudah dikirim) bila ujian tidak ditemukan. */
 async function siapkan(res: Response): Promise<{ keadaan: repo.KeadaanUjian; bank: BankTermuat } | null> {
-  const keadaan = await repo.keadaanUjian(ujianAktif(res).id, toleransiKirim());
+  const keadaan = await repo.keadaanUjian(ujianAktif(res).id, batasWaktu());
   if (!keadaan) {
     res.status(404).json({ pesan: 'Ujian tidak ditemukan' });
     return null;
@@ -52,7 +60,8 @@ export function rutePengerjaan(): Router {
     const s = await siapkan(res);
     if (!s) return;
     if (!s.keadaan.boleh_tulis) {
-      res.status(409).json({ pesan: s.keadaan.sudah_mulai ? WAKTU_HABIS : 'Tes belum dimulai' });
+      if (s.keadaan.sudah_mulai) await balasTutup(res, ujianAktif(res).id);
+      else res.status(409).json({ pesan: 'Tes belum dimulai' });
       return;
     }
     const jenis = ujianAktif(res).jenis_tes;
@@ -111,8 +120,8 @@ export function rutePengerjaan(): Router {
       res.status(400).json({ pesan: 'Jawaban tidak valid', galat: v.galat, kode: 'JAWABAN_INVALID' });
       return;
     }
-    if (!(await repo.simpanTiu(ujian.id, toleransiKirim(), v.jawaban))) {
-      res.status(409).json({ pesan: WAKTU_HABIS });
+    if (!(await repo.simpanTiu(ujian.id, batasWaktu(), v.jawaban))) {
+      await balasTutup(res, ujian.id);
       return;
     }
     res.status(204).end();
@@ -127,7 +136,7 @@ export function rutePengerjaan(): Router {
     }
     const konfig = muatTes();
     const data = (req.body as Record<string, unknown> | undefined)?.jawaban;
-    const hasil = await repo.simpanKoran(ujian.id, konfig.pengerjaan.toleransi_kirim_detik, (ctx) =>
+    const hasil = await repo.simpanKoran(ujian.id, batasWaktu(), (ctx) =>
       validasiKoran(data, {
         ...ctx,
         maksNomor: jumlahNomor('KORAN', konfig),
@@ -135,7 +144,7 @@ export function rutePengerjaan(): Router {
         toleransiMs: konfig.pengerjaan.toleransi_waktu_ms,
       }),
     );
-    if (hasil.status === 'tutup') res.status(409).json({ pesan: WAKTU_HABIS });
+    if (hasil.status === 'tutup') await balasTutup(res, ujian.id);
     // kode (B-18): browser bereaksi sesuai penyebab, bukan menganggap semua 400 sebagai salah urutan.
     else if (hasil.status === 'tolak') res.status(400).json({ pesan: 'Jawaban ditolak', galat: hasil.galat, kode: hasil.kode });
     else res.json({ nomor_terakhir: hasil.nomor_terakhir });
@@ -144,7 +153,8 @@ export function rutePengerjaan(): Router {
   rute.post('/kirim', async (_req, res) => {
     const ujian = ujianAktif(res);
     const id = ujian.id;
-    // Papikostik: kirim hanya setelah semua nomor terjawab di server (D-23). Waktu habis tetap menutup otomatis.
+    // Papikostik: kirim hanya setelah semua nomor terjawab di server (D-23). Tanpa kirim paksa saat waktu anjuran
+    // habis (5.4.2); hanya batas pengaman yang menghentikan (TIDAK_SELESAI).
     if (ujian.jenis_tes === 'PAPI') {
       const terjawab = (await repo.ambilJawaban(id)).filter((j) => j.jawaban !== null).length;
       const wajib = jumlahNomor('PAPI', muatTes());
@@ -153,8 +163,8 @@ export function rutePengerjaan(): Router {
         return;
       }
     }
-    if (!(await repo.kirim(id, toleransiKirim()))) {
-      res.status(409).json({ pesan: 'Ujian tidak bisa dikirim: belum dimulai atau waktu sudah habis' });
+    if (!(await repo.kirim(id, batasWaktu()))) {
+      await balasTutup(res, id);
       return;
     }
     // Hasil langsung dihitung. Bila gagal, pemeriksaan berkala menghitungnya nanti; peserta tetap selesai.

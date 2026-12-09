@@ -9,6 +9,7 @@ import { buatTokenSesi, hashTokenSesi, tulisCookieSesi } from '../../lib/cookie.
 import { infoUjian, masuk, mulai } from './peserta.repo.js';
 import { muatTes } from '../../config/tes.js';
 import { muatBank } from '../tes/bank.js';
+import { batasWaktu, TES_WAKTU_ANJURAN } from '../tes/batas-waktu.js';
 import { keadaanUjian } from '../tes/pengerjaan.repo.js';
 import { jumlahNomor } from '../tes/pengerjaan.validasi.js';
 import { cocokSlug, identitasPeserta, infoNetral, landingLevel } from '../level/level.js';
@@ -99,6 +100,8 @@ async function infoDenganDurasi(id: number, jenis: JenisTes, durasi: number) {
     ...identitasPeserta(muatTes(), jenis, info?.level ?? null),
     sisa_detik: sisa === null ? null : Math.min(sisa, durasi),
     durasi_detik: durasi,
+    // B-07 lanjutan (5.4.2): durasi hanya anjuran, tanpa kirim otomatis; browser beralih ke hitung naik dari lewat_detik.
+    waktu_anjuran: jenis === TES_WAKTU_ANJURAN,
     ...jumlahSoal(jenis),
   };
 }
@@ -195,7 +198,7 @@ export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
     const ujian = ujianAktif(res);
     // Papikostik: pastikan bank ujian ini memuat soalnya SEBELUM timer berjalan, supaya waktu peserta tidak terbuang (B-07).
     if (ujian.jenis_tes === 'PAPI') {
-      const keadaan = await keadaanUjian(ujian.id, muatTes().pengerjaan.toleransi_kirim_detik);
+      const keadaan = await keadaanUjian(ujian.id, batasWaktu());
       if (keadaan && !(await muatBank(keadaan.bank_versi)).papi) {
         res.status(503).json({ pesan: 'Soal tes ini belum tersedia. Hubungi panitia.', kode: 'BANK_TIDAK_TERSEDIA' });
         return;

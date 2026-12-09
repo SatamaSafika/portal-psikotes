@@ -186,7 +186,8 @@ export async function daftarSesi(): Promise<(SesiRingkas & Record<string, number
             SUM(CASE WHEN u.Status = 'BELUM_DIPAKAI' THEN 1 ELSE 0 END) AS belum_dipakai,
             SUM(CASE WHEN u.Status = 'BERJALAN' THEN 1 ELSE 0 END) AS berjalan,
             SUM(CASE WHEN u.Status IN ('DIKIRIM', 'WAKTU_HABIS') THEN 1 ELSE 0 END) AS selesai,
-            SUM(CASE WHEN u.Status = 'DICABUT' THEN 1 ELSE 0 END) AS dicabut
+            SUM(CASE WHEN u.Status = 'DICABUT' THEN 1 ELSE 0 END) AS dicabut,
+            SUM(CASE WHEN u.Status = 'TIDAK_SELESAI' THEN 1 ELSE 0 END) AS tidak_selesai
        FROM dbo.HCIS_Psikotes_Sesi s
        LEFT JOIN dbo.HCIS_Psikotes_Ujian u ON u.SesiId = s.Id
       GROUP BY s.Id, s.NamaSesi, s.Tanggal, s.WaktuBuka, s.WaktuTutup, s.DaftarTes, s.BankVersi, s.Mode, s.Level

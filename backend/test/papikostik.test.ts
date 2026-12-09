@@ -10,7 +10,7 @@ import { tesTersedia } from '../src/modules/token/sesi.service.js';
 
 const ASLI = muatTes();
 // Susunan kecil: 6 nomor, 4 dimensi x 3 kemunculan (6 x 2 = 4 x 3).
-const K: KonfigurasiTes = { ...ASLI, tes: { ...ASLI.tes, PAPI: { jumlah_nomor: 6, jumlah_dimensi: 4, muncul_per_dimensi: 3 } } };
+const K: KonfigurasiTes = { ...ASLI, tes: { ...ASLI.tes, PAPI: { jumlah_nomor: 6, jumlah_dimensi: 4, muncul_per_dimensi: 3, batas_pengaman_detik: 1800 } } };
 const PASANGAN = [['W', 'X'], ['Y', 'Z'], ['W', 'Y'], ['X', 'Z'], ['W', 'Z'], ['X', 'Y']];
 const PENANDA = 'TEKS-DUMMY-JANGAN-BOCOR';
 
@@ -94,7 +94,7 @@ test('tes.json: PAPI wajib ada dan konsisten (dimensi x kemunculan = 2 x nomor)'
   assert.deepEqual({ jumlah_nomor, jumlah_dimensi, muncul_per_dimensi }, { jumlah_nomor: 90, jumlah_dimensi: 20, muncul_per_dimensi: 9 });
   const tanpa = { ...ASLI, tes: { ...ASLI.tes, PAPI: undefined } };
   assert.match(validasiTes(tanpa).join('\n'), /PAPI\.jumlah_nomor harus bilangan bulat positif/);
-  const tidakKonsisten = { ...ASLI, tes: { ...ASLI.tes, PAPI: { jumlah_nomor: 90, jumlah_dimensi: 20, muncul_per_dimensi: 8 } } };
+  const tidakKonsisten = { ...ASLI, tes: { ...ASLI.tes, PAPI: { jumlah_nomor: 90, jumlah_dimensi: 20, muncul_per_dimensi: 8, batas_pengaman_detik: 1800 } } };
   assert.match(validasiTes(tidakKonsisten).join('\n'), /harus sama dengan 2 x PAPI\.jumlah_nomor/);
 });
 

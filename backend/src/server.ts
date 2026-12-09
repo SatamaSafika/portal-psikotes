@@ -6,6 +6,7 @@ import { muatTes } from './config/tes.js';
 import { tutupPool } from './db/pool.js';
 import { kunciToken } from './lib/sandi-token.js';
 import { hitungTertunda } from './modules/hasil/hasil.service.js';
+import { batasPengamanUji, batasWaktu } from './modules/tes/batas-waktu.js';
 import { tutupOtomatis } from './modules/tes/pengerjaan.repo.js';
 
 // Konfigurasi tes dan skoring diperiksa saat mulai: server tidak jalan bila tidak valid.
@@ -15,6 +16,10 @@ muatSkoring();
 kunciToken();
 const uji = durasiUji();
 if (uji !== null) console.warn(`PERINGATAN: DURASI_UJI_DETIK aktif, semua tes berdurasi ${uji} detik (hanya untuk pengujian).`);
+const pengamanUji = batasPengamanUji();
+if (pengamanUji !== null) {
+  console.warn(`PERINGATAN: BATAS_PENGAMAN_UJI_DETIK aktif, Papikostik dihentikan setelah ${pengamanUji} detik tanpa jawaban (hanya untuk pengujian).`);
+}
 
 const port = Number(process.env.PORT ?? 3000);
 
@@ -22,13 +27,14 @@ const server = app.listen(port, () => {
   console.log(`API berjalan di http://localhost:${port}`);
 });
 
-// Ujian yang waktunya habis terkirim otomatis; token yang jadwalnya lewat menjadi kedaluwarsa;
+// Ujian yang waktunya habis terkirim otomatis (bukan Papikostik); Papikostik tanpa jawaban baru selama batas
+// pengaman menjadi tidak selesai; token yang jadwalnya lewat menjadi kedaluwarsa;
 // lalu ujian selesai yang belum punya hasil dihitung.
 // Galat hanya dicetak nomornya atau pesannya, tanpa data peserta.
 const SELANG_TUTUP_MS = 15_000;
 async function jalankanTutupOtomatis(): Promise<void> {
   try {
-    await tutupOtomatis(muatTes().pengerjaan.toleransi_kirim_detik);
+    await tutupOtomatis(batasWaktu());
     await hitungTertunda();
   } catch (galat) {
     const nomor = (galat as { number?: unknown })?.number;
