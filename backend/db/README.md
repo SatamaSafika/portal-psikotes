@@ -41,6 +41,10 @@ Setelah berhasil:
 
 `13_catatan_hc.sql` (revisi HC 19 November 2026, menggantikan keputusan 5 November "catatan HC tidak disimpan"). Jalankan setelah `12`. Hanya ADD COLUMN di `HCIS_Psikotes_Ujian`: `CatatanHc NVARCHAR(2000)`, `CatatanHcPada DATETIME2(0)`, `CatatanHcOleh NVARCHAR(50)` (username admin). Catatan satu Laporan Peserta ditulis ke semua baris tes peserta itu di sesi yang sama. Termasuk data peserta, ikut retensi 4 bulan.
 
+`14_level_jenis_tes.sql` (B-03, 3 Desember 2026). Jalankan setelah `13`. Kolom `Level` di sesi dan ujian, `HasilRinci` (JSON) di ujian, dan CHECK `JenisTes` diperluas dengan `PAPI` dan `SJT`. Pengaman: hanya berjalan di `PSIKOTES_UJI`.
+
+`15_status_tidak_selesai.sql` (B-07 lanjutan, 9 Desember 2026). Jalankan setelah `14`. Hanya mengganti CHECK `Status` di `HCIS_Psikotes_Ujian` supaya menerima `TIDAK_SELESAI`: Papikostik yang dihentikan server karena tidak ada jawaban baru selama 30 menit (sejak jawaban terakhir, atau sejak mulai). Tanpa kolom baru dan tanpa mengubah data; aman dijalankan ulang; satu transaksi. Pengaman: hanya berjalan di `PSIKOTES_UJI`.
+
 Setelah 12 dan 13, pemeriksaan bagian 2 skrip 11 menghasilkan 79 kolom (bukan 74); CHECK tetap 10 dan indeks terfilter tetap 4.
 
 Penting: `TOKEN_KUNCI` tidak boleh diganti setelah dipakai. Token yang disandikan dengan kunci lama tidak bisa dibuka lagi (verifikasi peserta tidak terpengaruh, hanya tampilan di dashboard).
