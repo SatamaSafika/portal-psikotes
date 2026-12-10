@@ -2,6 +2,7 @@ import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
@@ -68,9 +69,21 @@ describe('layar awal dan route peserta', () => {
     return url();
   }
 
-  it('hanya menampilkan judul, tanpa tombol, tautan, atau daftar', () => {
-    expect(akar().textContent?.trim()).toBe('Portal Psikotes');
-    expect(ada('a, button, input, li, [title], [aria-label]')).toBe(false);
+  it('layar awal POP: judul beraksesibilitas, tanpa tombol, tautan, input, atau daftar', () => {
+    const h1 = akar().querySelector('h1');
+    expect(h1?.getAttribute('aria-label')).toBe('POP – Psychotest Online Platform');
+    // Huruf, ikon, angka hiasan, dan tagline hanya dekorasi: disembunyikan dari pembaca layar.
+    for (const anak of h1?.children ?? []) expect(anak.getAttribute('aria-hidden')).toBe('true');
+    expect(akar().querySelectorAll('[aria-label]').length).toBe(1);
+    expect(akar().textContent).toContain('Psychotest Online Platform');
+    expect(akar().textContent).not.toContain('Portal Psikotes');
+    expect(ada('a, button, input, li, [title]')).toBe(false);
+    expect(TestBed.inject(Title).getTitle()).toBe('POP – Psychotest Online Platform');
+  });
+
+  it('judul tab halaman lain tetap Portal Psikotes', async () => {
+    await buka('/belum-tersedia');
+    expect(TestBed.inject(Title).getTitle()).toBe('Belum tersedia · Portal Psikotes');
   });
 
   it.each(['o', 'O'])('%s ke landing Operator', async (key) => {

@@ -12,11 +12,11 @@ import { muatLanding, PilihTes } from './halaman/pilih-tes';
 import { Selesai } from './halaman/selesai';
 import { Verifikasi } from './halaman/verifikasi';
 
-// Judul tab netral "Portal Psikotes" (tanpa nama perusahaan).
+// Judul tab netral "Portal Psikotes" (tanpa nama perusahaan). Hanya layar awal memakai branding POP.
 // Peserta: /:level (landing level, B-04) dan /:level/tes-n (verifikasi). Rute tetap (admin, tes, selesai,
 // belum-tersedia, masuk) didaftarkan lebih dulu supaya tidak tertangkap sebagai slug level.
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', component: Landing, title: 'Portal Psikotes' },
+  { path: '', pathMatch: 'full', component: Landing, title: 'POP – Psychotest Online Platform' },
   { path: 'belum-tersedia', component: BelumTersedia, title: 'Belum tersedia · Portal Psikotes' },
   // B-18: koneksi putus atau server gangguan saat membuka halaman tes (sesi tidak hilang).
   { path: 'gangguan', component: Gangguan, title: 'Gangguan · Portal Psikotes' },
