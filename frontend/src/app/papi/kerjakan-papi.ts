@@ -1,13 +1,14 @@
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { pesanGalat } from '../core/api.service';
-import { INSTRUKSI_SINGKAT_PAPI } from '../core/model';
+import { INSTRUKSI_SINGKAT_PAPI, TEKS_WAKTU_ANJURAN } from '../core/model';
 import { jumlahDijawab, statusNomor, type StatusNomor } from '../core/navigasi';
 import { PengerjaanService } from '../core/pengerjaan.service';
 
 /**
  * Pengerjaan bentuk dua-pernyataan (prototipe v54 layar 18, B-07). Satu nomor per tampilan, pilih A atau B.
  * Memilih langsung pindah ke nomor berikutnya; pilihan bisa diganti tetapi tidak dikosongkan. Tombol Kirim
- * baru muncul setelah semua nomor terisi; server tetap memeriksa kelengkapan saat kirim. Konfirmasi kirim
+ * nonaktif sampai semua nomor terisi, dengan penghitung "Belum dijawab: n" (5.4.2); server tetap memeriksa
+ * kelengkapan saat kirim. Konfirmasi kirim
  * berupa tahap di halaman ini. Tidak ada jawaban benar atau salah, dan tidak ada kode dimensi di browser.
  */
 @Component({
@@ -53,10 +54,13 @@ import { PengerjaanService } from '../core/pengerjaan.service';
                 <li><span class="nomor kosong"></span> Belum dijawab</li>
               </ul>
             </div>
-            @if (lengkap()) {
-              <button type="button" class="tombol tombol-navy tombol-penuh" (click)="keKonfirmasi()">Kirim jawaban</button>
-            } @else {
-              <p class="teks-redup teks-kecil papi-petunjuk">Tombol kirim muncul setelah {{ total() }} nomor terisi.</p>
+            <!-- B-07 lanjutan (5.4.2): penghitung nomor kosong; Kirim nonaktif sampai semua terisi (teks D-28 no. 3d). -->
+            @if (!lengkap()) {
+              <p class="papi-belum" role="status"><strong>Belum dijawab: {{ total() - dijawab() }}</strong></p>
+            }
+            <button type="button" class="tombol tombol-navy tombol-penuh" [disabled]="!lengkap()" (click)="keKonfirmasi()">Kirim jawaban</button>
+            @if (!lengkap()) {
+              <p class="teks-redup teks-kecil papi-petunjuk">{{ teksKirimBelumAktif }}</p>
             }
           </aside>
         }
@@ -89,6 +93,7 @@ export class KerjakanPapi {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly instruksiSingkat = INSTRUKSI_SINGKAT_PAPI;
+  protected readonly teksKirimBelumAktif = TEKS_WAKTU_ANJURAN.kirimBelumAktif;
   protected readonly soal = this.pengerjaan.soalPapi;
   protected readonly jawaban = this.pengerjaan.jawaban;
   protected readonly statusSimpan = this.pengerjaan.statusSimpan;

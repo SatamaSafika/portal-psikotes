@@ -17,6 +17,12 @@ const SINKRON_MS = 30_000;
 export const PERCOBAAN_SIMPAN_WAKTU_HABIS = 3;
 export const JEDA_SIMPAN_WAKTU_HABIS_MS = 1000;
 
+/**
+ * Penyebab pengerjaan ditutup: kirim manual, waktu habis (batas keras), dihentikan batas pengaman (B-07 lanjutan),
+ * atau ditutup server karena sebab lain pada tes berbatas anjuran (mis. dibatalkan HC).
+ */
+export type AlasanSelesai = 'kirim' | 'waktu' | 'dihentikan' | 'ditutup';
+
 const jeda = (ms: number): Promise<void> => new Promise((selesai) => setTimeout(selesai, ms));
 
 /** Antrean simpan TIU atau Koran, sejauh yang dibutuhkan saat menutup pengerjaan. */
@@ -50,6 +56,10 @@ export class PengerjaanService {
   /** Jawaban per nomor (TIU 6 dan Koran: nomor datar). null = kosong. */
   readonly jawaban = signal<ReadonlyMap<number, string | null>>(new Map());
   readonly sisaDetik = signal<number | null>(null);
+  /** Detik waktu tambahan setelah batas anjuran (B-07 lanjutan); 0 sebelum batas atau untuk tes berbatas keras. */
+  readonly lewatDetik = signal(0);
+  /** Durasi hanya anjuran (dua-pernyataan, 5.4.2): tidak ada kirim otomatis saat 00:00. */
+  readonly waktuAnjuran = computed(() => this.info()?.waktu_anjuran === true);
   readonly sudahMulai = computed(() => !!this.info()?.mulai_pada);
   /** Soal dan jawaban sudah dimuat dan hitung mundur berjalan. */
   readonly siap = signal(false);
@@ -102,10 +112,19 @@ export class PengerjaanService {
     );
   }
 
-  /** 409 = waktu habis, 401 = sesi sudah ditutup server: tutup pengerjaan, tidak perlu dicoba lagi. */
+  /** 409 = ujian sudah tidak menerima jawaban, 401 = sesi sudah ditutup server: tutup pengerjaan, tidak dicoba lagi. */
   private tanganiGalatSimpan(galat: unknown): void {
     const s = statusGalat(galat);
-    if (s === 409 || s === 401) void this.selesai('waktu');
+    if (s === 409 || s === 401) void this.selesai(this.alasanTutup(galat));
+  }
+
+  /**
+   * Penyebab ujian ditutup server, menurut kode (B-07 lanjutan): batas pengaman (TES_DIHENTIKAN) punya halaman
+   * sendiri. Tes berbatas anjuran tidak pernah "waktu habis", jadi penutupan lain di sana = ditutup.
+   */
+  private alasanTutup(galat: unknown): AlasanSelesai {
+    if (kodeGalat(galat) === 'TES_DIHENTIKAN') return 'dihentikan';
+    return this.waktuAnjuran() ? 'ditutup' : 'waktu';
   }
 
   /** Muat info ujian dari server. Melempar galat (mis. 401) bila sesi peserta tidak berlaku. */
@@ -197,9 +216,10 @@ export class PengerjaanService {
     this.info.set(info);
     const sekarang = performance.now();
     if (info.sisa_detik !== null) {
-      if (this.hitung) this.hitung.sinkron(info.sisa_detik, sekarang);
-      else this.hitung = new HitungMundur(info.sisa_detik, sekarang);
-      this.sisaDetik.set(this.hitung.sisa(sekarang));
+      const lewat = info.lewat_detik ?? 0;
+      if (this.hitung) this.hitung.sinkron(info.sisa_detik, sekarang, lewat);
+      else this.hitung = new HitungMundur(info.sisa_detik, sekarang, lewat);
+      this.perbaruiWaktu(sekarang);
     }
     if (info.bentuk === 'lajur-angka' && info.berjalan_ms !== null) {
       if (this.jam) this.jam.sinkron(info.berjalan_ms, sekarang);
@@ -211,11 +231,19 @@ export class PengerjaanService {
     this.hentikanWaktu();
     this.detik = setInterval(() => {
       if (!this.hitung) return;
-      const sisa = this.hitung.sisa(performance.now());
-      this.sisaDetik.set(sisa);
-      if (sisa === 0) void this.selesai('waktu');
+      const sisa = this.perbaruiWaktu(performance.now());
+      // Waktu anjuran (5.4.2): tidak ada kirim otomatis, timer beralih ke hitung naik.
+      if (sisa === 0 && !this.waktuAnjuran()) void this.selesai('waktu');
     }, 250);
     this.sinkron = setInterval(() => this.sinkronInfo(), SINKRON_MS);
+  }
+
+  /** Perbarui sisa dan waktu tambahan dari jam yang disamakan dengan server. Mengembalikan sisa. */
+  private perbaruiWaktu(sekarang: number): number {
+    const sisa = this.hitung!.sisa(sekarang);
+    this.sisaDetik.set(sisa);
+    this.lewatDetik.set(this.waktuAnjuran() ? this.hitung!.lewat(sekarang) : 0);
+    return sisa;
   }
 
   /** Samakan info dan jam dengan server. Galat lain diabaikan (dicoba lagi di sinkron berikutnya). */
@@ -223,8 +251,8 @@ export class PengerjaanService {
     this.api.saya().then(
       (info) => this.terimaInfo(info),
       (galat) => {
-        // Sesi sudah ditutup server (mis. waktu habis lebih dulu di server).
-        if (statusGalat(galat) === 401) void this.selesai('waktu');
+        // Sesi sudah ditutup server (waktu habis lebih dulu di server, atau batas pengaman dua-pernyataan).
+        if (statusGalat(galat) === 401) void this.selesai(this.alasanTutup(galat));
       },
     );
   }
@@ -257,28 +285,46 @@ export class PengerjaanService {
    * Bila ada jawaban yang tidak tersimpan, halaman selesai diberi tahu (?tertunda=1) supaya tidak menulis
    * "Jawaban Anda telah tersimpan" (B-18).
    */
-  private async selesai(alasan: 'kirim' | 'waktu'): Promise<void> {
+  private async selesai(alasan: AlasanSelesai): Promise<void> {
     if (this.menutup) return;
     this.menutup = true;
     this.hentikanWaktu();
     const antrean: AntreanTutup = this.antreanKoran() ?? this.antreanTiu();
     let tersimpan = false;
     try {
-      tersimpan = alasan === 'waktu' ? await this.simpanSisaSaatWaktuHabis(antrean) : await antrean.kosongkan();
-      if (!tersimpan && alasan === 'kirim' && !antrean.ditolakPermanen) {
-        throw new Error('Sebagian jawaban belum tersimpan. Periksa koneksi lalu coba lagi.');
+      if (alasan === 'dihentikan' || alasan === 'ditutup') {
+        // Server sudah menutup ujian (B-07 lanjutan): tidak ada yang bisa disimpan atau dikirim lagi.
+        // Jujur ke peserta: "tertunda" hanya bila memang masih ada jawaban yang belum sampai ke server.
+        // Status ikut diperiksa: kiriman yang sedang berjalan (lalu ditolak) sudah keluar dari daftar tertunda
+        // tetapi belum tersimpan.
+        const a = this.antreanTiu();
+        tersimpan = a.status() === 'tersimpan' && !a.adaTertunda;
+      } else {
+        tersimpan = alasan === 'waktu' ? await this.simpanSisaSaatWaktuHabis(antrean) : await antrean.kosongkan();
+        if (!tersimpan && alasan === 'kirim' && !antrean.ditolakPermanen) {
+          throw new Error('Sebagian jawaban belum tersimpan. Periksa koneksi lalu coba lagi.');
+        }
+        await this.api.kirim();
       }
-      await this.api.kirim();
     } catch (galat) {
+      const s = statusGalat(galat);
+      const kode = kodeGalat(galat);
+      // Kirim ditolak karena batas pengaman (409/401 TES_DIHENTIKAN): halaman akhirnya halaman penghentian.
+      if (kode === 'TES_DIHENTIKAN') alasan = 'dihentikan';
+      // Tes berbatas anjuran tidak pernah "waktu habis": kirim yang ditolak karena ujian sudah ditutup = ditutup.
+      // Tes berbatas keras tetap seperti sebelumnya (alur Operator tidak berubah).
+      else if (alasan === 'kirim' && (s === 409 || s === 401) && kode !== 'BELUM_LENGKAP' && this.waktuAnjuran()) {
+        alasan = 'ditutup';
+      }
       // Dua-pernyataan: server menolak kirim karena masih ada nomor yang belum tersimpan (B-07). Bukan waktu habis:
       // muat ulang jawaban dari server supaya navigasi menunjukkan nomor yang kosong, lalu peserta melanjutkan.
-      if (alasan === 'kirim' && kodeGalat(galat) === 'BELUM_LENGKAP') {
+      if (alasan === 'kirim' && kode === 'BELUM_LENGKAP') {
         this.menutup = false;
         this.jalankanWaktu();
         await this.segarkanJawaban();
         throw galat;
       }
-      if (alasan === 'kirim' && statusGalat(galat) !== 409 && statusGalat(galat) !== 401) {
+      if (alasan === 'kirim' && s !== 409 && s !== 401) {
         // Kirim manual gagal karena jaringan: biarkan peserta mencoba lagi.
         this.menutup = false;
         this.jalankanWaktu();
@@ -294,7 +340,7 @@ export class PengerjaanService {
     }
     this.reset();
     const queryParams: Record<string, string> = {};
-    if (alasan === 'waktu') queryParams['alasan'] = 'waktu';
+    if (alasan !== 'kirim') queryParams['alasan'] = alasan;
     if (!tersimpan) queryParams['tertunda'] = '1';
     await this.router.navigate(['/selesai'], { queryParams });
   }
@@ -318,6 +364,7 @@ export class PengerjaanService {
     this.soalKoran.set(null);
     this.jawaban.set(new Map());
     this.sisaDetik.set(null);
+    this.lewatDetik.set(0);
     this.siap.set(false);
     this.hitung = null;
     this.jam = null;

@@ -79,6 +79,50 @@ app-kerjakan {
   &.genting {
     background: #b42318;
   }
+
+  // Waktu tambahan setelah batas anjuran (B-07 lanjutan, 5.4.2): merah semantik sistem warna (keputusan HC).
+  &.tambahan {
+    background: #a9443a;
+  }
+}
+
+// Pita menetap saat waktu anjuran habis (5.4.2). Di bawah kepala tes, satu baris, merah lembut.
+.pita-waktu {
+  background: var(--salah-muda);
+  color: #a9443a;
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 10px 0;
+  text-align: center;
+}
+
+// Pemberitahuan singkat sisa 5 menit: kanan atas di bawah kepala tes, hilang sendiri.
+.pemberitahuan-waktu {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 360px;
+  background: var(--oranye-muda);
+  color: var(--oranye-muda-teks);
+  border-radius: var(--radius-field);
+  box-shadow: 0 10px 30px rgba(25, 63, 105, 0.18);
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tutup-pemberitahuan {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
 }
 
 // ---------- tata letak TIU ----------
@@ -645,6 +689,13 @@ app-kerjakan-koran .lajur {
 .papi-petunjuk {
   margin: 0;
   text-align: center;
+}
+
+// Penghitung nomor kosong di atas tombol Kirim (5.4.2).
+.papi-belum {
+  margin: 0;
+  text-align: center;
+  color: var(--oranye-muda-teks);
 }
 
 .area-papi .status-simpan {

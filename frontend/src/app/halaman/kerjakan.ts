@@ -1,7 +1,14 @@
-import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiPeserta, pesanGalat } from '../core/api.service';
-import { BUTIR_PER_SOAL_TIU6, CATATAN_ALAS_TIU6, labelTesPeserta } from '../core/model';
+import {
+  BUTIR_PER_SOAL_TIU6,
+  CATATAN_ALAS_TIU6,
+  LAMA_PEMBERITAHUAN_MS,
+  SISA_PEMBERITAHUAN_DETIK,
+  TEKS_WAKTU_ANJURAN,
+  labelTesPeserta,
+} from '../core/model';
 import { statusNomor, type StatusNomor } from '../core/navigasi';
 import { PemuatGambar } from '../core/pemuat-gambar';
 import { PengerjaanService } from '../core/pengerjaan.service';
@@ -35,6 +42,35 @@ export class Kerjakan implements OnInit, OnDestroy {
   protected readonly sisa = computed(() => formatSisa(this.pengerjaan.sisaDetik() ?? 0));
   protected readonly hampirHabis = computed(() => (this.pengerjaan.sisaDetik() ?? 999) <= 60);
 
+  // ---- Waktu anjuran (B-07 lanjutan, 5.4.2, teks D-28 no. 3) ----
+  protected readonly teks = TEKS_WAKTU_ANJURAN;
+  /** Lewat 00:00 pada tes berbatas anjuran: timer hitung naik dan pita menetap. */
+  protected readonly waktuTambahan = computed(
+    () => this.pengerjaan.waktuAnjuran() && this.pengerjaan.siap() && this.pengerjaan.sisaDetik() === 0,
+  );
+  protected readonly tambahan = computed(() => formatSisa(this.pengerjaan.lewatDetik()));
+  /** Pemberitahuan sisa 5 menit: sekali per halaman, hilang sendiri atau ditutup peserta. */
+  protected readonly pemberitahuanTampil = signal(false);
+  private pemberitahuanSudah = false;
+  private pewaktuPemberitahuan: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    effect(() => {
+      const sisa = this.pengerjaan.sisaDetik();
+      if (this.pemberitahuanSudah || !this.pengerjaan.waktuAnjuran() || !this.pengerjaan.siap()) return;
+      if (sisa === null || sisa <= 0 || sisa > SISA_PEMBERITAHUAN_DETIK) return;
+      this.pemberitahuanSudah = true;
+      this.pemberitahuanTampil.set(true);
+      this.pewaktuPemberitahuan = setTimeout(() => this.tutupPemberitahuan(), LAMA_PEMBERITAHUAN_MS);
+    });
+  }
+
+  protected tutupPemberitahuan(): void {
+    if (this.pewaktuPemberitahuan !== null) clearTimeout(this.pewaktuPemberitahuan);
+    this.pewaktuPemberitahuan = null;
+    this.pemberitahuanTampil.set(false);
+  }
+
   protected readonly pilihan5 = [1, 2, 3, 4, 5].map(String);
   protected readonly butir = Array.from({ length: BUTIR_PER_SOAL_TIU6 }, (_, i) => i + 1);
 
@@ -62,6 +98,7 @@ export class Kerjakan implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.tutupPemberitahuan();
     this.pemuat.tutup();
   }
 

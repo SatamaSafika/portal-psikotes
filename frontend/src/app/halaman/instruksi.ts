@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { pesanGalat } from '../core/api.service';
 import { LEVEL_BAWAAN } from '../core/level-peserta';
-import { CATATAN_ALAS_TIU6, labelTesPeserta } from '../core/model';
+import { CATATAN_ALAS_TIU6, TEKS_WAKTU_ANJURAN, labelTesPeserta } from '../core/model';
 import { PengerjaanService } from '../core/pengerjaan.service';
 import { formatDurasi } from '../core/waktu';
 import { KakiPortal } from '../tata-letak/kaki-portal';
@@ -63,6 +63,8 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
                 <li>Setiap nomor berisi dua pernyataan. Klik pernyataan yang paling menggambarkan diri Anda.</li>
                 <li>Tidak ada jawaban benar atau salah.</li>
                 <li>Semua {{ info()?.jumlah_nomor }} nomor harus diisi sebelum jawaban dapat dikirim. Klik pernyataan lain pada nomor yang sama untuk mengganti pilihan.</li>
+                <!-- B-07 lanjutan: kalimat tambahan 5.4.2 (teks D-28 no. 3c). -->
+                <li><strong>{{ teksWaktuAnjuran }}</strong></li>
               </ol>
               <div class="baris-tombol">
                 <a class="tombol tombol-utama" routerLink="/tes/kerjakan">Saya sudah membaca, mulai tes</a>
@@ -93,6 +95,7 @@ export class Instruksi implements OnInit {
   protected readonly info = this.pengerjaan.info;
   protected readonly instruksi = signal<string | null>(null);
   protected readonly catatanAlasTiu6 = CATATAN_ALAS_TIU6;
+  protected readonly teksWaktuAnjuran = TEKS_WAKTU_ANJURAN.instruksi;
   protected readonly galat = signal('');
 
   protected readonly labelTes = computed(() => labelTesPeserta(this.info()?.tes));

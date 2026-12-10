@@ -66,8 +66,10 @@ describe('Pengerjaan dua-pernyataan (B-07)', () => {
     expect(opsi().map(teks)).toEqual(['A Pernyataan dummy 1A', 'B Pernyataan dummy 1B']);
     expect(statusNav()).toEqual(['saat-ini', 'kosong', 'kosong']);
     expect(teks(akar())).not.toMatch(/dari 3/);
-    expect(tombol('Kirim jawaban')).toBeUndefined();
-    expect(teks(akar().querySelector('.papi-petunjuk'))).toBe('Tombol kirim muncul setelah 3 nomor terisi.');
+    // 5.4.2 (D-28 no. 3d): Kirim tampil nonaktif dengan penghitung nomor kosong.
+    expect(tombol('Kirim jawaban')?.disabled).toBe(true);
+    expect(teks(akar().querySelector('.papi-belum'))).toBe('Belum dijawab: 3');
+    expect(teks(akar().querySelector('.papi-petunjuk'))).toBe('Jawaban dapat dikirim setelah semua nomor terjawab.');
   });
 
   it('memilih langsung pindah ke nomor berikutnya, tersimpan otomatis, dan pilihan bisa diganti tetapi tidak dikosongkan', async () => {
@@ -130,6 +132,7 @@ describe('Pengerjaan dua-pernyataan (B-07)', () => {
     tombol('Kembali ke soal')!.click();
     fixture.detectChanges();
     expect(statusNav()).toEqual(['dijawab', 'saat-ini', 'dijawab']);
-    expect(tombol('Kirim jawaban')).toBeUndefined();
+    expect(tombol('Kirim jawaban')?.disabled).toBe(true);
+    expect(teks(akar().querySelector('.papi-belum'))).toBe('Belum dijawab: 1');
   });
 });

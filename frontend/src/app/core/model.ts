@@ -80,8 +80,15 @@ export interface InfoUjian {
   mulai_pada: string | null;
   batas_selesai: string | null;
   sisa_detik: number | null;
+  /** Detik setelah batas menurut server (0 bila belum lewat, null bila belum mulai). B-07 lanjutan. */
+  lewat_detik?: number | null;
   berjalan_ms: number | null;
   durasi_detik: number;
+  /**
+   * true: durasi hanya anjuran (dua-pernyataan, 5.4.2). Tanpa kirim otomatis di 00:00; timer berganti hitung naik.
+   * Opsional supaya respons lama tetap terbaca sebagai batas keras.
+   */
+  waktu_anjuran?: boolean;
   /** TIU 5: 30, TIU 6: 8 Soal, Koran: 988, Papikostik: 90. */
   jumlah_soal: number;
   /** TIU 5: 30, TIU 6: 40 butir, Koran: 988, Papikostik: 90. */
@@ -129,6 +136,29 @@ export interface DataSoalPapi {
 /** Kotak instruksi singkat di atas pernyataan (prototipe v54 layar 18). Teks lengkap dari bank di layar Instruksi. */
 export const INSTRUKSI_SINGKAT_PAPI =
   'setiap nomor memiliki dua pernyataan. Pilihlah salah satu pernyataan yang paling sesuai dengan diri Anda. Anda harus memilih salah satu yang dominan serta mengisi semua nomor.';
+
+/**
+ * Teks peserta waktu anjuran dua-pernyataan (5.4.2), disetujui pemilik proyek 9 Desember 2026 (D-28 no. 3).
+ * Netral: tanpa nama alat tes dan tanpa nama perusahaan.
+ */
+export const TEKS_WAKTU_ANJURAN = {
+  /** (a) Pemberitahuan singkat saat sisa 5 menit. */
+  sisaLimaMenit: 'Waktu yang disarankan tinggal 5 menit. Semua nomor wajib dijawab.',
+  /** (b) Pita menetap saat 00:00. */
+  pitaHabis: 'Waktu yang disarankan sudah habis. Selesaikan semua nomor secepatnya.',
+  /** (c) Kalimat tambahan di instruksi. */
+  instruksi: 'Semua nomor wajib dijawab. Kerjakan secepat mungkin; waktu yang disarankan 15 menit.',
+  /** (d) Di samping penghitung saat Kirim belum aktif. */
+  kirimBelumAktif: 'Jawaban dapat dikirim setelah semua nomor terjawab.',
+  /** (e) Halaman akhir batas pengaman 30 menit. */
+  dihentikan:
+    'Tes ini dihentikan karena tidak ada jawaban baru selama 30 menit. Jawaban yang sudah tersimpan tidak hilang. Silakan hubungi pengawas.',
+} as const;
+
+/** Pemberitahuan (a) muncul saat sisa waktu anjuran mencapai sekian detik. */
+export const SISA_PEMBERITAHUAN_DETIK = 300;
+/** Pemberitahuan (a) hilang sendiri setelah sekian milidetik (atau ditutup peserta). */
+export const LAMA_PEMBERITAHUAN_MS = 8000;
 
 export interface JawabanTersimpan {
   nomor: number;

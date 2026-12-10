@@ -4,11 +4,29 @@
       <strong class="merek">{{ labelTes() }}</strong>
       <div class="teks-redup teks-kecil">Peserta: {{ info()?.nama }}</div>
     </div>
-    <div class="pil-waktu" [class.genting]="hampirHabis()" role="timer" aria-live="off">
-      Sisa waktu <strong>{{ sisa() }}</strong>
-    </div>
+    @if (waktuTambahan()) {
+      <!-- B-07 lanjutan (5.4.2): lewat 00:00 pada waktu anjuran, hitung naik berwarna merah, tanpa kirim otomatis. -->
+      <div class="pil-waktu tambahan" role="timer" aria-live="off">
+        Waktu tambahan <strong>{{ tambahan() }}</strong>
+      </div>
+    } @else {
+      <div class="pil-waktu" [class.genting]="hampirHabis()" role="timer" aria-live="off">
+        Sisa waktu <strong>{{ sisa() }}</strong>
+      </div>
+    }
   </div>
 </header>
+@if (waktuTambahan()) {
+  <div class="pita-waktu" role="status">
+    <div class="wadah">{{ teks.pitaHabis }}</div>
+  </div>
+}
+@if (pemberitahuanTampil()) {
+  <div class="pemberitahuan-waktu" role="status">
+    <span>{{ teks.sisaLimaMenit }}</span>
+    <button type="button" class="tutup-pemberitahuan" aria-label="Tutup pemberitahuan" (click)="tutupPemberitahuan()">×</button>
+  </div>
+}
 
 @if (bentuk() === 'lajur-angka') {
   @if (galat()) {

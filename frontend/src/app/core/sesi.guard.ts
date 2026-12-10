@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { Router, type CanActivateFn } from '@angular/router';
-import { statusGalat } from './api.service';
+import { kodeGalat, statusGalat } from './api.service';
 import { landingTerakhir } from './level-peserta';
 import { PengerjaanService } from './pengerjaan.service';
 
@@ -20,6 +20,9 @@ export const sesiPesertaGuard: CanActivateFn = async (_route, state) => {
     await pengerjaan.muatInfo();
     return true;
   } catch (galat) {
+    // Ujian dihentikan batas pengaman (B-07 lanjutan), mis. halaman dibuka ulang setelah 30 menit tanpa jawaban:
+    // tampilkan alasannya, bukan landing tanpa penjelasan.
+    if (kodeGalat(galat) === 'TES_DIHENTIKAN') return router.createUrlTree(['/selesai'], { queryParams: { alasan: 'dihentikan' } });
     if (SESI_TIDAK_BERLAKU.has(statusGalat(galat))) return router.parseUrl(landingTerakhir());
     return router.createUrlTree(['/gangguan'], { queryParams: { kembali: state.url, status: statusGalat(galat) } });
   }

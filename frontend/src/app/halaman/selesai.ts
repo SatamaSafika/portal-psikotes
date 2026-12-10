@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Ilustrasi } from '../bersama/ilustrasi';
 import { landingTerakhir } from '../core/level-peserta';
+import { TEKS_WAKTU_ANJURAN } from '../core/model';
 import { KakiPortal } from '../tata-letak/kaki-portal';
 import { KepalaPortal } from '../tata-letak/kepala-portal';
 
@@ -15,8 +16,13 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
       <main class="isi-halaman">
         <div class="wadah wadah-sempit tengah selesai">
           <app-ilustrasi varian="selesai" />
-          <h1 class="judul">{{ alasan() === 'waktu' ? 'Waktu habis' : 'Tes selesai' }}</h1>
-          @if (adaTertunda()) {
+          <h1 class="judul">{{ judul() }}</h1>
+          @if (alasan() === 'dihentikan') {
+            <!-- B-07 lanjutan: batas pengaman 30 menit (teks D-28 no. 3e). -->
+            <p class="kotak-peringatan">{{ teksDihentikan }}</p>
+          } @else if (alasan() === 'ditutup') {
+            <p class="kotak-peringatan">{{ teksDitutup }}</p>
+          } @else if (adaTertunda()) {
             <!-- B-18: tidak menulis "telah tersimpan" bila ada jawaban yang tidak tersimpan. -->
             <p class="kotak-peringatan">
               @if (alasan() === 'waktu') {
@@ -47,6 +53,16 @@ export class Selesai {
   /** Dari ?tertunda=1: ada jawaban yang tidak tersimpan saat menutup pengerjaan (B-18). */
   readonly tertunda = input<string | undefined>();
   protected readonly adaTertunda = computed(() => this.tertunda() === '1');
+  protected readonly judul = computed(() => {
+    const a = this.alasan();
+    if (a === 'waktu') return 'Waktu habis';
+    if (a === 'dihentikan') return 'Tes dihentikan';
+    if (a === 'ditutup') return 'Tes ditutup';
+    return 'Tes selesai';
+  });
+  protected readonly teksDihentikan = TEKS_WAKTU_ANJURAN.dihentikan;
+  /** Tes berbatas anjuran ditutup server karena sebab lain (mis. dibatalkan HC). Bukan "waktu habis". */
+  protected readonly teksDitutup = 'Tes ini sudah ditutup. Jawaban yang sudah tersimpan tidak hilang. Bila perlu, sampaikan ke pengawas.';
   /** Landing level peserta (dicatat saat kirim), Operator bila tidak ada. */
   protected readonly kembali = landingTerakhir();
 }

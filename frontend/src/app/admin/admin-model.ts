@@ -309,4 +309,6 @@ export const LABEL_STATUS: Record<string, string> = {
   WAKTU_HABIS: 'Selesai (waktu habis)',
   DICABUT: 'Dibatalkan',
   KEDALUWARSA: 'Kedaluwarsa',
+  /** Papikostik dihentikan batas pengaman 30 menit tanpa jawaban baru (B-07 lanjutan, db/15). Tanpa skor. */
+  TIDAK_SELESAI: 'Tidak selesai',
 };

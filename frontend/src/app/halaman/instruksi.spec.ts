@@ -44,6 +44,8 @@ describe('Instruksi dua-pernyataan (B-07)', () => {
       'Setiap nomor berisi dua pernyataan. Klik pernyataan yang paling menggambarkan diri Anda.',
       'Tidak ada jawaban benar atau salah.',
       'Semua 90 nomor harus diisi sebelum jawaban dapat dikirim. Klik pernyataan lain pada nomor yang sama untuk mengganti pilihan.',
+      // B-07 lanjutan: kalimat tambahan 5.4.2 (D-28 no. 3c).
+      'Semua nomor wajib dijawab. Kerjakan secepat mungkin; waktu yang disarankan 15 menit.',
     ]);
     const mulai = akar().querySelector<HTMLAnchorElement>('a.tombol-utama')!;
     expect(teks(mulai)).toBe('Saya sudah membaca, mulai tes');
