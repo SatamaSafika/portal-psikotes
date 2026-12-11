@@ -130,6 +130,20 @@ export function validasiNama(x: unknown): string | null {
   return nama.length >= NAMA_MIN && nama.length <= NAMA_MAKS ? nama : null;
 }
 
+export const DEPARTEMEN_MIN = 2;
+export const DEPARTEMEN_MAKS = 100;
+
+/**
+ * "Departemen Asal atau Yang Dilamar" (B-16, D-27 no. 1): wajib untuk semua level, diisi peserta saat verifikasi.
+ * Teks bebas: spasi di awal/akhir dibuang, spasi beruntun dirapikan, 2 sampai 100 karakter, tanpa karakter kontrol.
+ * Null bila tidak sah.
+ */
+export function validasiDepartemen(x: unknown): string | null {
+  if (typeof x !== 'string' || /\p{Cc}/u.test(x.replace(/[\t\r\n]/g, ' '))) return null;
+  const d = x.trim().replace(/\s+/g, ' ');
+  return d.length >= DEPARTEMEN_MIN && d.length <= DEPARTEMEN_MAKS ? d : null;
+}
+
 export interface SesiKelompokMasukan {
   nama_sesi: string;
   /** Level jabatan sesi (ADR 0001). */

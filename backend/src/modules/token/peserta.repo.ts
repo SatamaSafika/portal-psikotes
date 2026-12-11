@@ -28,12 +28,14 @@ export async function masuk(
   sesiHash: Buffer,
   jenisTes: JenisTes | null,
   nama: string | null,
+  departemen: string,
   persetujuanVersi: string,
 ): Promise<UjianPeserta | null> {
   const pool = await ambilPool();
   const hasil = await pool
     .request()
     .input('versi', sql.VarChar(20), persetujuanVersi)
+    .input('departemen', sql.NVarChar(100), departemen)
     .input('email', sql.NVarChar(150), email)
     .input('hash', sql.Char(64), tokenHash)
     .input('sesiHash', sql.VarBinary(32), sesiHash)
@@ -44,7 +46,7 @@ export async function masuk(
       // (token tidak terpakai). Nama dari peserta hanya mengisi nama yang belum diisi HC.
       `UPDATE u
           SET Status = 'BERJALAN', SesiPesertaHash = @sesiHash, SesiPesertaAktif = SYSDATETIME(),
-              PersetujuanPada = SYSDATETIME(), PersetujuanVersi = @versi,
+              PersetujuanPada = SYSDATETIME(), PersetujuanVersi = @versi, Departemen = @departemen,
               Nama = CASE WHEN (u.Nama IS NULL OR u.Nama = '') AND @nama IS NOT NULL THEN @nama ELSE u.Nama END
        OUTPUT inserted.Id AS id, inserted.JenisTes AS jenis_tes, inserted.Level AS level
          FROM dbo.HCIS_Psikotes_Ujian u

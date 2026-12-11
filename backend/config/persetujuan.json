@@ -1,15 +1,32 @@
 {
-  "versi": "2026-11-04",
+  "_catatan": "Informed Consent baru (B-16, D-26 no. 6, D-27 no. 2): untuk semua level termasuk Operator, sekali di langkah Verifikasi. Teks dari prototipe v54 layar 03 (Panduan Bridging v1.11), pembuka bagian B diganti sesuai D-27 (memilih 'Saya Setuju', bukan menandatangani). Nama perusahaan boleh ada di teks ini saja (pengecualian aturan keras 10). Ubah teks = naikkan versi.",
+  "versi": "2026-12-11",
   "judul": "Persetujuan Peserta Proses Rekrutmen",
-  "pembuka": "Dengan mengisi dan mengirimkan formulir ini, saya menyatakan bahwa:",
-  "butir": [
-    "Saya bersedia mengikuti seluruh tahapan proses rekrutmen dan seleksi yang diselenggarakan oleh perusahaan.",
-    "Saya menyatakan bahwa data dan informasi yang saya berikan dalam formulir ini adalah benar dan dapat dipertanggungjawabkan.",
-    "Saya memberikan persetujuan kepada perusahaan untuk mengumpulkan, menggunakan, mengolah, dan menyimpan data yang saya berikan untuk keperluan administrasi, proses seleksi, dan pertimbangan dalam proses rekrutmen.",
-    "Saya memahami bahwa data tersebut dapat digunakan oleh pihak yang berwenang di perusahaan dalam rangka pelaksanaan proses rekrutmen dan seleksi.",
-    "Saya memahami bahwa pengisian formulir ini tidak menjamin saya akan diterima sebagai karyawan, dan keputusan akhir merupakan kewenangan perusahaan."
+  "bagian": [
+    {
+      "judul": "A. Kerahasiaan dan Pengelolaan Data",
+      "butir": [
+        "Seluruh jawaban dan hasil rekrutmen kandidat diperlakukan sebagai informasi rahasia dan hanya dapat diakses oleh pihak yang berwenang di Perusahaan serta pihak lain yang memiliki kepentingan langsung dan sah dalam proses rekrutmen.",
+        "Data pribadi, jawaban, dan hasil rekrutmen kandidat akan disimpan dan dikelola melalui sistem perusahaan sesuai dengan tujuan rekrutmen, kebijakan perlindungan data pribadi perusahaan, serta ketentuan peraturan perundang-undangan yang berlaku.",
+        "Data hasil rekrutmen dapat digunakan dalam bentuk anonim atau tanpa identitas pribadi untuk keperluan evaluasi, pengembangan norma, dan peningkatan kualitas sistem rekrutmen internal perusahaan, sepanjang tidak mengungkapkan identitas kandidat.",
+        "Kandidat tidak diperkenankan menyebarluaskan, mendokumentasikan, atau membagikan isi soal kepada pihak lain tanpa persetujuan perusahaan."
+      ]
+    },
+    {
+      "judul": "B. Pernyataan Persetujuan",
+      "pembuka": "Dengan memilih \"Saya Setuju\" di bawah ini, saya menyatakan bahwa:",
+      "butir": [
+        "Saya telah membaca, memahami, dan memperoleh penjelasan yang memadai mengenai tujuan, prosedur, serta ketentuan pelaksanaan rekrutmen.",
+        "Saya bersedia mengikuti rekrutmen ini secara sukarela dan memberikan jawaban secara jujur sesuai dengan kondisi diri saya yang sebenarnya.",
+        "Saya memahami bahwa hasil rekrutmen akan digunakan sebagai salah satu pertimbangan dalam proses rekrutmen perusahaan dan bukan merupakan satu-satunya dasar pengambilan keputusan.",
+        "Saya memahami ketentuan mengenai kerahasiaan, penyimpanan, dan penggunaan data sebagaimana dijelaskan dalam lembar persetujuan ini.",
+        "Saya memberikan persetujuan kepada PT Bakrie Autoparts untuk mengumpulkan, menyimpan, mengolah, dan menggunakan data pribadi serta hasil rekrutmen saya untuk tujuan yang telah dijelaskan di atas, sesuai dengan ketentuan perlindungan data pribadi yang berlaku."
+      ],
+      "penutup": "Dengan ini, saya menyatakan memberikan persetujuan untuk mengikuti rekrutmen."
+    }
   ],
-  "penutup": "Dengan mencentang pernyataan persetujuan di bawah ini, saya menyatakan telah membaca, memahami, dan menyetujui ketentuan di atas.",
+  "penutup": "Dengan memilih \"Saya Setuju\" di bawah ini, saya menyatakan telah membaca, memahami, dan menyetujui seluruh ketentuan di atas.",
   "label_setuju": "Saya Setuju",
-  "label_tidak_setuju": "Saya Tidak Setuju"
+  "label_tidak_setuju": "Saya Tidak Setuju",
+  "teks_tidak_setuju": "Tanpa persetujuan Anda tidak dapat melanjutkan tes. Token Anda belum terpakai dan tidak mengurangi kuota."
 }

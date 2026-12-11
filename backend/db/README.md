@@ -45,6 +45,8 @@ Setelah berhasil:
 
 `15_status_tidak_selesai.sql` (B-07 lanjutan, 9 Desember 2026). Jalankan setelah `14`. Hanya mengganti CHECK `Status` di `HCIS_Psikotes_Ujian` supaya menerima `TIDAK_SELESAI`: Papikostik yang dihentikan server karena tidak ada jawaban baru selama 30 menit (sejak jawaban terakhir, atau sejak mulai). Tanpa kolom baru dan tanpa mengubah data; aman dijalankan ulang; satu transaksi. Pengaman: hanya berjalan di `PSIKOTES_UJI`.
 
+`16_departemen.sql` (B-16, 11 Desember 2026). Jalankan setelah `15`. Hanya ADD COLUMN `Departemen NVARCHAR(100) NULL` di `HCIS_Psikotes_Ujian`: "Departemen Asal atau Yang Dilamar", wajib diisi peserta saat verifikasi (semua level, D-27), NULL untuk baris lama. Data peserta, ikut retensi 4 bulan. Aman dijalankan ulang; satu transaksi. Pengaman: hanya berjalan di `PSIKOTES_UJI`.
+
 Setelah 12 dan 13, pemeriksaan bagian 2 skrip 11 menghasilkan 79 kolom (bukan 74); CHECK tetap 10 dan indeks terfilter tetap 4.
 
 Penting: `TOKEN_KUNCI` tidak boleh diganti setelah dipakai. Token yang disandikan dengan kunci lama tidak bisa dibuka lagi (verifikasi peserta tidak terpengaruh, hanya tampilan di dashboard).

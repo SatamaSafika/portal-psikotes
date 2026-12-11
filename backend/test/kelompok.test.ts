@@ -1,7 +1,13 @@
 // Data DUMMY (domain contoh.test). Sesi serentak (Part 8b), tanpa database.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { validasiCekToken, validasiMasukKelompok, validasiNama, validasiSesiKelompok } from '../src/modules/token/sesi.validasi.js';
+import {
+  validasiCekToken,
+  validasiDepartemen,
+  validasiMasukKelompok,
+  validasiNama,
+  validasiSesiKelompok,
+} from '../src/modules/token/sesi.validasi.js';
 import { buatTokenKelompok, buatTokenPeserta, hashTokenPeserta, normalisasiTokenApaSaja } from '../src/modules/token/token.js';
 import { isiEmailKelompok, templateBawaan, validasiTemplate } from '../src/modules/token/undangan.js';
 
@@ -61,6 +67,16 @@ test('nama peserta: dirapikan, 2 sampai 100 karakter', () => {
   assert.equal(validasiNama('   '), null);
   assert.equal(validasiNama('x'.repeat(101)), null);
   assert.equal(validasiNama(12), null);
+});
+
+test('departemen peserta (B-16): wajib, dirapikan, 2 sampai 100 karakter, tanpa karakter kontrol', () => {
+  assert.equal(validasiDepartemen('  Produksi   dan  Gudang '), 'Produksi dan Gudang');
+  assert.equal(validasiDepartemen('IT'), 'IT');
+  assert.equal(validasiDepartemen('Quality\tControl'), 'Quality Control');
+  assert.equal(validasiDepartemen('x'.repeat(100)), 'x'.repeat(100));
+  for (const salah of ['A', '   ', '', 'x'.repeat(101), 'Gudang\u0000', 'Gudang\u0007A', 12, null, undefined, ['Gudang']]) {
+    assert.equal(validasiDepartemen(salah), null, JSON.stringify(salah));
+  }
 });
 
 test('langkah 1 dan 2: tes pilihan wajib, kelompok wajib nama', () => {

@@ -261,6 +261,7 @@ export async function klaimKelompok(
   jenis: JenisTes,
   nama: string,
   email: string,
+  departemen: string,
   sesiHash: Buffer,
   persetujuanVersi: string,
 ): Promise<{ id: number; jenis_tes: JenisTes } | null> {
@@ -268,6 +269,7 @@ export async function klaimKelompok(
   const hasil = await pool
     .request()
     .input('versi', sql.VarChar(20), persetujuanVersi)
+    .input('departemen', sql.NVarChar(100), departemen)
     .input('hash', sql.Char(64), tokenHash)
     .input('jenis', sql.VarChar(10), jenis)
     .input('nama', sql.NVarChar(100), nama)
@@ -288,10 +290,10 @@ export async function klaimKelompok(
        END;
        INSERT INTO dbo.HCIS_Psikotes_Ujian
          (NamaSesi, JenisTes, Tanggal, WaktuBuka, WaktuTutup, BankVersi, Email, Nama, TokenHash, Status,
-          BerlakuSampai, SesiId, KelompokId, SesiPesertaHash, SesiPesertaAktif, PersetujuanPada, PersetujuanVersi, Level)
+          BerlakuSampai, SesiId, KelompokId, SesiPesertaHash, SesiPesertaAktif, PersetujuanPada, PersetujuanVersi, Level, Departemen)
        OUTPUT inserted.Id AS id, inserted.JenisTes AS jenis_tes, inserted.Level AS level
        SELECT s.NamaSesi, k.JenisTes, k.Tanggal, k.WaktuBuka, k.WaktuTutup, s.BankVersi, @email, @nama, NULL, 'BERJALAN',
-              ${TUTUP_K}, s.Id, k.Id, @sesiHash, SYSDATETIME(), SYSDATETIME(), @versi, s.Level
+              ${TUTUP_K}, s.Id, k.Id, @sesiHash, SYSDATETIME(), SYSDATETIME(), @versi, s.Level, @departemen
          FROM dbo.HCIS_Psikotes_Kelompok k
          JOIN dbo.HCIS_Psikotes_Sesi s ON s.Id = k.SesiId
         WHERE k.Id = (SELECT id FROM @klaim);

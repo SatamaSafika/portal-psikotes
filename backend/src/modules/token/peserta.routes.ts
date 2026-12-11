@@ -15,7 +15,16 @@ import { jumlahNomor } from '../tes/pengerjaan.validasi.js';
 import { cocokSlug, identitasPeserta, infoNetral, landingLevel, levelDari, type Level } from '../level/level.js';
 import { cekTokenIndividu, cekTokenKelompok, klaimKelompok, tesToken } from './kelompok.repo.js';
 import { cekPersetujuan, muatPersetujuan } from './persetujuan.js';
-import { DAFTAR_TES, validasiCekToken, validasiEmailPeserta, validasiMasuk, validasiMasukKelompok } from './sesi.validasi.js';
+import {
+  DAFTAR_TES,
+  DEPARTEMEN_MAKS,
+  DEPARTEMEN_MIN,
+  validasiCekToken,
+  validasiDepartemen,
+  validasiEmailPeserta,
+  validasiMasuk,
+  validasiMasukKelompok,
+} from './sesi.validasi.js';
 import type { JenisTes } from './undangan.js';
 import { hashTokenPeserta, normalisasiToken, normalisasiTokenApaSaja } from './token.js';
 import { COOKIE_PESERTA, COOKIE_PESERTA_MAKS_MS, ujianAktif, wajibPeserta } from './wajib-peserta.js';
@@ -53,6 +62,17 @@ const GAGAL_TOKEN = 'Token tidak dapat digunakan. Periksa kembali token Anda ata
 const WAJIB_SETUJU = 'Tes tidak dapat dilanjutkan tanpa persetujuan. Hubungi pengawas atau tim HC.';
 const EMAIL_TIDAK_SAH = 'Email wajib diisi dengan format yang benar, contoh nama@email.com.';
 const PERSETUJUAN_BERUBAH = 'Teks persetujuan telah diperbarui. Muat ulang halaman, baca kembali, lalu setujui.';
+const DEPARTEMEN_TIDAK_SAH = `Departemen wajib diisi, ${DEPARTEMEN_MIN} sampai ${DEPARTEMEN_MAKS} karakter.`;
+
+/**
+ * Departemen (B-16) dicek sebelum token dipakai, seperti persetujuan: isian salah dibalas pesan sendiri (bukan pesan
+ * token), dan token serta kuota tidak tersentuh. Null bila respons galat sudah dikirim.
+ */
+function departemenDari(req: Request, res: Response): string | null {
+  const d = validasiDepartemen((req.body as Record<string, unknown> | null)?.departemen);
+  if (d === null) res.status(400).json({ pesan: DEPARTEMEN_TIDAK_SAH, kode: 'DEPARTEMEN_TIDAK_SAH' });
+  return d;
+}
 
 /**
  * Persetujuan dicek sebelum token dipakai: tanpa persetujuan, token dan kuota tidak tersentuh.
@@ -146,6 +166,8 @@ export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
       res.status(400).json({ pesan: EMAIL_TIDAK_SAH });
       return;
     }
+    const departemen = departemenDari(req, res);
+    if (departemen === null) return;
     const m = validasiMasukKelompok(req.body, normalisasiTokenApaSaja);
     if (!m) {
       res.status(401).json({ pesan: GAGAL_TOKEN });
@@ -154,7 +176,7 @@ export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
     const hash = hashTokenPeserta(m.token);
     const p = await petakanTes(hash, 'KELOMPOK', m.tes);
     const sesi = buatTokenSesi();
-    const ujian = p ? await klaimKelompok(hash, p.jenis, m.nama, m.email, hashTokenSesi(sesi), versi) : null;
+    const ujian = p ? await klaimKelompok(hash, p.jenis, m.nama, m.email, departemen, hashTokenSesi(sesi), versi) : null;
     if (!p || !ujian) {
       res.status(401).json({ pesan: GAGAL_TOKEN });
       return;
@@ -170,6 +192,8 @@ export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
     }
     const versi = persetujuanDari(req, res);
     if (versi === null) return;
+    const departemen = departemenDari(req, res);
+    if (departemen === null) return;
     const m = validasiMasuk(req.body, normalisasiToken);
     // Pesan sama untuk semua alasan gagal (termasuk token untuk tes lain), supaya tidak membocorkan token mana yang ada.
     if (!m) {
@@ -179,7 +203,7 @@ export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
     const hash = hashTokenPeserta(m.token);
     const p = await petakanTes(hash, 'INDIVIDU', m.tes);
     const sesi = buatTokenSesi();
-    const ujian = p ? await masuk(m.email, hash, hashTokenSesi(sesi), p.jenis, m.nama, versi) : null;
+    const ujian = p ? await masuk(m.email, hash, hashTokenSesi(sesi), p.jenis, m.nama, departemen, versi) : null;
     if (!p || !ujian) {
       res.status(401).json({ pesan: GAGAL_MASUK });
       return;

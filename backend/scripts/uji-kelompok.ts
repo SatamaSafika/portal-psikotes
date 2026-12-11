@@ -29,7 +29,7 @@ const tgl = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const hashDari = (t: string): string => hashTokenPeserta(normalisasiTokenApaSaja(t)!.token);
 const klaim = (token: string, jenis: 'TIU5' | 'TIU6', nama: string) =>
-  repo.klaimKelompok(hashDari(token), jenis, nama, 'peserta@contoh.test', randomBytes(32), muatPersetujuan().versi);
+  repo.klaimKelompok(hashDari(token), jenis, nama, 'peserta@contoh.test', 'Departemen Uji', randomBytes(32), muatPersetujuan().versi);
 
 async function postToken(token: string): Promise<number> {
   const r = await fetch(`${API}/api/peserta/token`, {

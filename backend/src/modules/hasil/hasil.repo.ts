@@ -175,6 +175,8 @@ export interface BarisHasil {
   /** Null untuk peserta kelompok. */
   email: string | null;
   nama: string | null;
+  /** Departemen Asal atau Yang Dilamar (db/16, B-16); null untuk baris sebelum fitur ini. */
+  departemen: string | null;
   status: string;
   selesai_pada: string | null;
   jumlah_benar: number | null;
@@ -243,7 +245,7 @@ export async function daftarHasil(f: { jenis: JenisTes | null; sesiId: number | 
       `SELECT TOP (${BATAS_HASIL}) Id AS ujian_id, SesiId AS sesi_id, NamaSesi AS nama_sesi,
               CONVERT(CHAR(10), Tanggal, 23) AS tanggal, JenisTes AS jenis_tes, COALESCE(Level, 'OPERATOR') AS level,
               CASE WHEN KelompokId IS NULL THEN 'INDIVIDU' ELSE 'KELOMPOK' END AS mode,
-              Email AS email, Nama AS nama, Status AS status, CONVERT(VARCHAR(19), SelesaiPada, 120) AS selesai_pada,
+              Email AS email, Nama AS nama, Departemen AS departemen, Status AS status, CONVERT(VARCHAR(19), SelesaiPada, 120) AS selesai_pada,
               JumlahBenar AS jumlah_benar, JumlahSalah AS jumlah_salah,
               -- TIDAK_SELESAI tidak pernah dihitung: jumlah nomor terjawab dari jawaban mentah (0 setelah retensi 3 bulan).
               CASE WHEN Status = 'TIDAK_SELESAI'
