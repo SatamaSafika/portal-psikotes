@@ -31,14 +31,24 @@ test('catatan HC: bentuk salah ditolak', () => {
 import { tandaiJawaban } from '../src/modules/skoring/koreksi.js';
 import { muatSkoring } from '../src/config/skoring.js';
 import { muatTes } from '../src/config/tes.js';
-import { ketentuanTes } from '../src/modules/hasil/hasil.service.js';
+import { ketentuanTes, namaDimensiPapi } from '../src/modules/hasil/hasil.service.js';
 
 test('ketentuan tes untuk kolom Keterangan Review (B-12): dari skoring.json dan tes.json', () => {
   assert.deepEqual(ketentuanTes(muatSkoring(), muatTes()), {
     KORAN: { durasi_detik: 572, interval_detik: 26, jumlah_interval: 22, kewajaran_kualitas_maks_persen: 30 },
     TIU5: { durasi_detik: 600, jumlah_soal: 30 },
     TIU6: { durasi_detik: 600, jumlah_soal: 8, butir_per_soal: 5 },
-    PAPI: { anjuran_detik: 900, jumlah_nomor: 90, skor_maks: 9, batas_pengaman_detik: 1800 },
+    PAPI: {
+      anjuran_detik: 900,
+      jumlah_nomor: 90,
+      skor_maks: 9,
+      batas_pengaman_detik: 1800,
+      kategori: [
+        { kategori: 'Rendah', min: 0, maks: 3 },
+        { kategori: 'Sedang', min: 4, maks: 5 },
+        { kategori: 'Tinggi', min: 6, maks: 9 },
+      ],
+    },
   });
 });
 
@@ -76,4 +86,24 @@ test('lihat jawaban: benar/salah/kosong per nomor, tanpa kunci', () => {
   // Kunci tidak ikut di respons: tidak ada nilai kunci yang tidak dijawab peserta.
   assert.ok(!JSON.stringify(hasil).includes('"5"'));
   assert.ok(!('kunci' in hasil[0]));
+});
+
+test('nama dimensi Papikostik untuk layar HC: hanya kode dan nama, tanpa interpretasi atau definisi (B-08)', () => {
+  // Norma DUMMY (kode dan teks rekaan).
+  const teks = { interpretasi: 'interpretasi rekaan', kesimpulan: 'kesimpulan rekaan' };
+  const norma = {
+    versi: 'uji',
+    dimensi: [
+      { kode: 'Q', nama: 'Dimensi Q', Tinggi: teks, Sedang: teks, Rendah: teks },
+      { kode: 'R', nama: 'Dimensi R', Tinggi: teks, Sedang: teks, Rendah: teks },
+    ],
+    definisi_penentu: { FOREMAN: { Q: { nama: 'Dimensi Q', definisi: 'definisi rekaan' } } },
+  };
+  const nama = namaDimensiPapi(norma);
+  assert.deepEqual(nama, [
+    { kode: 'Q', nama: 'Dimensi Q' },
+    { kode: 'R', nama: 'Dimensi R' },
+  ]);
+  assert.ok(!JSON.stringify(nama).includes('rekaan'));
+  assert.equal(namaDimensiPapi(null), null);
 });

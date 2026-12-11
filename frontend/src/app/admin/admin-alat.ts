@@ -9,6 +9,7 @@ import type {
   JadwalHariIni,
   KecocokanPapi,
   KetentuanTes,
+  NamaDimensiPapi,
   NormaPapi,
   PesertaHasil,
   StatusJadwal,
@@ -380,6 +381,36 @@ export function kecocokanPapiLaporan(r: HasilRinciPapi, level: string, norma: No
 /** Ada Papikostik valid di daftar ini, jadi norma wajib dimuat sebelum Cetak PDF atau Ekspor Excel. */
 export function perluNormaPapi(peserta: PesertaHasil[]): boolean {
   return peserta.some((p) => p.tes.some((t) => rinciPapi(t)?.valid === true));
+}
+
+// ---------- Nama dimensi Papikostik di layar HC (B-08 commit 4, prototipe v54) ----------
+
+/** Kode ke nama dimensi. Kosong bila norma belum dipasang: layar lalu memakai kode saja, nama tidak dikarang. */
+export type PetaNamaDimensi = ReadonlyMap<string, string>;
+
+export function petaNamaDimensi(daftar: NamaDimensiPapi[] | null | undefined): PetaNamaDimensi {
+  return new Map((daftar ?? []).map((d) => [d.kode, d.nama]));
+}
+
+/** Panel dan kecocokan: "Leadership role (L)"; tanpa nama: "L". */
+export function namaDenganKode(kode: string, peta: PetaNamaDimensi): string {
+  const nama = peta.get(kode);
+  return nama ? `${nama} (${kode})` : kode;
+}
+
+/** Tabel 20 dimensi di Review: "L - Leadership role"; tanpa nama: "L". */
+export function kodeDenganNama(kode: string, peta: PetaNamaDimensi): string {
+  const nama = peta.get(kode);
+  return nama ? `${kode} - ${nama}` : kode;
+}
+
+/** Skor dari skor maksimal: "5 dari 9"; tanpa ketentuan server: "skor 5". */
+export const skorDariMaks = (skor: number, k: KetentuanTes | null): string =>
+  k?.PAPI ? `${skor} dari ${k.PAPI.skor_maks}` : `skor ${skor}`;
+
+/** Legenda kategori Review, tertinggi dulu (prototipe v54): "Tinggi 6-9", "Sedang 4-5", "Rendah 0-3". Kosong bila server lama. */
+export function legendaKategoriPapi(k: KetentuanTes | null): string[] {
+  return [...(k?.PAPI?.kategori ?? [])].sort((a, b) => b.min - a.min).map((x) => `${x.kategori} ${x.min}-${x.maks}`);
 }
 
 /** Ketentuan satu dimensi penentu: "skor ≥ 5" / "skor ≤ 4". */

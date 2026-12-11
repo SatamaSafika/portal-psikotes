@@ -7,16 +7,20 @@ import {
   kalimatKewajaran,
   keadaanPapi,
   keteranganTes,
+  kodeDenganNama,
   LABEL_TES_SINGKAT,
   labelKecocokan,
   labelLevel,
+  legendaKategoriPapi,
   nadaSkor,
+  namaDenganKode,
   rinciKoran,
   teksKeadaanPapi,
   tupelSkorKoran,
   type AspekTampil,
   type KeadaanPapi,
   type NadaSkor,
+  type PetaNamaDimensi,
 } from './admin-alat';
 import type { BarisHasil, KetentuanTes, PesertaHasil } from './admin-model';
 import { GrafikInterval } from './grafik-interval';
@@ -134,7 +138,7 @@ import { GrafikInterval } from './grafik-interval';
               <tbody>
                 @for (c of s.rinci.kecocokan; track c.dimensi) {
                   <tr>
-                    <td><b>{{ c.dimensi }}</b></td>
+                    <td class="kol-dimensi"><b>{{ namaDim(c.dimensi) }}</b></td>
                     <td>{{ c.skor }}</td>
                     <td>{{ c.proporsi_persen }}%</td>
                     <td>skor {{ c.arah === '>=' ? '≥' : '≤' }} {{ c.ambang }}</td>
@@ -145,15 +149,27 @@ import { GrafikInterval } from './grafik-interval';
                 }
               </tbody>
             </table>
+            <!--
+              Tabel 20 dimensi mengikuti prototipe v54 (HcReviewSupervisor): "G - Role of intense worker │ Skor │ Kategori",
+              urut instrumen, legenda rentang dari skoring.json. Kategori tanpa warna di layar: Rendah hanya diwarnai di Cetak PDF
+              (D-26, D-31). Penanda Ekstrem hanya di Ekspor Excel (D-31 no. 4).
+            -->
             <h3 class="sub-judul-review">Skor 20 dimensi</h3>
-            <!-- Kategori tanpa warna di layar: Rendah hanya diwarnai di Cetak PDF (D-26, D-31). -->
-            <div class="grid-dimensi-papi">
-              @for (d of s.rinci.dimensi; track d.kode) {
-                <div class="sel-dimensi-papi" [attr.title]="d.kode + ': skor ' + d.skor + ', ' + d.kategori">
-                  <b>{{ d.kode }}</b><span>{{ d.skor }}</span><small>{{ d.kategori }}</small>
-                </div>
-              }
-            </div>
+            <p class="teks-redup teks-kecil">
+              Urutan dimensi mengikuti instrumen · skor maksimal {{ skorMaks() }}@for (l of legenda(); track l) { · {{ l }}}
+            </p>
+            <table class="tabel tabel-review tabel-dimensi-papi">
+              <thead><tr><th>Dimensi</th><th>Skor</th><th>Kategori</th></tr></thead>
+              <tbody>
+                @for (d of s.rinci.dimensi; track d.kode) {
+                  <tr>
+                    <td class="kol-dimensi">{{ kodeNama(d.kode) }}</td>
+                    <td>{{ d.skor }}</td>
+                    <td>{{ d.kategori }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           } @else if (s.jenis === 'tidak_selesai') {
             <p class="kalimat-kewajaran tidak-lolos">
               Tes dihentikan karena tidak ada jawaban baru selama {{ menitPengaman() }} menit.
@@ -206,6 +222,8 @@ export class ReviewPeserta {
   readonly intervalDetik = input.required<number>();
   /** Ketentuan tes dari server; null bila server belum mengirimnya (kolom Keterangan kosong). */
   readonly ketentuan = input<KetentuanTes | null>(null);
+  /** Nama dimensi Papikostik dari server (prototipe v54); kosong = kode saja, nama tidak dikarang. */
+  readonly namaDimensi = input<PetaNamaDimensi>(new Map());
   readonly catatan = input('');
   readonly belumDisimpan = input(false);
   readonly menyimpan = input(false);
@@ -230,6 +248,17 @@ export class ReviewPeserta {
   protected readonly kecocokan = labelKecocokan;
   protected readonly teksPapi = teksKeadaanPapi;
   protected readonly durasi = formatDurasi;
+  protected readonly legenda = computed(() => legendaKategoriPapi(this.ketentuan()));
+
+  /** Kecocokan: "Leadership role (L)". */
+  protected namaDim(kode: string): string {
+    return namaDenganKode(kode, this.namaDimensi());
+  }
+
+  /** Tabel 20 dimensi: "L - Leadership role". */
+  protected kodeNama(kode: string): string {
+    return kodeDenganNama(kode, this.namaDimensi());
+  }
 
   protected papiKeadaan(t: BarisHasil): KeadaanPapi {
     return keadaanPapi(t, this.ketentuan());

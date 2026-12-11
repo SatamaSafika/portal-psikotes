@@ -13,7 +13,10 @@ import {
   labelKecocokan,
   labelLevel,
   nadaSkor,
+  namaDenganKode,
   perluNormaPapi,
+  petaNamaDimensi,
+  skorDariMaks,
   rinciKoran,
   ringkasPerhatian,
   teksKeadaanPapi,
@@ -21,6 +24,7 @@ import {
   type CatatanPerhatian,
   type KeadaanPapi,
   type NadaSkor,
+  type PetaNamaDimensi,
 } from './admin-alat';
 import { ApiAdmin } from './admin-api.service';
 import type { BarisHasil, JawabanNomor, KetentuanTes, NormaPapi, PesertaHasil, SesiRingkas } from './admin-model';
@@ -126,6 +130,18 @@ export class AdminHasil implements OnInit {
   protected readonly rinciKoran = rinciKoran;
   protected readonly kecocokan = labelKecocokan;
   protected readonly teksPapi = teksKeadaanPapi;
+  /** Nama dimensi Papikostik dari server (prototipe v54); kosong = kode saja. */
+  protected readonly namaDimensi = signal<PetaNamaDimensi>(new Map());
+
+  /** "Leadership role (L)", atau "L" bila nama tidak ada. */
+  protected namaDim(kode: string): string {
+    return namaDenganKode(kode, this.namaDimensi());
+  }
+
+  /** "1 dari 9" (skor dari skor maksimal ketentuan server). */
+  protected skorPapi(skor: number): string {
+    return skorDariMaks(skor, this.ketentuan());
+  }
 
   /** Keadaan Papikostik (valid, tidak valid, belum dihitung, tidak selesai) untuk sel tabel dan panel baris. */
   protected keadaanPapi(t: BarisHasil): KeadaanPapi {
@@ -293,6 +309,7 @@ export class AdminHasil implements OnInit {
       this.hasil.set(r.hasil);
       this.intervalDetik.set(r.interval_detik);
       this.ketentuan.set(r.ketentuan ?? null);
+      this.namaDimensi.set(petaNamaDimensi(r.dimensi_papi));
       this.terpotong.set(r.terpotong);
       this.galat.set('');
     } catch (galat) {

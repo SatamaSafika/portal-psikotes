@@ -1,4 +1,4 @@
-// Papikostik di dashboard HC (B-08 commit 2). Data DUMMY: domain contoh.test, kode dimensi dan skor rekaan.
+// Papikostik di dashboard HC (B-08 commit 2 dan 4). Data DUMMY: domain contoh.test, kode dimensi dan skor rekaan.
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
@@ -21,8 +21,21 @@ const KETENTUAN: KetentuanTes = {
   KORAN: { durasi_detik: 572, interval_detik: 26, jumlah_interval: 22, kewajaran_kualitas_maks_persen: 30 },
   TIU5: { durasi_detik: 600, jumlah_soal: 30 },
   TIU6: { durasi_detik: 600, jumlah_soal: 8, butir_per_soal: 5 },
-  PAPI: { anjuran_detik: 900, jumlah_nomor: 90, skor_maks: 9, batas_pengaman_detik: 1800 },
+  PAPI: {
+    anjuran_detik: 900,
+    jumlah_nomor: 90,
+    skor_maks: 9,
+    batas_pengaman_detik: 1800,
+    kategori: [
+      { kategori: 'Rendah', min: 0, maks: 3 },
+      { kategori: 'Sedang', min: 4, maks: 5 },
+      { kategori: 'Tinggi', min: 6, maks: 9 },
+    ],
+  },
 };
+
+// Nama dimensi rekaan dari server (B-08 commit 4). T sengaja tanpa nama: layar memakai kode saja, tidak mengarang.
+const NAMA_DIMENSI = 'ABCDEFGHIJKLMNOPQRS'.split('').map((kode) => ({ kode, nama: `Dimensi ${kode}` }));
 
 // Dua puluh dimensi rekaan (huruf A-T), skor total 90.
 const SKOR = [9, 8, 7, 6, 6, 5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 1, 1];
@@ -108,6 +121,7 @@ describe('Papikostik: tabel Hasil dan Detail jawaban', () => {
       hasil: [VALID, TIDAK_SELESAI, BELUM, TIDAK_VALID],
       interval_detik: 26,
       ketentuan: KETENTUAN,
+      dimensi_papi: NAMA_DIMENSI,
       terpotong: false,
     });
     await vi.waitFor(() => {
@@ -118,13 +132,18 @@ describe('Papikostik: tabel Hasil dan Detail jawaban', () => {
 
   afterEach(() => http.verify());
 
-  it('sel Papikostik: chip dimensi penentu dengan proporsi; Belum sesuai tanpa warna; keadaan lain berupa teks', async () => {
+  it('sel Papikostik: chip kode + proporsi (prototipe "K 56%"); hasil lewat warna, tooltip, dan teks pembaca layar', async () => {
     await buka();
     const [valid, henti, belum, kurang] = barisHasil();
     const chip = [...papi(valid).querySelectorAll('.kategori-chip')];
-    expect(chip.map((c) => [teks(c), c.getAttribute('data-nada')])).toEqual([
-      ['A 67% · Sesuai', 'baik'],
-      ['B 44% · Belum sesuai', 'tengah'],
+    // Teks terlihat = kode dan proporsi; ", Sesuai" hanya untuk pembaca layar (.sr-only).
+    expect(chip.map((c) => [teks(c), c.getAttribute('data-nada'), teks(c.querySelector('.sr-only'))])).toEqual([
+      ['A 67%, Sesuai', 'baik', ', Sesuai'],
+      ['B 44%, Belum sesuai', 'tengah', ', Belum sesuai'],
+    ]);
+    expect(chip.map((c) => c.getAttribute('title'))).toEqual([
+      'Dimensi A (A): 6 dari 9 (67%), Sesuai',
+      'Dimensi B (B): 4 dari 9 (44%), Belum sesuai',
     ]);
     expect(teks(papi(henti))).toBe('Tidak selesai (74/90)');
     expect(teks(papi(belum))).toBe('Belum dihitung');
@@ -133,7 +152,7 @@ describe('Papikostik: tabel Hasil dan Detail jawaban', () => {
     expect(barisHasil().map((b) => teks(b.querySelector('td[data-l="Perhatian"]')))).toEqual(['—', '—', '—', '—']);
   });
 
-  it('panel baris: dimensi penentu dengan skor dan proporsi', async () => {
+  it('panel baris: nama dimensi penentu, proporsi, skor dari maksimal (prototipe v54)', async () => {
     await buka();
     barisHasil()[0].querySelector<HTMLButtonElement>('.tombol-buka')!.click();
     fixture.detectChanges();
@@ -141,8 +160,8 @@ describe('Papikostik: tabel Hasil dan Detail jawaban', () => {
     expect(teks(panel)).toContain('Gaya kerja (Papikostik)');
     const isi = [...panel.querySelectorAll('.daftar-skor div')].map((d) => [teks(d.querySelector('dt')), teks(d.querySelector('dd'))]);
     expect(isi).toEqual([
-      ['A', '6 (67%) Sesuai'],
-      ['B', '4 (44%) Belum sesuai'],
+      ['Dimensi A (A)', '67% · 6 dari 9 Sesuai'],
+      ['Dimensi B (B)', '44% · 4 dari 9 Belum sesuai'],
     ]);
   });
 
@@ -184,27 +203,34 @@ describe('Papikostik: Review peserta', () => {
     fixture.componentRef.setInput('peserta', kelompokkanPeserta([b])[0]);
     fixture.componentRef.setInput('intervalDetik', 26);
     fixture.componentRef.setInput('ketentuan', KETENTUAN);
+    fixture.componentRef.setInput('namaDimensi', new Map(NAMA_DIMENSI.map((d) => [d.kode, d.nama])));
     fixture.detectChanges();
   }
 
-  it('hasil valid: baris Hasil per tes, kecocokan dengan ketentuan, 20 dimensi tanpa warna, durasi dan kelebihan', () => {
+  it('hasil valid: baris Hasil per tes, kecocokan bernama, tabel 20 dimensi bernama dengan legenda, tanpa warna', () => {
     buka(VALID);
     const hasil = [...akar().querySelectorAll('.tabel-review')[0].querySelectorAll('tbody td')].map(teks);
     expect(hasil).toEqual(['Papikostik', '—', '—', '90', '90 nomor · anjuran 900 dtk', 'A Sesuai · B Belum sesuai']);
     const analisa = akar().querySelector('.analisa-gaya-kerja')!;
     expect(teks(analisa)).toContain('durasi 16:40 (anjuran 15:00) · kelebihan 1:40');
     expect(teks(analisa)).toContain('Kecocokan gaya kerja dengan jabatan Foreman');
-    const kecocokan = [...analisa.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map(teks));
-    expect(kecocokan).toEqual([
-      ['A', '6', '67%', 'skor ≥ 5', 'Sesuai'],
-      ['B', '4', '44%', 'skor ≥ 5', 'Belum sesuai'],
+    const sel = (tr: Element): string[] => [...tr.querySelectorAll('td')].map(teks);
+    const [tabelCocok, tabelDimensi] = [...analisa.querySelectorAll('table')];
+    expect([...tabelCocok.querySelectorAll('tbody tr')].map(sel)).toEqual([
+      ['Dimensi A (A)', '6', '67%', 'skor ≥ 5', 'Sesuai'],
+      ['Dimensi B (B)', '4', '44%', 'skor ≥ 5', 'Belum sesuai'],
     ]);
-    const dimensi = [...analisa.querySelectorAll('.sel-dimensi-papi')];
+    expect(tabelDimensi.classList).toContain('tabel-dimensi-papi');
+    const dimensi = [...tabelDimensi.querySelectorAll('tbody tr')];
     expect(dimensi.length).toBe(20);
-    expect(teks(dimensi[0])).toBe('A9Tinggi');
-    expect(teks(dimensi[19])).toBe('T1Rendah');
-    // Rendah tidak diwarnai di layar (hanya di PDF).
-    expect(analisa.querySelector('.sel-dimensi-papi [data-nada]')).toBeNull();
+    expect(sel(dimensi[0])).toEqual(['A - Dimensi A', '9', 'Tinggi']);
+    // Tanpa nama dari server: kode saja.
+    expect(sel(dimensi[19])).toEqual(['T', '1', 'Rendah']);
+    // Legenda rentang dari ketentuan server, tertinggi dulu.
+    expect(teks(analisa)).toContain('Urutan dimensi mengikuti instrumen · skor maksimal 9 · Tinggi 6-9 · Sedang 4-5 · Rendah 0-3');
+    // Rendah tidak diwarnai di layar (hanya di PDF); Ekstrem hanya di Excel.
+    expect(tabelDimensi.querySelector('[data-nada], .flag')).toBeNull();
+    expect(teks(tabelDimensi)).not.toContain('Ekstrem');
     // Interpretasi tidak pernah ada di layar.
     expect(teks(akar())).not.toMatch(/interpretasi:/i);
   });
@@ -214,7 +240,7 @@ describe('Papikostik: Review peserta', () => {
     const analisa = teks(akar().querySelector('.analisa-gaya-kerja'));
     expect(analisa).toContain('Tes dihentikan karena tidak ada jawaban baru selama 30 menit.');
     expect(analisa).toContain('74 dari 90 nomor terjawab. Tanpa skor dan interpretasi.');
-    expect(akar().querySelector('.sel-dimensi-papi')).toBeNull();
+    expect(akar().querySelector('.tabel-dimensi-papi')).toBeNull();
   });
 
   it('tidak valid dan belum dihitung: tanpa skor dan interpretasi', () => {

@@ -1,10 +1,11 @@
 // Menghitung dan menyimpan hasil ujian yang sudah selesai (DIKIRIM atau WAKTU_HABIS).
 // Log hanya berisi jumlah atau id ujian, tanpa nama, email, jawaban, atau kunci.
-import { adaHitung, muatSkoring, type KonfigurasiSkoring } from '../../config/skoring.js';
+import { adaHitung, muatSkoring, type KategoriPapi, type KonfigurasiSkoring } from '../../config/skoring.js';
 import { muatTes, type KonfigurasiTes } from '../../config/tes.js';
 import { hitungHasil, type HasilUjian } from '../skoring/koreksi.js';
 import { hitungPapi } from '../skoring/papikostik.js';
 import { muatBank, type BankTermuat } from '../tes/bank.js';
+import type { NormaPapi } from '../tes/papikostik.js';
 import * as repo from './hasil.repo.js';
 
 /** belum_didukung: tes belum punya skoring (SJT sampai B-10); jawaban mentah tetap tersimpan untuk dihitung nanti. */
@@ -16,7 +17,14 @@ export interface KetentuanTes {
   TIU5: { durasi_detik: number; jumlah_soal: number };
   TIU6: { durasi_detik: number; jumlah_soal: number; butir_per_soal: number };
   /** Papikostik (B-08): durasi anjuran (bukan batas keras), jumlah nomor, skor maksimal per dimensi, batas pengaman. */
-  PAPI: { anjuran_detik: number; jumlah_nomor: number; skor_maks: number; batas_pengaman_detik: number };
+  PAPI: {
+    anjuran_detik: number;
+    jumlah_nomor: number;
+    skor_maks: number;
+    batas_pengaman_detik: number;
+    /** Rentang kategori dimensi, untuk legenda Review (prototipe v54: Tinggi 6-9, Sedang 4-5, Rendah 0-3). */
+    kategori: KategoriPapi[];
+  };
 }
 
 /**
@@ -39,8 +47,29 @@ export function ketentuanTes(skoring: KonfigurasiSkoring, tes: KonfigurasiTes): 
       jumlah_nomor: tes.tes.PAPI.jumlah_nomor,
       skor_maks: skoring.PAPI.skor_maks,
       batas_pengaman_detik: tes.tes.PAPI.batas_pengaman_detik,
+      kategori: skoring.PAPI.kategori.map((k) => ({ ...k })),
     },
   };
+}
+
+/**
+ * Nama dimensi Papikostik untuk layar HC (B-08 commit 4, prototipe v54: "L - Leadership role"). Hanya kode dan nama,
+ * urut laporan; interpretasi, kesimpulan, dan definisi tidak ikut (D-24: hanya PDF/Excel). null bila norma belum ada.
+ */
+export function namaDimensiPapi(norma: NormaPapi | null): { kode: string; nama: string }[] | null {
+  return norma ? norma.dimensi.map((d) => ({ kode: d.kode, nama: d.nama })) : null;
+}
+
+/**
+ * Nama dimensi dari norma bank aktif. Bank atau norma yang belum tersedia tidak menggagalkan daftar hasil: layar HC
+ * menampilkan kode saja (galat bank sudah dicatat saat dimuat, tanpa isi).
+ */
+export async function namaDimensiBankAktif(): Promise<{ kode: string; nama: string }[] | null> {
+  try {
+    return namaDimensiPapi((await muatBank(muatTes().bank_aktif)).norma);
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -188,7 +188,10 @@
                     }
                   </td>
                 }
-                <!-- Papikostik (B-08): dimensi penentu level + proporsi + Sesuai/Belum sesuai. "Belum sesuai" tidak diberi warna (D-26). SJT di B-10. -->
+                <!--
+                  Papikostik (B-08, D-26 no. 2, prototipe v54 "K 56%"): kode dimensi penentu + proporsi. Warna membedakan Sesuai
+                  (hijau) dan Belum sesuai (netral, tidak disorot); nama dimensi dan hasilnya ada di tooltip dan teks pembaca layar. SJT di B-10.
+                -->
                 <td data-l="Papikostik">
                   @if (papi) {
                     @let s = keadaanPapi(papi);
@@ -196,8 +199,8 @@
                       <div class="chip-kecocokan">
                         @for (c of s.rinci.kecocokan; track c.dimensi) {
                           <span class="kategori-chip" [attr.data-nada]="c.sesuai ? 'baik' : 'tengah'"
-                                [attr.title]="c.dimensi + ': skor ' + c.skor + ' (' + c.proporsi_persen + '%), ' + kecocokan(c.sesuai)">
-                            {{ c.dimensi }} {{ c.proporsi_persen }}% · {{ kecocokan(c.sesuai) }}
+                                [attr.title]="namaDim(c.dimensi) + ': ' + skorPapi(c.skor) + ' (' + c.proporsi_persen + '%), ' + kecocokan(c.sesuai)">
+                            {{ c.dimensi }} {{ c.proporsi_persen }}%<span class="sr-only">, {{ kecocokan(c.sesuai) }}</span>
                           </span>
                         } @empty {
                           <span class="teks-redup teks-kecil">Tanpa dimensi penentu</span>
@@ -285,8 +288,8 @@
                             <dl class="daftar-skor">
                               @for (c of s.rinci.kecocokan; track c.dimensi) {
                                 <div>
-                                  <dt>{{ c.dimensi }}</dt>
-                                  <dd><b>{{ c.skor }}</b> ({{ c.proporsi_persen }}%)&ngsp;<span class="kategori-chip" [attr.data-nada]="c.sesuai ? 'baik' : 'tengah'">{{ kecocokan(c.sesuai) }}</span></dd>
+                                  <dt>{{ namaDim(c.dimensi) }}</dt>
+                                  <dd>{{ c.proporsi_persen }}% · <b>{{ skorPapi(c.skor) }}</b>&ngsp;<span class="kategori-chip" [attr.data-nada]="c.sesuai ? 'baik' : 'tengah'">{{ kecocokan(c.sesuai) }}</span></dd>
                                 </div>
                               }
                             </dl>
@@ -318,7 +321,7 @@
         <app-catatan class="catatan-bawah">
           Satu baris per peserta per sesi, hanya tes yang selesai (Papikostik yang dihentikan batas pengaman tampil "Tidak selesai", tanpa skor).
           Kraepelin = skor Ketahanan · Kualitas · Ketelitian · Kestabilan (1 sampai 5);
-          Papikostik = dimensi penentu level dengan proporsi skor/9 dan Sesuai/Belum sesuai;
+          Papikostik = kode dimensi penentu level dengan proporsi skor (hijau = Sesuai; arahkan kursor untuk nama dimensi dan hasil);
           "–" berarti belum dihitung ulang atau tidak dapat dihitung, "—" berarti tidak diujikan. Kategori lengkap, interpretasi, dan
           highlight ada di Review, Cetak PDF, dan Ekspor Excel.
           Peserta serentak digabung menurut nama dalam sesi yang sama; nama sama untuk tes yang sama tidak digabung dan ditandai.
@@ -404,7 +407,7 @@
                          [norma]="normaPapi()" [ketentuan]="ketentuan()" />
     </div>
   } @else if (review(); as p) {
-    <app-review-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [ketentuan]="ketentuan()" [catatan]="catatanUntuk(p)"
+    <app-review-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [ketentuan]="ketentuan()" [namaDimensi]="namaDimensi()" [catatan]="catatanUntuk(p)"
                         [belumDisimpan]="belumDisimpan(p)" [menyimpan]="menyimpanCatatan()" [galatSimpan]="galatCatatan()"
                         (ubahCatatan)="ubahCatatan(p, $event)" (simpanCatatan)="simpanCatatan(p)"
                         (cetak)="bukaPratinjau(p)" (detail)="bukaDetail(p)" (kembali)="tutupReview()" />

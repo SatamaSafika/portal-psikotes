@@ -247,7 +247,20 @@ export interface KetentuanTes {
   TIU5: { durasi_detik: number; jumlah_soal: number };
   TIU6: { durasi_detik: number; jumlah_soal: number; butir_per_soal: number };
   /** Papikostik (B-08): durasi anjuran (bukan batas keras), jumlah nomor, skor maksimal per dimensi, batas pengaman. */
-  PAPI?: { anjuran_detik: number; jumlah_nomor: number; skor_maks: number; batas_pengaman_detik: number };
+  PAPI?: {
+    anjuran_detik: number;
+    jumlah_nomor: number;
+    skor_maks: number;
+    batas_pengaman_detik: number;
+    /** Rentang kategori dimensi untuk legenda Review; opsional untuk server sebelum B-08 commit 4. */
+    kategori?: { kategori: string; min: number; maks: number }[];
+  };
+}
+
+/** Nama dimensi Papikostik dari server (hanya nama, tanpa interpretasi), untuk layar HC (B-08 commit 4, prototipe v54). */
+export interface NamaDimensiPapi {
+  kode: string;
+  nama: string;
 }
 
 /** Satu dimensi Papikostik: kode PAPI standar, skor 0-9, kategori Tinggi/Sedang/Rendah. */

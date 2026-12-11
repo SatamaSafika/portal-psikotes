@@ -1962,36 +1962,11 @@ details.templat {
   }
 }
 
-.grid-dimensi-papi {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  gap: 8px;
-}
-
-.sel-dimensi-papi {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  gap: 0 8px;
-  padding: 6px 10px;
-  border: 1px solid var(--garis-halus);
-  border-radius: 8px;
-  background: #f7f9fb;
-
-  b {
-    color: var(--navy);
-    font-size: 1rem;
-  }
-
-  span {
-    justify-self: end;
-    font-weight: 700;
-  }
-
-  small {
-    grid-column: 1 / -1;
-    color: var(--teks-redup);
-    font-size: 0.72rem;
+// Tabel 20 dimensi Papikostik di Review (prototipe v54): rata kiri untuk nama, tanpa warna kategori (Rendah hanya di PDF).
+.tabel-dimensi-papi,
+.analisa-gaya-kerja .tabel-review {
+  td.kol-dimensi {
+    text-align: left;
   }
 }
 

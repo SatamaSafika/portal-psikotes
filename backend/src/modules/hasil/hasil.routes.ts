@@ -8,7 +8,7 @@ import { kunciUntuk, tandaiJawaban } from '../skoring/koreksi.js';
 import { jawabanPapiHc } from '../skoring/papikostik.js';
 import { muatBank, POLA_VERSI_BANK } from '../tes/bank.js';
 import * as repo from './hasil.repo.js';
-import { ketentuanTes } from './hasil.service.js';
+import { ketentuanTes, namaDimensiBankAktif } from './hasil.service.js';
 import { CATATAN_MAKS, validasiCatatan, validasiFilterHasil } from './hasil.validasi.js';
 
 function idDari(req: Request): number | null {
@@ -36,6 +36,8 @@ export function ruteHasilAdmin(): Router {
       hasil,
       interval_detik: skoring.KORAN.interval_detik,
       ketentuan: ketentuanTes(skoring, muatTes()),
+      // Nama dimensi Papikostik (hanya nama, tanpa interpretasi); null bila norma belum ada, layar lalu memakai kode.
+      dimensi_papi: await namaDimensiBankAktif(),
       terpotong: hasil.length === repo.BATAS_HASIL,
     });
   });
