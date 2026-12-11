@@ -38,6 +38,7 @@ test('ketentuan tes untuk kolom Keterangan Review (B-12): dari skoring.json dan 
     KORAN: { durasi_detik: 572, interval_detik: 26, jumlah_interval: 22, kewajaran_kualitas_maks_persen: 30 },
     TIU5: { durasi_detik: 600, jumlah_soal: 30 },
     TIU6: { durasi_detik: 600, jumlah_soal: 8, butir_per_soal: 5 },
+    PAPI: { anjuran_detik: 900, jumlah_nomor: 90, skor_maks: 9, batas_pengaman_detik: 1800 },
   });
 });
 

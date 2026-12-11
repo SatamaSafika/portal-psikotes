@@ -80,6 +80,86 @@ export function periksaPapi(data: unknown, k: KonfigurasiTes): { papi: BankPapi 
   return { papi: { versi: String(d.versi ?? ''), instruksi: d.instruksi!.trim(), soal }, galat: [] };
 }
 
+// ---------- norma (B-08): bank/<versi>/papikostik-norma.json ----------
+
+/** Kategori dimensi yang punya teks interpretasi. Nama sama dengan kategori di skoring.json PAPI. */
+export const KATEGORI_NORMA = ['Tinggi', 'Sedang', 'Rendah'] as const;
+export type KategoriNorma = (typeof KATEGORI_NORMA)[number];
+
+export interface TeksNorma {
+  interpretasi: string;
+  kesimpulan: string;
+}
+
+export type DimensiNorma = { kode: string; nama: string } & Record<KategoriNorma, TeksNorma>;
+
+/**
+ * Nama, urutan laporan, interpretasi, dan definisi dimensi penentu (Excel Norma/Profil Jabatan, D-24, D-28).
+ * RAHASIA: hanya untuk PDF dan Excel HC, tidak pernah ke peserta. Urutan `dimensi` = urutan laporan (G sampai W).
+ */
+export interface NormaPapi {
+  versi: string;
+  dimensi: DimensiNorma[];
+  /** Per level, per kode dimensi penentu. */
+  definisi_penentu: Record<string, Record<string, { nama: string; definisi: string }>>;
+}
+
+export const TEKS_NORMA_MAKS = 600;
+const NAMA_NORMA_MAKS = 120;
+
+/**
+ * Memeriksa papikostik-norma.json terhadap bank Papikostik (himpunan kode sama, tiap kode sekali) dan dimensi penentu
+ * di skoring.json (setiap penentu punya nama dan definisi). Galat tanpa isi teks dan tanpa kode dimensi.
+ */
+export function periksaNorma(
+  data: unknown,
+  papi: BankPapi,
+  penentu: Partial<Record<string, { dimensi: string }[]>>,
+): { norma: NormaPapi | null; galat: string[] } {
+  const galat: string[] = [];
+  const d = data as Partial<NormaPapi> | null;
+  if (typeof d !== 'object' || d === null) return { norma: null, galat: ['papikostik-norma.json: bukan objek'] };
+  if (typeof d.versi !== 'string' || d.versi.trim() === '') galat.push('papikostik-norma.json: versi wajib diisi');
+  if (!Array.isArray(d.dimensi)) return { norma: null, galat: [...galat, 'papikostik-norma.json: dimensi harus berupa daftar'] };
+
+  const kodeBank = new Set(papi.soal.flatMap((s) => [s.a.dimensi, s.b.dimensi]));
+  const dilihat = new Set<string>();
+  d.dimensi.forEach((x: Partial<DimensiNorma> | null, i) => {
+    const label = `papikostik-norma.json: dimensi ke-${i + 1}`;
+    if (typeof x?.kode !== 'string' || !POLA_DIMENSI.test(x.kode)) {
+      galat.push(`${label} kode tidak sah`);
+      return;
+    }
+    if (dilihat.has(x.kode)) galat.push(`${label} kode ganda`);
+    dilihat.add(x.kode);
+    if (!teksSah(x.nama, NAMA_NORMA_MAKS)) galat.push(`${label} nama kosong atau terlalu panjang`);
+    for (const k of KATEGORI_NORMA) {
+      const t = x[k] as Partial<TeksNorma> | undefined;
+      if (!teksSah(t?.interpretasi, TEKS_NORMA_MAKS) || !teksSah(t?.kesimpulan, TEKS_NORMA_MAKS)) {
+        galat.push(`${label} teks ${k} kosong atau terlalu panjang`);
+      }
+    }
+  });
+  const samaDenganBank = dilihat.size === kodeBank.size && [...kodeBank].every((k) => dilihat.has(k));
+  if (!samaDenganBank) galat.push('papikostik-norma.json: kode dimensi tidak sama dengan bank Papikostik');
+
+  const def = (d.definisi_penentu ?? {}) as NormaPapi['definisi_penentu'];
+  if (typeof def !== 'object') galat.push('papikostik-norma.json: definisi_penentu harus berupa objek');
+  for (const [level, daftar] of Object.entries(penentu)) {
+    for (const p of daftar ?? []) {
+      const x = def[level]?.[p.dimensi];
+      if (!teksSah(x?.nama, NAMA_NORMA_MAKS) || !teksSah(x?.definisi, TEKS_NORMA_MAKS)) {
+        // Level boleh disebut (bukan rahasia); kode dimensi tidak.
+        galat.push(`papikostik-norma.json: definisi dimensi penentu ${level} belum lengkap`);
+      } else if (!dilihat.has(p.dimensi)) {
+        galat.push(`papikostik-norma.json: dimensi penentu ${level} tidak ada di daftar dimensi`);
+      }
+    }
+  }
+  if (galat.length > 0) return { norma: null, galat };
+  return { norma: d as NormaPapi, galat: [] };
+}
+
 /** Soal untuk peserta: urutan tetap 1 sampai 90 (D-23), tanpa kode dimensi. */
 export function soalPublikPapi(papi: BankPapi): SoalPublikPapi[] {
   return papi.soal.map(({ nomor, a, b }) => ({ nomor, a: a.teks, b: b.teks }));

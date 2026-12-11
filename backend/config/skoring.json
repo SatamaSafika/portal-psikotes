@@ -1,6 +1,6 @@
 {
   "_catatan": "Aturan dari HC, disampaikan pemilik proyek pada 29 Oktober 2026 (perlu dokumen tertulis HC). Batas 'min' inklusif, 'maks_eksklusif' tidak termasuk (null = tanpa batas atas). Tanpa penalti: hanya jumlah benar.",
-  "versi": "v3-2026-12-07",
+  "versi": "v4-2026-12-11",
   "dikonfirmasi_hc": "lisan, via pemilik proyek (29 Oktober 2026). Pembulatan N Koran dan retensi disetujui HC atas usulan pemilik proyek.",
   "durasi_detik": {
     "TIU5": 600,
@@ -132,6 +132,24 @@
       "ketelitian": { "arah": "turun", "ambang": [2.0, 1.5, 1.0, 0.5] },
       "kestabilan": { "arah": "turun", "ambang": [20, 16, 12, 8] },
       "kewajaran_kualitas_maks_persen": 30
+    }
+  },
+  "PAPI": {
+    "_catatan": "B-08. Skor dimensi = jumlah pernyataan dimensi itu yang dipilih (0 sampai skor_maks). Kategori per dimensi (Norma PAPI, sheet Norma Excel 9 Des 2026), batas min dan maks inklusif. Tanpa kesimpulan keseluruhan dan tanpa klaster (D-26). Penanda ekstrem disimpan, hanya tampil di Excel (keputusan pemilik proyek 10 Des 2026).",
+    "skor_maks": 9,
+    "kategori": [
+      { "kategori": "Rendah", "min": 0, "maks": 3 },
+      { "kategori": "Sedang", "min": 4, "maks": 5 },
+      { "kategori": "Tinggi", "min": 6, "maks": 9 }
+    ],
+    "ekstrem": { "rendah_maks": 1, "tinggi_min": 8 },
+    "_catatan_kecocokan": "Dimensi penentu kecocokan jabatan per level (D-20, D-25, HC 9 Des 2026). Sesuai bila skor (bilangan bulat) memenuhi arah dan ambang; proporsi skor/skor_maks hanya untuk tampilan. Senior Manager terbalik (<= 4). Huruf = kode dimensi PAPI standar; nama, urutan, definisi, dan interpretasi 20 dimensi ada di bank/<versi>/papikostik-norma.json (tidak di repo).",
+    "kecocokan": {
+      "FOREMAN": [{ "dimensi": "L", "arah": ">=", "ambang": 5 }, { "dimensi": "P", "arah": ">=", "ambang": 5 }],
+      "SUPERVISOR": [{ "dimensi": "W", "arah": ">=", "ambang": 5 }, { "dimensi": "F", "arah": ">=", "ambang": 5 }],
+      "KOORDINATOR": [{ "dimensi": "N", "arah": ">=", "ambang": 5 }, { "dimensi": "G", "arah": ">=", "ambang": 5 }, { "dimensi": "A", "arah": ">=", "ambang": 5 }],
+      "MANAGER": [{ "dimensi": "R", "arah": ">=", "ambang": 5 }, { "dimensi": "C", "arah": ">=", "ambang": 5 }],
+      "SENIOR_MANAGER": [{ "dimensi": "X", "arah": "<=", "ambang": 4 }, { "dimensi": "B", "arah": "<=", "ambang": 4 }]
     }
   },
   "retensi": {

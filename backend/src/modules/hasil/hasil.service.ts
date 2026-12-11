@@ -1,12 +1,13 @@
 // Menghitung dan menyimpan hasil ujian yang sudah selesai (DIKIRIM atau WAKTU_HABIS).
 // Log hanya berisi jumlah atau id ujian, tanpa nama, email, jawaban, atau kunci.
-import { adaSkoring, muatSkoring, type KonfigurasiSkoring } from '../../config/skoring.js';
+import { adaHitung, muatSkoring, type KonfigurasiSkoring } from '../../config/skoring.js';
 import { muatTes, type KonfigurasiTes } from '../../config/tes.js';
-import { hitungHasil } from '../skoring/koreksi.js';
-import { muatBank } from '../tes/bank.js';
+import { hitungHasil, type HasilUjian } from '../skoring/koreksi.js';
+import { hitungPapi } from '../skoring/papikostik.js';
+import { muatBank, type BankTermuat } from '../tes/bank.js';
 import * as repo from './hasil.repo.js';
 
-/** belum_didukung: tes belum punya skoring (PAPI sampai B-08); jawaban mentah tetap tersimpan untuk dihitung nanti. */
+/** belum_didukung: tes belum punya skoring (SJT sampai B-10); jawaban mentah tetap tersimpan untuk dihitung nanti. */
 export type StatusHitung = 'dihitung' | 'dilewati' | 'tidak_ada' | 'belum_didukung';
 
 /** Ketentuan tiap tes untuk kolom Keterangan di Review HC (B-12), dari tes.json dan skoring.json. */
@@ -14,6 +15,8 @@ export interface KetentuanTes {
   KORAN: { durasi_detik: number; interval_detik: number; jumlah_interval: number; kewajaran_kualitas_maks_persen: number };
   TIU5: { durasi_detik: number; jumlah_soal: number };
   TIU6: { durasi_detik: number; jumlah_soal: number; butir_per_soal: number };
+  /** Papikostik (B-08): durasi anjuran (bukan batas keras), jumlah nomor, skor maksimal per dimensi, batas pengaman. */
+  PAPI: { anjuran_detik: number; jumlah_nomor: number; skor_maks: number; batas_pengaman_detik: number };
 }
 
 /**
@@ -30,6 +33,42 @@ export function ketentuanTes(skoring: KonfigurasiSkoring, tes: KonfigurasiTes): 
     },
     TIU5: { durasi_detik: skoring.durasi_detik.TIU5, jumlah_soal: tes.tes.TIU5.jumlah_soal },
     TIU6: { durasi_detik: skoring.durasi_detik.TIU6, jumlah_soal: tes.tes.TIU6.jumlah_soal, butir_per_soal: tes.tes.TIU6.butir_per_soal },
+    // Batas pengaman resmi dari tes.json (bukan BATAS_PENGAMAN_UJI_DETIK), sama seperti durasi resmi di atas.
+    PAPI: {
+      anjuran_detik: skoring.durasi_detik.PAPI,
+      jumlah_nomor: tes.tes.PAPI.jumlah_nomor,
+      skor_maks: skoring.PAPI.skor_maks,
+      batas_pengaman_detik: tes.tes.PAPI.batas_pengaman_detik,
+    },
+  };
+}
+
+/**
+ * Hasil Papikostik dalam bentuk baris ujian: tanpa benar/salah dan tanpa kategori keseluruhan (D-26).
+ * Bank atau norma belum tersedia = galat konfigurasi: dilempar supaya ujian tetap "belum dihitung" dan dicoba lagi.
+ * Kelebihan waktu dari durasi anjuran resmi skoring.json, bukan durasi uji coba.
+ */
+export function hasilUjianPapi(bahan: repo.BahanHitung, bank: BankTermuat, skoring: KonfigurasiSkoring): HasilUjian {
+  if (!bank.papi) throw new Error(`Bank ${bank.versi} tanpa Papikostik`);
+  if (!bank.norma) throw new Error(`Norma Papikostik bank ${bank.versi} belum tersedia`);
+  const h = hitungPapi(
+    bahan.jawaban,
+    bank.papi,
+    bank.norma.dimensi.map((d) => d.kode),
+    skoring.PAPI,
+    bahan.level,
+    { durasi_detik: bahan.durasi_detik, anjuran_detik: skoring.durasi_detik.PAPI },
+  );
+  return {
+    jumlah_benar: null,
+    jumlah_salah: null,
+    jumlah_dijawab: h.jumlah_dijawab,
+    skor_mentah: null,
+    kategori: null,
+    skor_akhir: null,
+    n_koran: null,
+    ringkasan_interval: null,
+    hasil_rinci: h,
   };
 }
 
@@ -42,12 +81,12 @@ export async function hitungDanSimpan(id: number): Promise<StatusHitung> {
   const bahan = await repo.bahanHitung(id);
   if (!bahan) return 'tidak_ada';
   const jenis = bahan.jenis_tes;
-  if (!adaSkoring(jenis)) return 'belum_didukung';
+  if (!adaHitung(jenis)) return 'belum_didukung';
   if (bahan.jawaban.length === 0 && (bahan.jumlah_dijawab_lama ?? 0) > 0) return 'dilewati';
 
   const skoring = muatSkoring();
   const bank = await muatBank(bahan.bank_versi);
-  const hasil = hitungHasil(jenis, bahan.jawaban, bank, skoring, muatTes());
+  const hasil = jenis === 'PAPI' ? hasilUjianPapi(bahan, bank, skoring) : hitungHasil(jenis, bahan.jawaban, bank, skoring, muatTes());
   return (await repo.simpanHasil(id, hasil, skoring.versi)) ? 'dihitung' : 'tidak_ada';
 }
 

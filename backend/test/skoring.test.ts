@@ -59,3 +59,23 @@ test('B-07: durasi Papikostik wajib ada, 900 detik di repo (D-23)', () => {
   assert.equal(salinan().durasi_detik.PAPI, 900);
   assert.match(galatDari((d) => delete (d.durasi_detik as Record<string, number>).PAPI), /durasi_detik\.PAPI/);
 });
+
+test('B-08: aturan PAPI wajib ada dan kategorinya menutup 0 sampai skor_maks tanpa celah', () => {
+  assert.match(galatDari((d) => delete d.PAPI), /PAPI wajib diisi/);
+  assert.match(galatDari((d) => (d.PAPI.kategori[1].min = 5)), /harus mulai dari 4/);
+  assert.match(galatDari((d) => (d.PAPI.kategori[2].maks = 8)), /menutup 0 sampai 9/);
+  assert.match(galatDari((d) => (d.PAPI.kategori[0].maks = 10)), /0 sampai 9/);
+  assert.match(galatDari((d) => (d.PAPI.skor_maks = 0)), /skor_maks/);
+});
+
+test('B-08: ekstrem dan dimensi penentu PAPI divalidasi', () => {
+  assert.match(galatDari((d) => (d.PAPI.ekstrem.rendah_maks = 8)), /rendah_maks < tinggi_min/);
+  assert.match(galatDari((d) => (d.PAPI.kecocokan.OPERATOR = [{ dimensi: 'L', arah: '>=', ambang: 5 }])), /tidak memakai Papikostik/);
+  assert.match(galatDari((d) => (d.PAPI.kecocokan.DIREKTUR = [{ dimensi: 'L', arah: '>=', ambang: 5 }])), /level tidak dikenal/);
+  assert.match(galatDari((d) => (d.PAPI.kecocokan.FOREMAN = [])), /minimal satu dimensi/);
+  assert.match(galatDari((d) => (d.PAPI.kecocokan.FOREMAN[0].dimensi = 'l')), /satu huruf besar/);
+  assert.match(galatDari((d) => (d.PAPI.kecocokan.FOREMAN[1].dimensi = 'L')), /dimensi ganda/);
+  assert.match(galatDari((d) => (d.PAPI.kecocokan.FOREMAN[0].arah = '>')), /arah harus/);
+  assert.match(galatDari((d) => (d.PAPI.kecocokan.SENIOR_MANAGER[0].ambang = 4.5)), /ambang harus bilangan bulat/);
+  assert.deepEqual(validasiSkoring(salinan()), []);
+});

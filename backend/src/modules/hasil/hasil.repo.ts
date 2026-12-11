@@ -1,20 +1,29 @@
 // Akses data hasil. Hanya menyentuh dbo.HCIS_Psikotes_Ujian dan dbo.HCIS_Psikotes_Jawaban. Semua query berparameter.
 // Kolom database PascalCase (db/11); hasil query di-alias ke snake_case supaya tipe dan API tidak berubah.
 import sql from 'mssql';
-import { TES_SKORING } from '../../config/skoring.js';
+import { TES_DIHITUNG } from '../../config/skoring.js';
 import { ambilPool } from '../../db/pool.js';
 import type { BarisJawaban, HasilUjian } from '../skoring/koreksi.js';
 import type { Level } from '../level/level.js';
 import { TES_WAKTU_ANJURAN } from '../tes/batas-waktu.js';
+// HasilRinci NVARCHAR(4000): hasil Papikostik sekitar 1,5 KB, Kraepelin lebih kecil.
+const RINCI_MAKS = 4000;
 import type { JenisTes } from '../token/undangan.js';
 
-const SELESAI = `Status IN ('DIKIRIM', 'WAKTU_HABIS')`;
-// Hanya tes yang sudah punya skoring (PAPI menyusul di B-08), supaya penjadwal tidak mengulang ujian yang
-// pasti gagal dihitung. Daftar dari kode (TES_SKORING), bukan masukan pengguna; dicek polanya sebelum disusun ke SQL.
-const BISA_DIHITUNG = `JenisTes IN (${TES_SKORING.map((t) => {
+/** Kode tes dari program (bukan masukan pengguna), dicek polanya sebelum disusun ke SQL. */
+function kodeSql(t: string): string {
   if (!/^[A-Z0-9]+$/.test(t)) throw new Error('Kode tes tidak sah');
   return `'${t}'`;
-}).join(', ')})`;
+}
+
+const SELESAI = `Status IN ('DIKIRIM', 'WAKTU_HABIS')`;
+// Hanya tes yang punya skoring (SJT menyusul di B-10), supaya penjadwal tidak mengulang ujian yang pasti gagal dihitung.
+const BISA_DIHITUNG = `JenisTes IN (${TES_DIHITUNG.map(kodeSql).join(', ')})`;
+/**
+ * Baris yang tampil di Hasil HC: ujian selesai, ditambah Papikostik TIDAK_SELESAI (batas pengaman 30 menit, db/15)
+ * sebagai "Tidak selesai (n/90)" tanpa skor (D-26, D-29). Catatan HC juga boleh disimpan untuk laporan berisi baris ini.
+ */
+const TAMPIL = `(${SELESAI} OR (Status = 'TIDAK_SELESAI' AND JenisTes = ${kodeSql(TES_WAKTU_ANJURAN)}))`;
 
 /** Ujian selesai yang belum punya hasil. */
 export async function ujianBelumDihitung(batas: number): Promise<number[]> {
@@ -43,6 +52,10 @@ export async function ujianSelesai(sesiId: number | null): Promise<number[]> {
 export interface BahanHitung {
   jenis_tes: JenisTes;
   bank_versi: string;
+  /** Level jabatan ujian (db/14); baris lama dibaca OPERATOR. Dipakai kecocokan Papikostik. */
+  level: Level;
+  /** SelesaiPada - MulaiPada menurut jam server (detik); null bila salah satu kosong. */
+  durasi_detik: number | null;
   /** Hasil sebelumnya, untuk mengenali jawaban mentah yang sudah terhapus. */
   jumlah_dijawab_lama: number | null;
   jawaban: BarisJawaban[];
@@ -53,8 +66,9 @@ export async function bahanHitung(id: number): Promise<BahanHitung | null> {
   const ujian = await pool
     .request()
     .input('id', sql.Int, id)
-    .query<{ jenis_tes: JenisTes; bank_versi: string; jumlah_dijawab: number | null }>(
-      `SELECT JenisTes AS jenis_tes, BankVersi AS bank_versi, JumlahDijawab AS jumlah_dijawab
+    .query<Omit<BahanHitung, 'jumlah_dijawab_lama' | 'jawaban'> & { jumlah_dijawab: number | null }>(
+      `SELECT JenisTes AS jenis_tes, BankVersi AS bank_versi, COALESCE(Level, 'OPERATOR') AS level,
+              DATEDIFF(SECOND, MulaiPada, SelesaiPada) AS durasi_detik, JumlahDijawab AS jumlah_dijawab
          FROM dbo.HCIS_Psikotes_Ujian WHERE Id = @id AND ${SELESAI}`,
     );
   const u = ujian.recordset[0];
@@ -65,7 +79,14 @@ export async function bahanHitung(id: number): Promise<BahanHitung | null> {
     .query<BarisJawaban>(
       'SELECT NomorSoal AS nomor, Jawaban AS jawaban, WaktuMs AS waktu_ms FROM dbo.HCIS_Psikotes_Jawaban WHERE UjianId = @id',
     );
-  return { jenis_tes: u.jenis_tes, bank_versi: u.bank_versi, jumlah_dijawab_lama: u.jumlah_dijawab, jawaban: jawaban.recordset };
+  return {
+    jenis_tes: u.jenis_tes,
+    bank_versi: u.bank_versi,
+    level: u.level,
+    durasi_detik: u.durasi_detik,
+    jumlah_dijawab_lama: u.jumlah_dijawab,
+    jawaban: jawaban.recordset,
+  };
 }
 
 // ---------- untuk dashboard admin ----------
@@ -190,7 +211,7 @@ export async function simpanCatatan(
   const hasil = await req.query<{ catatan_hc_pada: string }>(
     `SET XACT_ABORT ON;
      BEGIN TRANSACTION;
-     DECLARE @sah INT = (SELECT COUNT(*) FROM dbo.HCIS_Psikotes_Ujian WHERE Id IN (${daftar}) AND ${SELESAI});
+     DECLARE @sah INT = (SELECT COUNT(*) FROM dbo.HCIS_Psikotes_Ujian WHERE Id IN (${daftar}) AND ${TAMPIL});
      DECLARE @sesi INT = (SELECT COUNT(DISTINCT COALESCE(SesiId, -1)) FROM dbo.HCIS_Psikotes_Ujian WHERE Id IN (${daftar}));
      IF @sah <> ${ujianId.length} OR @sesi <> 1
      BEGIN
@@ -223,13 +244,17 @@ export async function daftarHasil(f: { jenis: JenisTes | null; sesiId: number | 
               CONVERT(CHAR(10), Tanggal, 23) AS tanggal, JenisTes AS jenis_tes, COALESCE(Level, 'OPERATOR') AS level,
               CASE WHEN KelompokId IS NULL THEN 'INDIVIDU' ELSE 'KELOMPOK' END AS mode,
               Email AS email, Nama AS nama, Status AS status, CONVERT(VARCHAR(19), SelesaiPada, 120) AS selesai_pada,
-              JumlahBenar AS jumlah_benar, JumlahSalah AS jumlah_salah, JumlahDijawab AS jumlah_dijawab,
+              JumlahBenar AS jumlah_benar, JumlahSalah AS jumlah_salah,
+              -- TIDAK_SELESAI tidak pernah dihitung: jumlah nomor terjawab dari jawaban mentah (0 setelah retensi 3 bulan).
+              CASE WHEN Status = 'TIDAK_SELESAI'
+                   THEN (SELECT COUNT(*) FROM dbo.HCIS_Psikotes_Jawaban j WHERE j.UjianId = dbo.HCIS_Psikotes_Ujian.Id AND j.Jawaban IS NOT NULL AND j.Jawaban <> '')
+                   ELSE JumlahDijawab END AS jumlah_dijawab,
               NKoran AS n_koran, Kategori AS kategori, SkorAkhir AS skor_akhir, RingkasanInterval AS ringkasan_interval,
               HasilRinci AS hasil_rinci,
               CONVERT(VARCHAR(19), PersetujuanPada, 120) AS persetujuan_pada, PersetujuanVersi AS persetujuan_versi,
               CatatanHc AS catatan_hc, CONVERT(VARCHAR(19), CatatanHcPada, 120) AS catatan_hc_pada, CatatanHcOleh AS catatan_hc_oleh
          FROM dbo.HCIS_Psikotes_Ujian
-        WHERE ${SELESAI}
+        WHERE ${TAMPIL}
           AND (@jenis IS NULL OR JenisTes = @jenis)
           AND (@sesiId IS NULL OR SesiId = @sesiId)
           AND (@tanggal IS NULL OR Tanggal = CAST(@tanggal AS DATE))
@@ -245,6 +270,9 @@ export async function daftarHasil(f: { jenis: JenisTes | null; sesiId: number | 
 }
 
 export async function simpanHasil(id: number, h: HasilUjian, aturanVersi: string): Promise<boolean> {
+  const rinci = h.hasil_rinci === null ? null : JSON.stringify(h.hasil_rinci);
+  // Jangan biarkan driver memotong JSON diam-diam (hasil rusak saat dibaca); gagal jelas di log.
+  if (rinci !== null && rinci.length > RINCI_MAKS) throw new Error(`Hasil rinci ujian ${id} melebihi ${RINCI_MAKS} karakter`);
   const pool = await ambilPool();
   const hasil = await pool
     .request()
@@ -258,7 +286,7 @@ export async function simpanHasil(id: number, h: HasilUjian, aturanVersi: string
     .input('aturan', sql.VarChar(20), aturanVersi)
     .input('n', sql.TinyInt, h.n_koran)
     .input('interval', sql.NVarChar(2000), h.ringkasan_interval === null ? null : JSON.stringify(h.ringkasan_interval))
-    .input('rinci', sql.NVarChar(4000), h.hasil_rinci === null ? null : JSON.stringify(h.hasil_rinci))
+    .input('rinci', sql.NVarChar(RINCI_MAKS), rinci)
     .query(
       `UPDATE dbo.HCIS_Psikotes_Ujian
           SET JumlahBenar = @benar, JumlahSalah = @salah, JumlahDijawab = @dijawab, SkorMentah = @skor,

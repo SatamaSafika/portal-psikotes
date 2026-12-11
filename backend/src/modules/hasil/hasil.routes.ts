@@ -5,7 +5,8 @@ import { adaSkoring, muatSkoring } from '../../config/skoring.js';
 import { muatTes } from '../../config/tes.js';
 import { adminAktif, wajibAdmin } from '../admin/wajib-admin.js';
 import { kunciUntuk, tandaiJawaban } from '../skoring/koreksi.js';
-import { muatBank } from '../tes/bank.js';
+import { jawabanPapiHc } from '../skoring/papikostik.js';
+import { muatBank, POLA_VERSI_BANK } from '../tes/bank.js';
 import * as repo from './hasil.repo.js';
 import { ketentuanTes } from './hasil.service.js';
 import { CATATAN_MAKS, validasiCatatan, validasiFilterHasil } from './hasil.validasi.js';
@@ -62,14 +63,46 @@ export function ruteHasilAdmin(): Router {
       res.status(404).json({ pesan: 'Ujian tidak ditemukan atau belum selesai' });
       return;
     }
-    // PAPI: belum ada penanda benar/salah (B-08); 409 dengan kode supaya layar HC menjelaskan, bukan gangguan.
+    const bank = await muatBank(bahan.bank_versi);
+    // Papikostik (B-08): kode dimensi yang dipilih per nomor, tanpa benar/salah dan tanpa teks pernyataan.
+    if (bahan.jenis_tes === 'PAPI') {
+      if (!bank.papi) {
+        res.status(503).json({ pesan: 'Bank Papikostik belum tersedia di server', kode: 'BANK_TIDAK_TERSEDIA' });
+        return;
+      }
+      res.json({ jenis_tes: 'PAPI', jawaban: jawabanPapiHc(bahan.jawaban, bank.papi) });
+      return;
+    }
+    // Tes lain tanpa skoring (SJT sampai B-10): 409 dengan kode supaya layar HC menjelaskan, bukan gangguan.
     if (!adaSkoring(bahan.jenis_tes)) {
       res.status(409).json({ pesan: 'Detail jawaban tes ini belum tersedia', kode: 'SKORING_BELUM_TERSEDIA' });
       return;
     }
-    const bank = await muatBank(bahan.bank_versi);
     const kunci = kunciUntuk(bahan.jenis_tes, bank, muatTes());
     res.json({ jenis_tes: bahan.jenis_tes, jawaban: tandaiJawaban(bahan.jawaban, kunci) });
+  });
+
+  // Norma Papikostik (B-08, D-24, D-28): nama, urutan, interpretasi, definisi dimensi penentu. RAHASIA: hanya admin,
+  // hanya diambil saat cetak PDF / ekspor Excel. Cache-Control no-store sudah dipasang untuk semua /api (middleware keamanan).
+  rute.get('/papikostik/norma', wajibAdmin, async (req, res) => {
+    const versi = req.query.versi === undefined ? muatTes().bank_aktif : String(req.query.versi);
+    if (!POLA_VERSI_BANK.test(versi)) {
+      res.status(400).json({ pesan: 'Versi bank tidak valid' });
+      return;
+    }
+    let bank;
+    try {
+      bank = await muatBank(versi);
+    } catch {
+      // Rinciannya sudah di log saat bank dimuat; jangan teruskan ke browser.
+      res.status(503).json({ pesan: 'Norma Papikostik belum tersedia di server', kode: 'NORMA_TIDAK_TERSEDIA' });
+      return;
+    }
+    if (!bank.norma) {
+      res.status(503).json({ pesan: 'Norma Papikostik belum tersedia di server', kode: 'NORMA_TIDAK_TERSEDIA' });
+      return;
+    }
+    res.json({ bank_versi: versi, ...bank.norma });
   });
 
   return rute;

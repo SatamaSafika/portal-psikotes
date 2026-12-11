@@ -6,7 +6,8 @@ import { FOLDER_BANK } from '../../config/jalur.js';
 import { muatTes } from '../../config/tes.js';
 import type { BankSoal, BerkasKoran, SoalPublik, TesGambar } from './bank.types.js';
 import { periksaKoran, petakanGambar, ratakanBank, susunTiu } from './bank.validasi.js';
-import { periksaPapi, type BankPapi } from './papikostik.js';
+import { muatSkoring } from '../../config/skoring.js';
+import { periksaNorma, periksaPapi, type BankPapi, type NormaPapi } from './papikostik.js';
 
 export const POLA_VERSI_BANK = /^v[1-9]\d*$/;
 
@@ -22,6 +23,11 @@ export interface BankTermuat {
    * Opsional supaya TIU dan Koran (level Operator) tetap berjalan; PAPI dianggap belum tersedia.
    */
   papi: BankPapi | null;
+  /**
+   * Norma Papikostik (B-08): urutan, nama, interpretasi, definisi dimensi penentu. null bila papikostik-norma.json
+   * belum dipasang atau tidak valid; Papikostik tetap bisa dikerjakan, tetapi hasilnya belum dihitung.
+   */
+  norma: NormaPapi | null;
 }
 
 const tersimpan = new Map<string, Promise<BankTermuat>>();
@@ -67,6 +73,30 @@ async function bacaPapi(folder: string, label: string): Promise<BankPapi | null>
   return hasil.papi;
 }
 
+/** papikostik-norma.json opsional, sama seperti papikostik.json: tidak ada = null; rusak = null dan dicatat tanpa isi. */
+async function bacaNorma(folder: string, label: string, papi: BankPapi | null): Promise<NormaPapi | null> {
+  if (!papi) return null;
+  let teks: string;
+  try {
+    teks = await readFile(join(folder, 'papikostik-norma.json'), 'utf8');
+  } catch (galat) {
+    const kode = (galat as NodeJS.ErrnoException).code;
+    if (kode === 'ENOENT') console.error(`${label}/papikostik-norma.json belum dipasang; hasil Papikostik belum dapat dihitung`);
+    else console.error(`${label}/papikostik-norma.json tidak dapat dibaca (${kode ?? 'galat tidak dikenal'}); hasil Papikostik belum dapat dihitung`);
+    return null;
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(teks);
+  } catch {
+    console.error(`${label}/papikostik-norma.json bukan JSON yang valid; hasil Papikostik belum dapat dihitung`);
+    return null;
+  }
+  const hasil = periksaNorma(data, papi, muatSkoring().PAPI.kecocokan);
+  if (!hasil.norma) console.error(`${label}/papikostik-norma.json tidak valid; hasil Papikostik belum dapat dihitung:\n- ${hasil.galat.join('\n- ')}`);
+  return hasil.norma;
+}
+
 async function bacaBank(versi: string): Promise<BankTermuat> {
   if (!POLA_VERSI_BANK.test(versi)) throw new Error('Versi bank tidak valid');
   const folder = join(FOLDER_BANK, versi);
@@ -94,6 +124,7 @@ async function bacaBank(versi: string): Promise<BankTermuat> {
   if (galat.length > 0 || !tiu.TIU5 || !tiu.TIU6 || !koran.koran) {
     throw new Error(`Bank ${versi} tidak valid:\n- ${galat.join('\n- ')}`);
   }
+  const papi = await bacaPapi(folder, label);
 
   return {
     versi,
@@ -107,7 +138,8 @@ async function bacaBank(versi: string): Promise<BankTermuat> {
     koran: koran.koran,
     folder,
     gambar: new Set(tiu.gambarDipakai),
-    papi: await bacaPapi(folder, label),
+    papi,
+    norma: await bacaNorma(folder, label, papi),
   };
 }
 

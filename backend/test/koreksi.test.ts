@@ -13,6 +13,7 @@ import {
   nKoran,
   type BarisJawaban,
 } from '../src/modules/skoring/koreksi.js';
+import type { HasilKraepelin } from '../src/modules/skoring/kraepelin.js';
 import type { BankSoal, LajurKoran } from '../src/modules/tes/bank.types.js';
 
 const S = muatSkoring();
@@ -201,7 +202,7 @@ test('hitungHasil Koran memakai durasi skoring.json (22 interval) dan menyimpan 
   assert.deepEqual(h.ringkasan_interval!.slice(0, 6).map((x) => x.benar), [26, 26, 26, 26, 17, 0]);
   assert.ok(JSON.stringify(h.ringkasan_interval).length < 2000, 'muat di kolom NVARCHAR(2000)');
   // B-06: empat aspek ikut dihitung; SkorAkhir tetap = Ketahanan. Selesai di interval 5 (D-09).
-  const r = h.hasil_rinci!;
+  const r = h.hasil_rinci as HasilKraepelin;
   assert.deepEqual(r.ketahanan, { nilai: 6, skor: 2, kategori: 'Kurang' });
   assert.equal(r.interval_dihitung, 5);
   assert.equal(r.lolos_kewajaran, true);

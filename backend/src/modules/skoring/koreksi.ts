@@ -5,6 +5,7 @@ import type { KonfigurasiTes } from '../../config/tes.js';
 import type { BankSoal, LajurKoran } from '../tes/bank.types.js';
 import { nomorDatarTiu6 } from '../tes/pengerjaan.validasi.js';
 import { hitungKraepelin, type HasilKraepelin } from './kraepelin.js';
+import type { HasilPapi } from './papikostik.js';
 
 export interface BarisJawaban {
   nomor: number;
@@ -20,19 +21,21 @@ export interface Interval {
 }
 
 export interface HasilUjian {
-  jumlah_benar: number;
-  jumlah_salah: number;
-  /** TIU: jawaban tidak kosong. Koran: kotak terisi. */
+  /** null untuk Papikostik (tanpa benar/salah). */
+  jumlah_benar: number | null;
+  jumlah_salah: number | null;
+  /** TIU: jawaban tidak kosong. Koran: kotak terisi. Papikostik: nomor berjawaban A/B. */
   jumlah_dijawab: number;
-  skor_mentah: number;
-  kategori: string;
-  skor_akhir: number;
+  skor_mentah: number | null;
+  /** null untuk Papikostik: tanpa kesimpulan keseluruhan (D-26); kategori per dimensi ada di hasil_rinci. */
+  kategori: string | null;
+  skor_akhir: number | null;
   /** Hanya Koran. */
   n_koran: number | null;
   /** Hanya Koran: tepat sejumlah interval (22). */
   ringkasan_interval: Interval[] | null;
-  /** Hanya Koran: empat aspek Kraepelin dan cek kewajaran (B-06, kolom HasilRinci). */
-  hasil_rinci: HasilKraepelin | null;
+  /** Koran: empat aspek Kraepelin dan cek kewajaran (B-06). Papikostik: skor per dimensi dan kecocokan (B-08). Kolom HasilRinci. */
+  hasil_rinci: HasilKraepelin | HasilPapi | null;
 }
 
 // ---------- kunci ----------
@@ -58,8 +61,10 @@ export function kunciKoran(lajur: Pick<LajurKoran, 'lajur' | 'angka'>[]): string
   return kunci;
 }
 
-/** Kunci per nomor untuk satu jenis tes (indeks 0 = nomor 1). Hanya untuk server. */
-/** Hanya tes yang sudah punya skoring. PAPI menyusul di B-08, jadi pemanggil wajib menyaring dulu (lihat adaSkoring). */
+/**
+ * Kunci per nomor untuk satu jenis tes (indeks 0 = nomor 1). Hanya untuk server.
+ * Hanya tes berkunci; Papikostik tanpa kunci (lihat skoring/papikostik.ts), jadi pemanggil menyaring dulu (adaSkoring).
+ */
 export function kunciUntuk(jenis: TesSkoring, bank: { soal: BankSoal; koran: { lajur: LajurKoran[] } }, tes: KonfigurasiTes): string[] {
   if (jenis === 'TIU5') return kunciTiu5(bank.soal);
   if (jenis === 'TIU6') return kunciTiu6(bank.soal, tes.tes.TIU6.butir_per_soal);

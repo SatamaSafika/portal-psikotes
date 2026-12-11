@@ -2,14 +2,22 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FOLDER_CONFIG } from './jalur.js';
 
+import { LEVEL, type Level } from '../modules/level/level.js';
+
+/** Tes yang dinilai benar/salah dengan kategori_dan_skor (kunci jawaban). */
 export type TesSkoring = 'TIU5' | 'TIU6' | 'KORAN';
 const DAFTAR_TES: TesSkoring[] = ['TIU5', 'TIU6', 'KORAN'];
-/** Tes yang sudah punya skoring. Ujian tes lain (PAPI sampai B-08) tidak diambil penjadwal hitung. */
-export const TES_SKORING: readonly TesSkoring[] = DAFTAR_TES;
 export const adaSkoring = (jenis: string): jenis is TesSkoring => (DAFTAR_TES as string[]).includes(jenis);
-/** Tes yang punya durasi: tes berkategori di atas, ditambah Papikostik (B-07, D-23; skoringnya di B-08). */
+/** Tes yang punya durasi: tes berkategori di atas, ditambah Papikostik (B-07, D-23). */
 export type TesBerdurasi = TesSkoring | 'PAPI';
 const TES_BERDURASI: TesBerdurasi[] = [...DAFTAR_TES, 'PAPI'];
+/**
+ * Tes yang diambil penjadwal hitung: tes berkunci di atas, ditambah Papikostik (B-08, skor per dimensi tanpa kunci).
+ * SJT menyusul di B-10.
+ */
+export type TesDihitung = TesSkoring | 'PAPI';
+export const TES_DIHITUNG: readonly TesDihitung[] = [...DAFTAR_TES, 'PAPI'];
+export const adaHitung = (jenis: string): jenis is TesDihitung => (TES_DIHITUNG as readonly string[]).includes(jenis);
 
 export interface KategoriSkor {
   min: number;
@@ -43,6 +51,29 @@ export interface AspekKraepelin {
   kewajaran_kualitas_maks_persen: number;
 }
 
+/** Kategori satu dimensi Papikostik, batas min dan maks inklusif (Tinggi 6-9, Sedang 4-5, Rendah 0-3). */
+export interface KategoriPapi {
+  kategori: string;
+  min: number;
+  maks: number;
+}
+
+/** Satu dimensi penentu kecocokan jabatan: Sesuai bila skor >= ambang (atau <= untuk arah "<="). */
+export interface PenentuPapi {
+  dimensi: string;
+  arah: '>=' | '<=';
+  ambang: number;
+}
+
+export interface AturanPapi {
+  skor_maks: number;
+  kategori: KategoriPapi[];
+  /** Penanda ekstrem: skor <= rendah_maks atau >= tinggi_min. */
+  ekstrem: { rendah_maks: number; tinggi_min: number };
+  /** Dimensi penentu per level (bukan Operator). */
+  kecocokan: Partial<Record<Level, PenentuPapi[]>>;
+}
+
 export interface KonfigurasiSkoring {
   versi: string;
   durasi_detik: Record<TesBerdurasi, number>;
@@ -58,6 +89,7 @@ export interface KonfigurasiSkoring {
     kategori_dan_skor: KategoriSkor[];
     aspek: AspekKraepelin;
   };
+  PAPI: AturanPapi;
   retensi: { jawaban_bulan: number; ujian_bulan: number };
 }
 
@@ -130,6 +162,70 @@ function validasiAspek(aspek: Partial<AspekKraepelin> | undefined, galat: string
   }
 }
 
+const POLA_DIMENSI = /^[A-Z]$/;
+
+/** Aturan Papikostik (B-08): kategori menutup 0 sampai skor_maks tanpa celah, ekstrem, dan dimensi penentu per level. */
+function validasiPapi(p: Partial<AturanPapi> | undefined, galat: string[]): void {
+  if (!p || typeof p !== 'object') {
+    galat.push('PAPI wajib diisi (aturan skoring Papikostik)');
+    return;
+  }
+  const maks = p.skor_maks;
+  if (!bulatPositif(maks)) {
+    galat.push('PAPI.skor_maks harus bilangan bulat positif');
+    return;
+  }
+  const bulatDalam = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= maks;
+
+  if (!Array.isArray(p.kategori) || p.kategori.length === 0) {
+    galat.push('PAPI.kategori wajib berisi minimal satu kategori');
+  } else {
+    let harapMin = 0;
+    p.kategori.forEach((k: Partial<KategoriPapi>, i) => {
+      const label = `PAPI kategori ke-${i + 1}`;
+      if (typeof k.kategori !== 'string' || k.kategori.trim() === '') galat.push(`${label}: nama kategori wajib diisi`);
+      if (!bulatDalam(k.min) || !bulatDalam(k.maks) || k.maks < k.min) {
+        galat.push(`${label}: min dan maks harus bilangan bulat 0 sampai ${maks}, maks >= min`);
+        return;
+      }
+      if (k.min !== harapMin) galat.push(`${label}: harus mulai dari ${harapMin} (ada celah atau tumpang tindih)`);
+      harapMin = k.maks + 1;
+    });
+    if (harapMin !== maks + 1) galat.push(`PAPI.kategori harus menutup 0 sampai ${maks}`);
+  }
+
+  const e = p.ekstrem;
+  if (!bulatDalam(e?.rendah_maks) || !bulatDalam(e?.tinggi_min) || e.rendah_maks >= e.tinggi_min) {
+    galat.push(`PAPI.ekstrem: rendah_maks dan tinggi_min harus bilangan bulat 0 sampai ${maks}, rendah_maks < tinggi_min`);
+  }
+
+  const kc = p.kecocokan as Record<string, unknown> | undefined;
+  if (!kc || typeof kc !== 'object') {
+    galat.push('PAPI.kecocokan wajib diisi');
+    return;
+  }
+  for (const [level, daftar] of Object.entries(kc)) {
+    const label = `PAPI.kecocokan.${level}`;
+    if (!(LEVEL as readonly string[]).includes(level) || level === 'OPERATOR') {
+      galat.push(`${label}: level tidak dikenal atau tidak memakai Papikostik`);
+      continue;
+    }
+    if (!Array.isArray(daftar) || daftar.length === 0) {
+      galat.push(`${label}: wajib berisi minimal satu dimensi penentu`);
+      continue;
+    }
+    const dilihat = new Set<string>();
+    daftar.forEach((d: Partial<PenentuPapi>, i) => {
+      const lb = `${label} ke-${i + 1}`;
+      if (typeof d.dimensi !== 'string' || !POLA_DIMENSI.test(d.dimensi)) galat.push(`${lb}: dimensi harus satu huruf besar`);
+      else if (dilihat.has(d.dimensi)) galat.push(`${lb}: dimensi ganda`);
+      else dilihat.add(d.dimensi);
+      if (d.arah !== '>=' && d.arah !== '<=') galat.push(`${lb}: arah harus ">=" atau "<="`);
+      if (!bulatDalam(d.ambang)) galat.push(`${lb}: ambang harus bilangan bulat 0 sampai ${maks}`);
+    });
+  }
+}
+
 /** Mengembalikan daftar galat. Kosong berarti valid. */
 export function validasiSkoring(data: unknown): string[] {
   const galat: string[] = [];
@@ -165,6 +261,7 @@ export function validasiSkoring(data: unknown): string[] {
     }
     validasiAspek(koran.aspek, galat);
   }
+  validasiPapi(d?.PAPI, galat);
 
   const r = d?.retensi;
   if (!bulatPositif(r?.jawaban_bulan) || !bulatPositif(r?.ujian_bulan)) {

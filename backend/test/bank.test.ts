@@ -219,6 +219,7 @@ function bankTermuat(): BankTermuat {
     folder: '/bank/v1',
     gambar: new Set(h.gambarDipakai),
     papi: null,
+    norma: null,
   };
 }
 
