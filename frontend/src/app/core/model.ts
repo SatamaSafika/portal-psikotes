@@ -1,10 +1,11 @@
 // Tipe data dari API backend (lihat backend/README.md). Tidak ada kunci soal di sini kecuali hasil periksa latihan.
 
-export type JenisTes = 'TIU5' | 'TIU6' | 'KORAN' | 'PAPI';
+export type JenisTes = 'TIU5' | 'TIU6' | 'KORAN' | 'PAPI' | 'SJT';
 
 /**
  * Urutan baku tes di dashboard HC: Kraepelin (Koran), TIU 5, TIU 6, Papikostik (Panduan Bridging v1.5; B-12, D-19).
  * Dipakai untuk filter, urutan tes per peserta di Review, Detail jawaban, Cetak, dan lembar Excel.
+ * SJT menyusul di B-10 (hasil dan skoring); sampai itu tidak masuk filter hasil.
  */
 export const DAFTAR_TES: JenisTes[] = ['KORAN', 'TIU5', 'TIU6', 'PAPI'];
 
@@ -14,6 +15,7 @@ export const LABEL_TES: Record<JenisTes, string> = {
   TIU6: 'TIU 6',
   KORAN: 'Tes Koran / Kraepelin',
   PAPI: 'Papikostik',
+  SJT: 'SJT',
 };
 
 /** Urutan baku tes di dashboard HC (Koran, TIU 5, TIU 6). */
@@ -59,7 +61,7 @@ export const CATATAN_ALAS_TIU6 =
 
 /**
  * Bentuk tampilan pengerjaan dari server (B-07, K-28): menjelaskan bentuk soal, bukan nama alat tes.
- * lajur-angka = Koran, pilihan-gambar = TIU 5, benar-salah-gambar = TIU 6, dua-pernyataan = Papikostik.
+ * lajur-angka = Koran, pilihan-gambar = TIU 5, benar-salah-gambar = TIU 6, dua-pernyataan = Papikostik, situasi = SJT.
  */
 export type BentukTes = 'lajur-angka' | 'pilihan-gambar' | 'benar-salah-gambar' | 'dua-pernyataan' | 'situasi';
 
@@ -131,6 +133,17 @@ export interface SoalPapi {
 export interface DataSoalPapi {
   instruksi: string;
   soal: SoalPapi[];
+}
+
+/** GET /api/peserta/soal untuk bentuk situasi: urutan tetap, tanpa bobot dan tanpa kompetensi (B-09). */
+export interface SoalSjt {
+  nomor: number;
+  situasi: string;
+  pilihan: { huruf: string; teks: string }[];
+}
+
+export interface DataSoalSjt {
+  soal: SoalSjt[];
 }
 
 /** Kotak instruksi singkat di atas pernyataan (prototipe v54 layar 18). Teks lengkap dari bank di layar Instruksi. */

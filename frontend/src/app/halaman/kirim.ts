@@ -60,8 +60,9 @@ export class Kirim implements OnInit {
   protected readonly galat = signal('');
 
   async ngOnInit(): Promise<void> {
-    // Dua-pernyataan: konfirmasi kirim berupa tahap di halaman pengerjaan (prototipe v54 layar 18).
-    if (this.pengerjaan.info()?.bentuk === 'dua-pernyataan') {
+    // Dua-pernyataan dan situasi: konfirmasi kirim berupa tahap di halaman pengerjaan (prototipe v54 layar 18-19, 3.7).
+    const bentuk = this.pengerjaan.info()?.bentuk;
+    if (bentuk === 'dua-pernyataan' || bentuk === 'situasi') {
       await this.router.navigateByUrl('/tes/kerjakan');
       return;
     }

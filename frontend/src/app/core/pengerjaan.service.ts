@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { AntreanSimpan, type StatusSimpan } from './antrean-simpan';
 import { ApiPeserta, kodeGalat, statusGalat } from './api.service';
 import { AntreanKoran, JamKoran, reaksiTolakKoran, SusunanKoran, type SoalKoran } from './koran';
-import type { DataLatihan, InfoUjian, SoalPapi, SoalPublik } from './model';
+import type { DataLatihan, InfoUjian, SoalPapi, SoalPublik, SoalSjt } from './model';
 import { ingatLevel } from './level-peserta';
 import { TesSelesai } from './tes-selesai';
 import { HitungMundur } from './waktu';
@@ -34,7 +34,8 @@ interface AntreanTutup {
 /**
  * Keadaan satu ujian peserta (satu token = satu tes): info dari server, soal, jawaban,
  * hitung mundur, simpan otomatis, dan kirim (termasuk kirim otomatis saat waktu habis).
- * TIU dan dua-pernyataan (B-07) memakai simpan otomatis per nomor; Koran memakai kiriman berurutan dengan waktu_ms.
+ * TIU, dua-pernyataan (B-07), dan situasi (B-09) memakai simpan otomatis per nomor; Koran memakai kiriman berurutan
+ * dengan waktu_ms.
  */
 @Injectable({ providedIn: 'root' })
 export class PengerjaanService {
@@ -48,6 +49,8 @@ export class PengerjaanService {
   /** Bentuk dua-pernyataan: pernyataan A/B per nomor (urutan tetap) dan instruksi dari bank. */
   readonly soalPapi = signal<SoalPapi[]>([]);
   readonly instruksiPapi = signal<string | null>(null);
+  /** Bentuk situasi (B-09): skenario dan pilihan A sampai D per soal, urutan tetap. */
+  readonly soalSjt = signal<SoalSjt[]>([]);
   readonly soalKoran = signal<SoalKoran | null>(null);
   readonly susunanKoran = computed(() => {
     const s = this.soalKoran();
@@ -167,6 +170,11 @@ export class PengerjaanService {
       this.soalPapi.set(soal.soal);
       this.instruksiPapi.set(soal.instruksi);
       this.jawaban.set(new Map(jawaban.jawaban.map((j) => [j.nomor, j.jawaban])));
+    } else if (info.bentuk === 'situasi') {
+      // Tanpa latihan dan tanpa gambar (D-32); instruksi tetap di layar Instruksi.
+      const [soal, jawaban] = await Promise.all([this.api.soalSjt(), this.api.jawaban()]);
+      this.soalSjt.set(soal.soal);
+      this.jawaban.set(new Map(jawaban.jawaban.map((j) => [j.nomor, j.jawaban])));
     } else {
       const [soal, jawaban] = await Promise.all([this.api.soal(), this.api.jawaban(), this.muatLatihan()]);
       this.soal.set(soal.soal);
@@ -176,7 +184,7 @@ export class PengerjaanService {
     this.jalankanWaktu();
   }
 
-  /** TIU: simpan atau kosongkan jawaban satu nomor. */
+  /** TIU, dua-pernyataan, situasi: simpan atau kosongkan jawaban satu nomor. */
   jawab(nomor: number, nilai: string | null): void {
     if (this.menutup) return;
     const baru = new Map(this.jawaban());
@@ -361,6 +369,7 @@ export class PengerjaanService {
     this.soal.set([]);
     this.soalPapi.set([]);
     this.instruksiPapi.set(null);
+    this.soalSjt.set([]);
     this.soalKoran.set(null);
     this.jawaban.set(new Map());
     this.sisaDetik.set(null);

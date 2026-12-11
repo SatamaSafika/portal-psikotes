@@ -70,6 +70,25 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
                 <a class="tombol tombol-utama" routerLink="/tes/kerjakan">Saya sudah membaca, mulai tes</a>
                 <a class="tombol-tautan" [routerLink]="kembali()">Kembali</a>
               </div>
+            } @else if (info()?.bentuk === 'situasi') {
+              <!-- Prototipe v54 layar 19: tanpa latihan (D-32), teks instruksi tetap dari prototipe. -->
+              <p>
+                Saudara/i akan dihadapkan pada beberapa situasi kerja. Tiap situasi memiliki empat pilihan tindakan (A, B, C, D).
+                Tugas Saudara/i:
+              </p>
+              <ol class="langkah">
+                <li>Bayangkan Saudara/i berada langsung di situasi tersebut.</li>
+                <li>Baca skenario dan keempat pilihan sampai selesai.</li>
+                <li>Pilih satu tindakan yang menurut Saudara/i paling tepat dan sesuai dengan penilaian Saudara/i.</li>
+                <li>Jawablah semua soal hingga waktu pengerjaan habis. Pastikan seluruh soal terisi.</li>
+              </ol>
+              <p>
+                Dalam pengerjaan tes ini, tidak ada jawaban benar dan salah. Tiap pilihan memiliki tingkat efektivitas yang berbeda.
+              </p>
+              <div class="baris-tombol">
+                <a class="tombol tombol-utama" routerLink="/tes/kerjakan">Saya sudah membaca, mulai tes</a>
+                <a class="tombol-tautan" [routerLink]="kembali()">Kembali</a>
+              </div>
             } @else {
             <ol class="langkah">
               <li>Anda akan mengerjakan 2 soal latihan lebih dulu. Kunci jawaban langsung ditampilkan setelah Anda menjawab.</li>
@@ -113,7 +132,8 @@ export class Instruksi implements OnInit {
       await this.router.navigateByUrl('/tes/kerjakan');
       return;
     }
-    if (this.info()?.bentuk === 'lajur-angka') return; // instruksi Koran tetap di halaman ini
+    // Instruksi Koran dan situasi tetap di halaman ini (situasi tanpa latihan dan tanpa instruksi dari bank).
+    if (this.info()?.bentuk === 'lajur-angka' || this.info()?.bentuk === 'situasi') return;
     try {
       this.instruksi.set((await this.pengerjaan.muatLatihan()).instruksi);
     } catch (galat) {

@@ -44,6 +44,14 @@
   } @else {
     <p class="wadah area-tes teks-redup">Menyiapkan soal...</p>
   }
+} @else if (bentuk() === 'situasi') {
+  @if (galat()) {
+    <main class="wadah area-tes"><div class="kotak-galat" role="alert">{{ galat() }}</div></main>
+  } @else if (siap()) {
+    <app-kerjakan-sjt />
+  } @else {
+    <p class="wadah area-tes teks-redup">Menyiapkan soal...</p>
+  }
 } @else {
 <main class="wadah area-tes">
   @if (galat()) {

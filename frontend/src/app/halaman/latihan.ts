@@ -47,8 +47,8 @@ export class Latihan implements OnInit {
       await this.router.navigateByUrl('/tes/kerjakan');
       return;
     }
-    // Dua-pernyataan tidak punya latihan (D-23): kembali ke instruksi.
-    if (this.bentuk() === 'dua-pernyataan') {
+    // Dua-pernyataan dan situasi tidak punya latihan (D-23, D-32): kembali ke instruksi.
+    if (this.bentuk() === 'dua-pernyataan' || this.bentuk() === 'situasi') {
       await this.router.navigateByUrl('/tes/instruksi');
       return;
     }

@@ -64,4 +64,33 @@ describe('Instruksi dua-pernyataan (B-07)', () => {
       expect(teks(akar().querySelector('.kotak-galat'))).toBe('Gangguan server');
     });
   });
+
+  it('bentuk situasi (B-09, layar 19): durasi dan jumlah soal dari server, teks prototipe, tanpa latihan, tanpa memanggil bank', async () => {
+    api = { latihan: vi.fn(async () => ({ instruksi: null, latihan: [] })) };
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: ApiPeserta, useValue: api }] });
+    TestBed.inject(PengerjaanService).info.set({ ...INFO, bentuk: 'situasi', tes: 'tes-3', durasi_detik: 600, jumlah_soal: 5, jumlah_nomor: 5 });
+    fixture = TestBed.createComponent(Instruksi);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(teks(akar().querySelector('.label-tes'))).toBe('Tes 3');
+    expect([...akar().querySelectorAll('.statistik > div')].map(teks)).toEqual(['Durasi 10 menit', 'Jumlah soal 5 soal']);
+    const paragraf = [...akar().querySelectorAll('.kartu > p')].map(teks);
+    expect(paragraf).toEqual([
+      'Saudara/i akan dihadapkan pada beberapa situasi kerja. Tiap situasi memiliki empat pilihan tindakan (A, B, C, D). Tugas Saudara/i:',
+      'Dalam pengerjaan tes ini, tidak ada jawaban benar dan salah. Tiap pilihan memiliki tingkat efektivitas yang berbeda.',
+    ]);
+    expect([...akar().querySelectorAll('ol.langkah li')].map(teks)).toEqual([
+      'Bayangkan Saudara/i berada langsung di situasi tersebut.',
+      'Baca skenario dan keempat pilihan sampai selesai.',
+      'Pilih satu tindakan yang menurut Saudara/i paling tepat dan sesuai dengan penilaian Saudara/i.',
+      'Jawablah semua soal hingga waktu pengerjaan habis. Pastikan seluruh soal terisi.',
+    ]);
+    const mulai = akar().querySelector<HTMLAnchorElement>('a.tombol-utama')!;
+    expect(teks(mulai)).toBe('Saya sudah membaca, mulai tes');
+    expect(mulai.getAttribute('href')).toBe('/tes/kerjakan');
+    expect(api['latihan']).not.toHaveBeenCalled();
+    expect(teks(akar().querySelector('.kartu'))).not.toMatch(/latihan/i);
+    expect(teks(akar())).not.toMatch(/sjt|judgement/i);
+  });
 });

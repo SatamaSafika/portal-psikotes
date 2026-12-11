@@ -15,15 +15,17 @@ import { PengerjaanService } from '../core/pengerjaan.service';
 import { formatSisa } from '../core/waktu';
 import { KerjakanKoran } from '../koran/kerjakan-koran';
 import { KerjakanPapi } from '../papi/kerjakan-papi';
+import { KerjakanSjt } from '../sjt/kerjakan-sjt';
 
 /**
  * Pengerjaan TIU 5 dan TIU 6. Boleh melewati, mengosongkan (klik pilihan yang sama lagi), dan mengubah jawaban.
- * Koran dan dua-pernyataan (Papikostik) memakai komponen sendiri di dalam halaman ini (kepala tes dan timer sama).
+ * Koran, dua-pernyataan (Papikostik), dan situasi (SJT) memakai komponen sendiri di dalam halaman ini
+ * (kepala tes dan timer sama).
  * Timer dari server; jawaban disimpan otomatis; waktu habis -> kirim otomatis.
  */
 @Component({
   selector: 'app-kerjakan',
-  imports: [KerjakanKoran, KerjakanPapi],
+  imports: [KerjakanKoran, KerjakanPapi, KerjakanSjt],
   templateUrl: './kerjakan.html',
 })
 export class Kerjakan implements OnInit, OnDestroy {

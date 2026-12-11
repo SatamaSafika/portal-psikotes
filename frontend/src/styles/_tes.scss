@@ -712,3 +712,47 @@ app-kerjakan-koran .lajur {
     margin-bottom: 20px;
   }
 }
+
+// ---------- SJT: situasi dan empat pilihan (prototipe v54 layar 19, B-09) ----------
+// Tombol pilihan dan konfirmasi memakai gaya yang sama dengan Papikostik.
+
+.sjt-kartu {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+}
+
+.sjt-kepala {
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.sjt-situasi {
+  margin: 0;
+  font-size: 1.06rem;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.sjt-pilihan {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sjt-opsi {
+  @extend .papi-opsi;
+
+  &[aria-checked='true'] .sjt-huruf {
+    background: #fff;
+  }
+}
+
+.sjt-huruf {
+  @extend .papi-huruf;
+}
+
+.sjt-konfirmasi {
+  @extend .papi-konfirmasi;
+}
