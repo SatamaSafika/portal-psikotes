@@ -205,6 +205,39 @@ app-laporan-peserta {
   }
 }
 
+// ---------- SJT (B-10): Analisa Situational Judgement Test ----------
+
+// Tabel bisa melebihi satu halaman di Senior Manager; satu baris tidak terpotong.
+.laporan-sjt {
+  break-inside: auto;
+
+  tr {
+    break-inside: avoid;
+  }
+}
+
+.tabel-sjt {
+  font-size: 11.5px;
+
+  th:first-child {
+    width: 120px;
+  }
+
+  th.kol-persen {
+    width: 74px;
+  }
+
+  th.kol-keputusan {
+    width: 96px;
+  }
+
+  // Sel gabung (Nilai Akhir, Keputusan Akhir, Deskripsi) tidak ikut disorot walau baris pertama Rendah (prototipe v54:
+  // highlight hanya untuk sel yang bukan rowspan).
+  tr.flag td.sel-gabung {
+    background: none;
+  }
+}
+
 .definisi-penentu {
   margin-top: 4px;
   font-size: 11.5px;

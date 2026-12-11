@@ -12,6 +12,7 @@ import type {
   KetentuanTes,
   NamaDimensiPapi,
   NormaPapi,
+  NormaSjt,
   PesertaHasil,
   StatusJadwal,
 } from './admin-model';
@@ -325,11 +326,12 @@ export function keteranganTes(t: BarisHasil, k: KetentuanTes | null): string {
 // ---------- SJT (B-10) ----------
 
 /**
- * Persen SJT untuk tampilan dengan koma desimal: kompetensi 1 desimal ("83,3%"), nilai akhir 2 desimal ("81,67%").
- * Angka sudah dibulatkan server (setengah ke atas); di sini hanya diformat, tidak dibulatkan ulang untuk keputusan.
+ * Persen SJT untuk tampilan dengan koma desimal, tanpa nol di belakang seperti prototipe v54 HcCetakSupervisor:
+ * "100%", "83,3%", "81,67%". Kompetensi paling banyak 1 desimal, nilai akhir 2 desimal. Angka sudah dibulatkan server
+ * (setengah ke atas); di sini hanya diformat, keputusan tidak diturunkan dari angka ini.
  */
 export function persenSjt(nilai: number, desimal: 1 | 2): string {
-  return `${nilai.toFixed(desimal).replace('.', ',')}%`;
+  return `${String(Number(nilai.toFixed(desimal))).replace('.', ',')}%`;
 }
 
 /** Nama kompetensi dari ketentuan server, contoh "Conflict Management"; tanpa ketentuan: kodenya. */
@@ -355,6 +357,46 @@ export function keadaanSjt(t: BarisHasil): KeadaanSjt {
     return { jenis: 'tidak_valid', dijawab: r.jumlah_dijawab, total: r.jumlah_soal };
   }
   return { jenis: 'valid', rinci: { ...r, nilai_akhir: r.nilai_akhir, keputusan: r.keputusan } };
+}
+
+/** Satu kompetensi SJT untuk laporan: nama dan definisi kategori dari norma; teks null = tidak ada di norma. */
+export interface BarisKompetensiSjt {
+  kode: string;
+  nama: string;
+  persen: number;
+  kategori: string;
+  /** Kompetensi Rendah: disorot hanya di Cetak PDF (K-45). */
+  rendah: boolean;
+  definisi: string | null;
+}
+
+/**
+ * Kompetensi urut server (urutan baku) dilengkapi nama dan definisi yang sesuai kategori peserta (D-33 no. 1).
+ * Nama: norma, lalu ketentuan server, lalu kode. Definisi tidak dikarang: null bila norma tidak memuatnya.
+ */
+export function kompetensiSjtLaporan(r: HasilRinciSjt, norma: NormaSjt | null, k: KetentuanTes | null): BarisKompetensiSjt[] {
+  return r.kompetensi.map((c) => {
+    const n = norma?.kompetensi.find((x) => x.kode === c.kode);
+    const definisi = n && c.kategori !== 'kode' && c.kategori !== 'nama' ? n[c.kategori] : undefined;
+    return {
+      kode: c.kode,
+      nama: n?.nama ?? namaKompetensiSjt(c.kode, k),
+      persen: c.persen,
+      kategori: c.kategori,
+      rendah: c.kategori === 'Rendah',
+      definisi: typeof definisi === 'string' && definisi.trim() ? definisi : null,
+    };
+  });
+}
+
+/** Deskripsi Hasil Asesmen untuk keputusan akhir dari norma; null bila tidak ada (ditulis "Teks norma tidak tersedia"). */
+export function deskripsiKeputusanSjt(keputusan: string, norma: NormaSjt | null): string | null {
+  return norma?.keputusan.find((x) => x.keputusan === keputusan)?.deskripsi ?? null;
+}
+
+/** Ada SJT valid di daftar ini, jadi norma SJT wajib dimuat sebelum Cetak PDF atau Ekspor Excel. */
+export function perluNormaSjt(peserta: PesertaHasil[]): boolean {
+  return peserta.some((p) => p.tes.some((t) => keadaanSjt(t).jenis === 'valid'));
 }
 
 /** Teks singkat SJT: "81,67% · Layak Dipertimbangkan", "Belum dihitung", "Hasil tidak valid: jawaban tidak sah (5/8)". */

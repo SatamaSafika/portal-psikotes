@@ -4,9 +4,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import {
   catatanPerhatian,
+  deskripsiKeputusanSjt,
   keadaanSjt,
   kelompokkanPeserta,
   keteranganTes,
+  kompetensiSjtLaporan,
+  perluNormaSjt,
   persenSjt,
   rinciKoran,
   rinciPapi,
@@ -16,8 +19,9 @@ import {
   teksKeadaanSjt,
 } from './admin-alat';
 import { AdminHasil } from './admin-hasil';
-import type { BarisHasil, HasilRinciSjt, KetentuanTes } from './admin-model';
+import type { BarisHasil, HasilRinciSjt, KetentuanTes, NormaSjt } from './admin-model';
 import { lembarLaporan } from './laporan-excel';
+import { LaporanPeserta } from './laporan-peserta';
 import { ReviewPeserta } from './review-peserta';
 
 const KETENTUAN: KetentuanTes = {
@@ -40,6 +44,20 @@ const KETENTUAN: KetentuanTes = {
       { min_persen: 0, keputusan: 'Keputusan Bawah' },
     ],
   },
+};
+
+// Norma rekaan: KB tanpa definisi Tinggi dan KX tidak ada, supaya terlihat teks tidak dikarang.
+const NORMA: NormaSjt = {
+  bank_versi: 'v1',
+  versi: 'norma-uji',
+  kompetensi: [
+    { kode: 'KA', nama: 'Nama Norma A', Tinggi: 'Definisi A tinggi', Rendah: 'Definisi A rendah' },
+    { kode: 'KB', nama: 'Nama Norma B', Tinggi: '', Rendah: 'Definisi B rendah' },
+  ],
+  keputusan: [
+    { keputusan: 'Keputusan Tengah', deskripsi: 'Deskripsi tengah' },
+    { keputusan: 'Keputusan Bawah', deskripsi: 'Deskripsi bawah' },
+  ],
 };
 
 const RINCI: HasilRinciSjt = {
@@ -73,9 +91,9 @@ const SEMUA_TINGGI = baris(24, 'tinggi@contoh.test', {
 });
 
 describe('SJT: logika tampilan HC', () => {
-  it('persen dengan koma desimal, presisi tetap, tanpa membulatkan ulang', () => {
-    expect([persenSjt(81.67, 2), persenSjt(80, 2), persenSjt(83.3, 1), persenSjt(100, 1), persenSjt(0, 1)]).toEqual([
-      '81,67%', '80,00%', '83,3%', '100,0%', '0,0%',
+  it('persen dengan koma desimal tanpa nol di belakang (prototipe v54: "100%", "83,3%", "81,67%")', () => {
+    expect([persenSjt(81.67, 2), persenSjt(80, 2), persenSjt(81.6, 2), persenSjt(83.3, 1), persenSjt(100, 1), persenSjt(0, 1)]).toEqual([
+      '81,67%', '80%', '81,6%', '83,3%', '100%', '0%',
     ]);
   });
 
@@ -130,9 +148,115 @@ describe('SJT: logika tampilan HC', () => {
     expect(kelompokkanPeserta([sjt, papi, koran])[0].tes.map((t) => t.jenis_tes)).toEqual(['KORAN', 'PAPI', 'SJT']);
   });
 
-  it('Ekspor Excel belum memuat lembar SJT umum (lembar SJT di commit 3, bukan "Belum dihitung")', () => {
-    const lembar = lembarLaporan(kelompokkanPeserta([VALID]), { waktu: '2026-12-11 10:00:00', jenis: '', sesi: '', tanggal: '' });
-    expect(lembar.map((l) => l.nama)).toEqual(['Rekap Peserta', 'Keterangan']);
+  it('nama dan definisi dari norma sesuai kategori peserta; teks yang tidak ada tidak dikarang', () => {
+    const baris = kompetensiSjtLaporan(RINCI, NORMA, KETENTUAN);
+    expect(baris.map((b) => [b.nama, b.kategori, b.rendah, b.definisi])).toEqual([
+      ['Nama Norma A', 'Tinggi', false, 'Definisi A tinggi'],
+      ['Nama Norma B', 'Tinggi', false, null],
+      ['KX', 'Rendah', true, null],
+    ]);
+    // Tanpa norma: nama dari ketentuan server, definisi null.
+    expect(kompetensiSjtLaporan(RINCI, null, KETENTUAN).map((b) => [b.nama, b.definisi])).toEqual([
+      ['Kompetensi A', null],
+      ['Kompetensi B', null],
+      ['KX', null],
+    ]);
+    expect(deskripsiKeputusanSjt('Keputusan Tengah', NORMA)).toBe('Deskripsi tengah');
+    expect(deskripsiKeputusanSjt('Keputusan Atas', NORMA)).toBeNull();
+    expect(deskripsiKeputusanSjt('Keputusan Tengah', null)).toBeNull();
+  });
+
+  it('norma SJT hanya diperlukan bila ada SJT valid', () => {
+    expect(perluNormaSjt(kelompokkanPeserta([VALID]))).toBe(true);
+    expect(perluNormaSjt(kelompokkanPeserta([BELUM, TIDAK_VALID]))).toBe(false);
+  });
+});
+
+describe('SJT: Ekspor Excel', () => {
+  const KET = { waktu: '2026-12-11 10:00:00', jenis: '' as const, sesi: '', tanggal: '' };
+
+  it('lembar SJT satu baris per kompetensi dengan definisi dan deskripsi; keadaan lain satu baris', () => {
+    const lembar = lembarLaporan(kelompokkanPeserta([VALID, BELUM, TIDAK_VALID]), KET, { norma: null, normaSjt: NORMA, ketentuan: KETENTUAN });
+    expect(lembar.map((l) => l.nama)).toEqual(['Rekap Peserta', 'SJT', 'Keterangan']);
+    const sjt = lembar[1];
+    const kol = (judul: string): number => sjt.kolom.findIndex((k) => k.judul === judul);
+    expect(sjt.baris.length).toBe(5);
+    const [a, , x, belum, tidakSah] = sjt.baris;
+    expect([a[kol('Kompetensi')], a[kol('Persentase kompetensi (%)')], a[kol('Kategori')], a[kol('Definisi')]]).toEqual([
+      'Nama Norma A', 100, 'Tinggi', 'Definisi A tinggi',
+    ]);
+    expect([x[kol('Kompetensi')], x[kol('Definisi')]]).toEqual(['KX', 'Teks norma tidak tersedia']);
+    expect([a[kol('Nilai akhir (%)')], a[kol('Keputusan akhir')], a[kol('Deskripsi hasil asesmen')], a[kol('Level')]]).toEqual([
+      73.61, 'Keputusan Tengah', 'Deskripsi tengah', 'Supervisor',
+    ]);
+    expect(belum[kol('Keadaan hasil')]).toBe('Belum dihitung');
+    expect(tidakSah[kol('Keadaan hasil')]).toBe('Hasil tidak valid: jawaban tidak sah (5/8)');
+    expect(belum.length).toBe(kol('Keadaan hasil') + 1);
+  });
+
+  it('rekap: nilai akhir angka dan keputusan; keadaan lain ditulis jujur', () => {
+    const [rekap] = lembarLaporan(kelompokkanPeserta([VALID, BELUM]), KET, { norma: null, normaSjt: NORMA, ketentuan: KETENTUAN });
+    const n = rekap.kolom.findIndex((k) => k.judul === 'SJT Nilai akhir (%)');
+    expect(rekap.kolom[n].jenis).toBe('angka');
+    expect(rekap.kolom[n + 1].judul).toBe('SJT Keputusan akhir');
+    expect(rekap.baris.map((b) => [b[n], b[n + 1]])).toEqual([
+      [73.61, 'Keputusan Tengah'],
+      [undefined, 'Belum dihitung'],
+    ]);
+  });
+
+  it('filter jenis SJT: hanya lembar SJT', () => {
+    const lembar = lembarLaporan(kelompokkanPeserta([VALID]), { ...KET, jenis: 'SJT' }, { norma: null, normaSjt: NORMA, ketentuan: KETENTUAN });
+    expect(lembar.map((l) => l.nama)).toEqual(['Rekap Peserta', 'SJT', 'Keterangan']);
+  });
+});
+
+describe('SJT: Cetak PDF', () => {
+  let fixture: ComponentFixture<LaporanPeserta>;
+  const akar = (): HTMLElement => fixture.nativeElement;
+  const teks = (el: Element | null): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  function buka(b: BarisHasil, norma: NormaSjt | null = NORMA): void {
+    fixture = TestBed.createComponent(LaporanPeserta);
+    fixture.componentRef.setInput('peserta', kelompokkanPeserta([b])[0]);
+    fixture.componentRef.setInput('intervalDetik', 26);
+    fixture.componentRef.setInput('normaSjt', norma);
+    fixture.componentRef.setInput('ketentuan', KETENTUAN);
+    fixture.detectChanges();
+  }
+
+  it('tabel prototipe v54 + kolom Definisi; nilai akhir, keputusan, deskripsi digabung; Rendah disorot', () => {
+    buka(VALID);
+    const bagian = akar().querySelector('.laporan-sjt')!;
+    expect(teks(bagian.querySelector('h3'))).toBe('Analisa Situational Judgement Test (SJT)');
+    expect([...bagian.querySelectorAll('th')].map(teks)).toEqual([
+      'Kompetensi', 'Persentase Kompetensi', 'Kategori', 'Definisi', 'Nilai Akhir', 'Keputusan Akhir', 'Deskripsi Hasil Asesmen',
+    ]);
+    const tr = [...bagian.querySelectorAll('tbody tr')];
+    const sel = (r: Element): string[] => [...r.querySelectorAll('td')].map(teks);
+    expect(sel(tr[0])).toEqual(['Nama Norma A', '100%', 'Tinggi', 'Definisi A tinggi', '73,61%', 'Keputusan Tengah', 'Deskripsi tengah']);
+    expect(sel(tr[1])).toEqual(['Nama Norma B', '83,3%', 'Tinggi', 'Teks norma tidak tersedia']);
+    expect(sel(tr[2])).toEqual(['KX', '37,5%', 'Rendah', 'Teks norma tidak tersedia']);
+    expect([...tr[0].querySelectorAll('td[rowspan]')].map((td) => td.getAttribute('rowspan'))).toEqual(['3', '3', '3']);
+    // Highlight hanya baris Rendah, kategori merah; keputusan tidak disorot.
+    expect(tr.map((r) => r.classList.contains('flag'))).toEqual([false, false, true]);
+    expect(teks(tr[2].querySelector('td.flagc'))).toBe('Rendah');
+    expect(teks(bagian)).not.toContain('Norma SJT belum dimuat');
+  });
+
+  it('tanpa norma: keterangan jujur, teks tidak dikarang', () => {
+    buka(VALID, null);
+    const bagian = akar().querySelector('.laporan-sjt')!;
+    expect(teks(bagian)).toContain('Norma SJT belum dimuat');
+    expect(teks(bagian.querySelector('tbody td'))).toBe('Kompetensi A');
+  });
+
+  it('belum dihitung dan tidak valid: tanpa tabel', () => {
+    buka(TIDAK_VALID);
+    expect(teks(akar().querySelector('.laporan-sjt'))).toContain('Hasil tidak valid: jawaban tidak sah (5/8). Skor dan interpretasi tidak tersedia.');
+    expect(akar().querySelector('.tabel-sjt')).toBeNull();
+    buka(BELUM);
+    expect(teks(akar().querySelector('.laporan-sjt'))).toContain('Belum dihitung. Skor dan interpretasi tidak tersedia.');
   });
 });
 
@@ -178,6 +302,43 @@ describe('SJT: tabel Hasil dan Detail jawaban', () => {
     expect(teks(akar().querySelector('.chip-perhatian'))).toBe('Kompetensi SJT Rendah 1');
   });
 
+  it('Cetak PDF: norma SJT dimuat dulu, lalu pratinjau memuat Analisa SJT', async () => {
+    await buka();
+    barisHasil()[0].querySelector<HTMLButtonElement>('button[title="Cetak PDF"]')!.click();
+    (await vi.waitFor(() => http.expectOne('/api/admin/sjt/norma'))).flush(NORMA);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(akar().querySelector('.pratinjau-cetak .laporan-sjt')).not.toBeNull();
+    });
+    expect(teks(akar().querySelector('.laporan-sjt tbody td:nth-child(4)'))).toBe('Definisi A tinggi');
+    // Norma Papikostik tidak diminta karena tidak ada Papikostik valid.
+    http.expectNone('/api/admin/papikostik/norma');
+  });
+
+  it('Cetak PDF ditolak dengan pesan bila norma SJT belum tersedia; tidak dicetak tanpa definisi diam-diam', async () => {
+    await buka();
+    barisHasil()[0].querySelector<HTMLButtonElement>('button[title="Cetak PDF"]')!.click();
+    (await vi.waitFor(() => http.expectOne('/api/admin/sjt/norma'))).flush(
+      { pesan: 'Norma SJT belum tersedia di server', kode: 'NORMA_TIDAK_TERSEDIA' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(teks(akar().querySelector('[role="alert"]'))).toContain('Norma SJT belum tersedia di server');
+    });
+    expect(akar().querySelector('.pratinjau-cetak')).toBeNull();
+  });
+
+  it('Cetak PDF peserta SJT tanpa hasil valid tidak meminta norma', async () => {
+    await buka();
+    barisHasil()[1].querySelector<HTMLButtonElement>('button[title="Cetak PDF"]')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(akar().querySelector('.pratinjau-cetak')).not.toBeNull();
+    });
+    http.expectNone('/api/admin/sjt/norma');
+  });
+
   it('filter jenis tes memuat SJT', async () => {
     await buka();
     const opsi = [...akar().querySelectorAll<HTMLSelectElement>('.filter-hasil select')[1].options].map((o) => o.value);
@@ -192,7 +353,7 @@ describe('SJT: tabel Hasil dan Detail jawaban', () => {
     const isi = [...panel.querySelectorAll('.daftar-skor div')].map((d) => [teks(d.querySelector('dt')), teks(d.querySelector('dd'))]);
     expect(isi).toEqual([
       ['Nilai akhir', '73,61% · Keputusan Tengah'],
-      ['Kompetensi A', '100,0% · Tinggi'],
+      ['Kompetensi A', '100% · Tinggi'],
       ['Kompetensi B', '83,3% · Tinggi'],
       ['KX', '37,5% · Rendah'],
     ]);
@@ -253,7 +414,7 @@ describe('SJT: Review peserta', () => {
     const tabel = analisa.querySelector('table')!;
     expect([...tabel.querySelectorAll('th')].map(teks)).toEqual(['Kompetensi', 'Persentase kompetensi', 'Kategori']);
     expect([...tabel.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map(teks))).toEqual([
-      ['Kompetensi A', '100,0%', 'Tinggi'],
+      ['Kompetensi A', '100%', 'Tinggi'],
       ['Kompetensi B', '83,3%', 'Tinggi'],
       ['KX', '37,5%', 'Rendah'],
     ]);

@@ -13,6 +13,7 @@ import type {
   ModeSesi,
   NamaDimensiPapi,
   NormaPapi,
+  NormaSjt,
   PesertaKelompok,
   PilihanLevel,
   Ringkasan,
@@ -129,6 +130,10 @@ export class ApiAdmin {
   /** Norma Papikostik bank aktif, hanya untuk Cetak PDF dan Ekspor Excel. 503 NORMA_TIDAK_TERSEDIA bila belum dipasang. */
   normaPapi(): Promise<NormaPapi> {
     return this.get('/papikostik/norma');
+  }
+  /** Norma SJT bank aktif, hanya untuk Cetak PDF dan Ekspor Excel. 503 NORMA_TIDAK_TERSEDIA bila belum dipasang. */
+  normaSjt(): Promise<NormaSjt> {
+    return this.get('/sjt/norma');
   }
   /** Simpan catatan HC ke semua tes satu Laporan Peserta. Teks kosong menghapus catatan. */
   simpanCatatan(ujianId: number[], catatan: string): Promise<CatatanHc> {

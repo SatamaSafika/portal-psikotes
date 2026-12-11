@@ -352,6 +352,18 @@ export interface NormaPapi {
   definisi_penentu: Record<string, Record<string, { nama: string; definisi: string }>>;
 }
 
+/**
+ * Norma SJT dari GET /api/admin/sjt/norma (B-10 commit 3): nama dan definisi kompetensi per kategori, deskripsi hasil
+ * asesmen per keputusan akhir. RAHASIA: hanya dirender di Cetak PDF dan Ekspor Excel, tidak di layar.
+ */
+export interface NormaSjt {
+  bank_versi: string;
+  versi: string;
+  /** Urutan baku kompetensi; teks definisi per label kategori (Tinggi, Rendah). */
+  kompetensi: ({ kode: string; nama: string } & Record<string, string>)[];
+  keputusan: { keputusan: string; deskripsi: string }[];
+}
+
 /** Satu aspek Kraepelin. null = tidak dapat dihitung (K-29), ditampilkan "–". */
 export interface NilaiAspek {
   nilai: number | null;

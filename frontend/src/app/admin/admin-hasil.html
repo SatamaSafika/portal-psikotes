@@ -459,7 +459,7 @@
         <span>Pratinjau PDF mengikuti template laporan HC. Hanya PDF dan Excel yang memuat interpretasi, kesimpulan, dan deskripsi. Ekspor Excel memuat kolom yang sama dalam satu baris per peserta.</span>
       </p>
       <app-laporan-peserta class="kertas" [peserta]="p" [intervalDetik]="intervalDetik()" [catatan]="catatanUntuk(p)"
-                         [norma]="normaPapi()" [ketentuan]="ketentuan()" />
+                         [norma]="normaPapi()" [normaSjt]="normaSjt()" [ketentuan]="ketentuan()" />
     </div>
   } @else if (review(); as p) {
     <app-review-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [ketentuan]="ketentuan()" [namaDimensi]="namaDimensi()" [catatan]="catatanUntuk(p)"
@@ -473,6 +473,6 @@
 <div class="area-cetak">
   @for (p of cetakan(); track p.kunci) {
     <app-laporan-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [catatan]="catatanUntuk(p)"
-                         [norma]="normaPapi()" [ketentuan]="ketentuan()" />
+                         [norma]="normaPapi()" [normaSjt]="normaSjt()" [ketentuan]="ketentuan()" />
   }
 </div>

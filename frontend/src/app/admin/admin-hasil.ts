@@ -18,6 +18,7 @@ import {
   namaKompetensiSjt,
   persenSjt,
   perluNormaPapi,
+  perluNormaSjt,
   petaNamaDimensi,
   skorDariMaks,
   rinciKoran,
@@ -31,12 +32,22 @@ import {
   type PetaNamaDimensi,
 } from './admin-alat';
 import { ApiAdmin } from './admin-api.service';
-import type { BarisHasil, JawabanNomor, KetentuanTes, NormaPapi, PesertaHasil, SesiRingkas } from './admin-model';
+import type { BarisHasil, JawabanNomor, KetentuanTes, NormaPapi, NormaSjt, PesertaHasil, SesiRingkas } from './admin-model';
 import { GrafikInterval } from './grafik-interval';
 import { lembarLaporan } from './laporan-excel';
 import { LaporanPeserta } from './laporan-peserta';
 import { ReviewPeserta } from './review-peserta';
 import { buatXlsx, unduhXlsx } from './xlsx';
+
+/** Norma satu tes gagal dimuat; `asal` = galat dari ApiAdmin (kode dan pesan server). */
+class GalatNorma extends Error {
+  constructor(
+    readonly tes: 'Papikostik' | 'SJT',
+    readonly asal: unknown,
+  ) {
+    super(`Norma ${tes} gagal dimuat`);
+  }
+}
 
 /**
  * Hasil dan laporan: satu baris per peserta berisi ringkasan semua tesnya. Review membuka laporan di layar,
@@ -236,38 +247,54 @@ export class AdminHasil implements OnInit {
     });
   }
 
-  // ----- Norma Papikostik untuk Cetak PDF dan Ekspor Excel (B-08 commit 3) -----
+  // ----- Norma Papikostik (B-08 commit 3) dan SJT (B-10 commit 3) untuk Cetak PDF dan Ekspor Excel -----
 
   /** Norma bank aktif; dimuat sekali saat pertama dibutuhkan. Hanya dirender di PDF/Excel, tidak di layar. */
   protected readonly normaPapi = signal<NormaPapi | null>(null);
-  /** Galat memuat norma: laporan berisi Papikostik ditolak, bukan dicetak tanpa interpretasi diam-diam. */
+  protected readonly normaSjt = signal<NormaSjt | null>(null);
+  /** Galat memuat norma: laporan berisi Papikostik/SJT ditolak, bukan dicetak tanpa interpretasi diam-diam. */
   protected readonly galatLaporan = signal('');
-  private normaDimuat: Promise<NormaPapi> | null = null;
+  private normaPapiDimuat: Promise<NormaPapi> | null = null;
+  private normaSjtDimuat: Promise<NormaSjt> | null = null;
 
   /**
-   * Menjalankan `lanjut` bila laporan boleh dibuat: tidak ada Papikostik valid di daftar, atau norma sudah ada.
-   * Tanpa Papikostik valid tidak ada permintaan ke server (alur Operator tetap sama dan langsung).
+   * Menjalankan `lanjut` bila laporan boleh dibuat: norma yang dibutuhkan daftar ini (Papikostik valid, SJT valid) sudah
+   * ada. Tanpa keduanya tidak ada permintaan ke server (alur Operator tetap sama dan langsung). Bila satu norma gagal,
+   * laporan tidak dibuat dan pesannya menyebut tes mana.
    */
   private async denganNorma(daftar: PesertaHasil[], lanjut: () => void): Promise<void> {
-    if (!perluNormaPapi(daftar) || this.normaPapi()) {
-      this.galatLaporan.set('');
-      lanjut();
+    try {
+      if (perluNormaPapi(daftar) && !this.normaPapi()) {
+        try {
+          // Klik ganda saat memuat memakai permintaan yang sama.
+          this.normaPapiDimuat ??= this.api.normaPapi();
+          this.normaPapi.set(await this.normaPapiDimuat);
+        } catch (galat) {
+          this.normaPapiDimuat = null;
+          throw new GalatNorma('Papikostik', galat);
+        }
+      }
+      if (perluNormaSjt(daftar) && !this.normaSjt()) {
+        try {
+          this.normaSjtDimuat ??= this.api.normaSjt();
+          this.normaSjt.set(await this.normaSjtDimuat);
+        } catch (galat) {
+          this.normaSjtDimuat = null;
+          throw new GalatNorma('SJT', galat);
+        }
+      }
+    } catch (galat) {
+      // Hanya galat pemuatan norma yang ditangkap di sini; galat lain dilempar lagi, tidak ditelan.
+      if (!(galat instanceof GalatNorma)) throw galat;
+      this.galatLaporan.set(
+        kodeGalat(galat.asal) === 'NORMA_TIDAK_TERSEDIA'
+          ? `Norma ${galat.tes} belum tersedia di server, jadi laporan yang memuat ${galat.tes} belum dapat dicetak atau diekspor. Hubungi pengelola sistem.`
+          : `Norma ${galat.tes} gagal dimuat, laporan belum dicetak atau diekspor. ${pesanGalat(galat.asal)}`,
+      );
       return;
     }
-    try {
-      // Klik ganda saat memuat memakai permintaan yang sama.
-      this.normaDimuat ??= this.api.normaPapi();
-      this.normaPapi.set(await this.normaDimuat);
-      this.galatLaporan.set('');
-      lanjut();
-    } catch (galat) {
-      this.normaDimuat = null;
-      this.galatLaporan.set(
-        kodeGalat(galat) === 'NORMA_TIDAK_TERSEDIA'
-          ? 'Norma Papikostik belum tersedia di server, jadi laporan yang memuat Papikostik belum dapat dicetak atau diekspor. Hubungi pengelola sistem.'
-          : `Norma Papikostik gagal dimuat, laporan belum dicetak atau diekspor. ${pesanGalat(galat)}`,
-      );
-    }
+    this.galatLaporan.set('');
+    lanjut();
   }
 
   /** Kembali ke laporan: ke Review bila dibuka dari Review, selain itu ke tabel. */
@@ -456,7 +483,7 @@ export class AdminHasil implements OnInit {
           tanggal: this.tanggal(),
           cari: this.cari(),
         },
-        { norma: this.normaPapi(), ketentuan: this.ketentuan() },
+        { norma: this.normaPapi(), normaSjt: this.normaSjt(), ketentuan: this.ketentuan() },
       );
       unduhXlsx(`laporan-psikotes-${tgl}.xlsx`, buatXlsx(lembar));
     });

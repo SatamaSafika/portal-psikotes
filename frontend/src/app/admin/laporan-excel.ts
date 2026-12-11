@@ -3,23 +3,29 @@
 import { DAFTAR_TES, LABEL_TES, type JenisTes } from '../core/model';
 import {
   TEKS_NORMA_HILANG,
+  deskripsiKeputusanSjt,
   dimensiPapiLaporan,
   kecocokanPapiLaporan,
   keadaanPapi,
+  keadaanSjt,
+  kompetensiSjtLaporan,
   labelKecocokan,
   labelLevel,
   teksKeadaanPapi,
+  teksKeadaanSjt,
   teksKetentuanPapi,
 } from './admin-alat';
-import { LABEL_STATUS, type BarisHasil, type KetentuanTes, type NormaPapi, type PesertaHasil } from './admin-model';
+import { LABEL_STATUS, type BarisHasil, type KetentuanTes, type NormaPapi, type NormaSjt, type PesertaHasil } from './admin-model';
 import type { Kolom, Lembar, Nilai } from './xlsx';
 
 /**
- * Bahan lembar Papikostik (B-08 commit 3). Norma wajib dimuat halaman Hasil bila ada Papikostik valid (ekspor ditolak
- * bila gagal); null di sini hanya terjadi tanpa Papikostik valid, dan sel teks lalu bertuliskan "Teks norma tidak tersedia".
+ * Bahan lembar Papikostik (B-08 commit 3) dan SJT (B-10 commit 3). Norma wajib dimuat halaman Hasil bila ada hasil
+ * valid tes itu (ekspor ditolak bila gagal); null di sini hanya terjadi tanpa hasil valid, dan sel teks lalu bertuliskan
+ * "Teks norma tidak tersedia".
  */
 export interface BahanPapi {
   norma: NormaPapi | null;
+  normaSjt?: NormaSjt | null;
   ketentuan: KetentuanTes | null;
 }
 
@@ -64,6 +70,8 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
     { judul: 'Koran Kategori' },
     { judul: 'Koran Skor akhir', jenis: 'angka' },
     { judul: 'Papikostik Kecocokan' },
+    { judul: 'SJT Nilai akhir (%)', jenis: 'angka' },
+    { judul: 'SJT Keputusan akhir' },
     { judul: 'Persetujuan', jenis: 'tanggal-jam' },
     { judul: 'Catatan' },
   ];
@@ -72,6 +80,8 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
     const t6 = tes(p, 'TIU6');
     const k = tes(p, 'KORAN');
     const pp = tes(p, 'PAPI');
+    const sj = tes(p, 'SJT');
+    const sjt = sj ? keadaanSjt(sj) : null;
     const setuju = p.tes.map((t) => t.persetujuan_pada).filter((x): x is string => !!x).sort()[0] ?? null;
     return [
       p.nama,
@@ -91,6 +101,8 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
       k?.kategori,
       k?.skor_akhir,
       pp ? teksKeadaanPapi(keadaanPapi(pp, papi.ketentuan)) : undefined,
+      sjt?.jenis === 'valid' ? sjt.rinci.nilai_akhir : undefined,
+      sjt ? (sjt.jenis === 'valid' ? sjt.rinci.keputusan : teksKeadaanSjt(sjt)) : undefined,
       setuju,
       catatan(p),
     ];
@@ -215,6 +227,69 @@ function lembarPapi(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
   return { nama: LABEL_TES.PAPI, kolom, baris };
 }
 
+/**
+ * Lembar SJT (B-10, Format Rekapitulasi Norma SJT, D-26 no. 9): satu baris per kompetensi untuk hasil valid supaya mudah
+ * difilter; Nilai akhir, Keputusan akhir, dan Deskripsi diulang di tiap baris peserta. Satu baris keadaan untuk Belum
+ * dihitung atau Hasil tidak valid. Definisi dan deskripsi hanya di sini dan di PDF. Departemen menyusul di B-16.
+ */
+function lembarSjt(peserta: PesertaHasil[], bahan: BahanPapi): Lembar {
+  const kolom: Kolom[] = [
+    { judul: 'Nama' },
+    { judul: 'Email' },
+    { judul: 'Sesi' },
+    { judul: 'Mode' },
+    { judul: 'Tanggal tes', jenis: 'tanggal' },
+    { judul: 'Level' },
+    { judul: 'Status' },
+    { judul: 'Selesai pada', jenis: 'tanggal-jam' },
+    { judul: 'Keadaan hasil' },
+    { judul: 'Dijawab', jenis: 'angka' },
+    { judul: 'Jumlah soal', jenis: 'angka' },
+    { judul: 'Kompetensi' },
+    { judul: 'Persentase kompetensi (%)', jenis: 'angka' },
+    { judul: 'Kategori' },
+    { judul: 'Definisi' },
+    { judul: 'Nilai akhir (%)', jenis: 'angka' },
+    { judul: 'Keputusan akhir' },
+    { judul: 'Deskripsi hasil asesmen' },
+  ];
+  const norma = bahan.normaSjt ?? null;
+  const baris = peserta.flatMap((p) =>
+    p.tes
+      .filter((t) => t.jenis_tes === 'SJT')
+      .flatMap((t): Nilai[][] => {
+        const s = keadaanSjt(t);
+        const awal: Nilai[] = [
+          p.nama,
+          t.email,
+          t.nama_sesi,
+          mode(t),
+          t.tanggal,
+          labelLevel(t.level ?? p.level),
+          LABEL_STATUS[t.status] ?? t.status,
+          t.selesai_pada,
+        ];
+        if (s.jenis !== 'valid') return [[...awal, teksKeadaanSjt(s)]];
+        const r = s.rinci;
+        const deskripsi = deskripsiKeputusanSjt(r.keputusan, norma) ?? TEKS_NORMA_HILANG;
+        return kompetensiSjtLaporan(r, norma, bahan.ketentuan).map((c): Nilai[] => [
+          ...awal,
+          'Valid',
+          r.jumlah_dijawab,
+          r.jumlah_soal,
+          c.nama,
+          c.persen,
+          c.kategori,
+          c.definisi ?? TEKS_NORMA_HILANG,
+          r.nilai_akhir,
+          r.keputusan,
+          deskripsi,
+        ]);
+      }),
+  );
+  return { nama: LABEL_TES.SJT, kolom, baris };
+}
+
 function lembarKeterangan(peserta: PesertaHasil[], k: KeteranganEkspor): Lembar {
   return {
     nama: 'Keterangan',
@@ -233,6 +308,11 @@ function lembarKeterangan(peserta: PesertaHasil[], k: KeteranganEkspor): Lembar 
         'Satu baris per dimensi. Kecocokan dinilai per dimensi penentu level peserta; tidak ada kesimpulan keseluruhan. ' +
           'Ekstrem = skor sangat rendah atau sangat tinggi, bahan wawancara. Proporsi = skor dibanding skor maksimal, hanya keterangan.',
       ],
+      [
+        'SJT',
+        'Satu baris per kompetensi. Persentase kompetensi = skor dibanding skor maksimal; nilai akhir = rata-rata persentase ' +
+          'kompetensi. Kategori dan keputusan dihitung tanpa pembulatan; angka persen dibulatkan hanya untuk tampilan.',
+      ],
       ['Kerahasiaan', 'Dokumen internal HC. Berisi data pribadi peserta; data dihapus dari sistem 4 bulan setelah tanggal tes.'],
     ],
   };
@@ -247,11 +327,10 @@ export function lembarLaporan(
   k: KeteranganEkspor,
   papi: BahanPapi = { norma: null, ketentuan: null },
 ): Lembar[] {
-  // SJT belum punya lembar sendiri (B-10 commit 3); lembar umum akan menulis "Belum dihitung" padahal sudah dihitung.
-  const jenis = DAFTAR_TES.filter((j) => j !== 'SJT' && (k.jenis ? j === k.jenis : peserta.some((p) => tes(p, j))));
+  const jenis = DAFTAR_TES.filter((j) => (k.jenis ? j === k.jenis : peserta.some((p) => tes(p, j))));
   return [
     lembarRekap(peserta, papi),
-    ...jenis.map((j) => (j === 'PAPI' ? lembarPapi(peserta, papi) : lembarTes(j, peserta))),
+    ...jenis.map((j) => (j === 'PAPI' ? lembarPapi(peserta, papi) : j === 'SJT' ? lembarSjt(peserta, papi) : lembarTes(j, peserta))),
     lembarKeterangan(peserta, k),
   ];
 }
