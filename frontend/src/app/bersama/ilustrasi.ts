@@ -4,6 +4,7 @@ import { Component, input } from '@angular/core';
  * Ilustrasi vektor dekoratif prototipe v50 (docs/prototipe/aset/), hanya di tiga tempat (7a):
  * - main: halaman Pilih tes, kanan hero;
  * - selesai: lencana centang di atas judul Selesai;
+ * - berhenti: lencana jeda oranye di atas judul "Tes dihentikan" / "Tes ditutup" (bukan tanda berhasil);
  * - hclogin: panel kiri Masuk admin.
  * SVG buatan sendiri, bukan karakter atau logo pihak lain. Id gradien diberi awalan unik per varian.
  */
@@ -68,6 +69,24 @@ import { Component, input } from '@angular/core';
           <circle cx="30" cy="120" r="5" fill="#8FB4F5" />
         </svg>
       }
+      @case ('berhenti') {
+        <!-- Tes dihentikan / ditutup: komposisi sama dengan 'selesai', lencana oranye bertanda jeda (bukan centang). -->
+        <svg xmlns="http://www.w3.org/2000/svg" width="190" height="170" viewBox="0 0 190 170" focusable="false">
+          <defs>
+            <linearGradient id="ib-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8FB4F5" /><stop offset="1" stop-color="#2F6FD6" /></linearGradient>
+            <linearGradient id="ib-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DCE9FC" /><stop offset="1" stop-color="#9DBFF4" /></linearGradient>
+          </defs>
+          <ellipse cx="95" cy="88" rx="88" ry="76" fill="#CFE0FA" opacity=".6" />
+          <g transform="rotate(-12 95 85)"><rect x="40" y="25" width="80" height="100" rx="22" fill="url(#ib-g2)" /></g>
+          <g transform="rotate(10 100 90)"><rect x="70" y="30" width="80" height="100" rx="22" fill="url(#ib-g1)" /></g>
+          <circle cx="95" cy="88" r="40" fill="#fff" />
+          <circle cx="95" cy="88" r="32" fill="#CB642B" />
+          <rect x="82" y="73" width="9" height="30" rx="3" fill="#fff" />
+          <rect x="99" y="73" width="9" height="30" rx="3" fill="#fff" />
+          <circle cx="155" cy="38" r="7" fill="#8FB4F5" />
+          <circle cx="30" cy="120" r="5" fill="#8FB4F5" />
+        </svg>
+      }
       @case ('hclogin') {
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" width="420" height="300" focusable="false">
           <g transform="rotate(-12 150 150)"><rect x="60" y="40" width="170" height="210" rx="30" fill="#fff" opacity=".16" /></g>
@@ -87,5 +106,5 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class Ilustrasi {
-  readonly varian = input.required<'main' | 'selesai' | 'hclogin'>();
+  readonly varian = input.required<'main' | 'selesai' | 'berhenti' | 'hclogin'>();
 }

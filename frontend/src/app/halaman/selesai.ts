@@ -6,7 +6,10 @@ import { TEKS_WAKTU_ANJURAN } from '../core/model';
 import { KakiPortal } from '../tata-letak/kaki-portal';
 import { KepalaPortal } from '../tata-letak/kepala-portal';
 
-/** Selesai (prototipe v50): lencana centang, judul, pesan terima kasih. Tidak ada skor yang ditampilkan ke peserta. */
+/**
+ * Selesai (prototipe v50): lencana centang, judul, pesan terima kasih. Tidak ada skor yang ditampilkan ke peserta.
+ * Tes dihentikan / ditutup memakai lencana jeda oranye, bukan centang.
+ */
 @Component({
   selector: 'app-selesai',
   imports: [RouterLink, KepalaPortal, KakiPortal, Ilustrasi],
@@ -15,7 +18,7 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
       <app-kepala-portal />
       <main class="isi-halaman">
         <div class="wadah wadah-sempit tengah selesai">
-          <app-ilustrasi varian="selesai" />
+          <app-ilustrasi [varian]="berhenti() ? 'berhenti' : 'selesai'" />
           <h1 class="judul">{{ judul() }}</h1>
           @if (alasan() === 'dihentikan') {
             <!-- B-07 lanjutan: batas pengaman 30 menit (teks D-28 no. 3e). -->
@@ -53,6 +56,8 @@ export class Selesai {
   /** Dari ?tertunda=1: ada jawaban yang tidak tersimpan saat menutup pengerjaan (B-18). */
   readonly tertunda = input<string | undefined>();
   protected readonly adaTertunda = computed(() => this.tertunda() === '1');
+  /** Tes dihentikan atau ditutup server: tidak memakai lencana centang supaya tidak terbaca "berhasil". */
+  protected readonly berhenti = computed(() => this.alasan() === 'dihentikan' || this.alasan() === 'ditutup');
   protected readonly judul = computed(() => {
     const a = this.alasan();
     if (a === 'waktu') return 'Waktu habis';
