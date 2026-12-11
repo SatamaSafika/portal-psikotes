@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FOLDER_CONFIG } from '../../config/jalur.js';
-import { muatTes } from '../../config/tes.js';
+import { muatTes, type KonfigurasiTes } from '../../config/tes.js';
 import { labelPeserta, urutkanTes, type Level } from '../level/level.js';
 
 export type JenisTes = 'TIU5' | 'TIU6' | 'KORAN' | 'PAPI' | 'SJT';
@@ -130,8 +130,8 @@ export function daftarToken(token: TokenBerjadwal[]): string {
 /**
  * Halaman portal untuk penanda {tautan}: landing level sesi (B-04), atau "Belum tersedia" bila level itu belum aktif.
  */
-export function tautanPortal(portalUrl: string, level: Level): string {
-  const l = muatTes().level[level];
+export function tautanPortal(portalUrl: string, level: Level, tes: KonfigurasiTes = muatTes()): string {
+  const l = tes.level[level];
   return `${portalUrl}/${l.aktif ? l.slug : 'belum-tersedia'}`;
 }
 

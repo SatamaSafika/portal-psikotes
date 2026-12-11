@@ -33,10 +33,14 @@ test('tes.json: bagian level valid dan paket sesuai panduan', () => {
   for (const l of ['FOREMAN', 'SUPERVISOR', 'KOORDINATOR', 'MANAGER', 'SENIOR_MANAGER'] as const) {
     assert.deepEqual(paketLevel(K, l), ['KORAN', 'PAPI', 'SJT'], l);
   }
-  // Sampai Papikostik dan SJT siap, hanya Operator yang aktif.
-  assert.equal(K.level.OPERATOR.aktif, true);
-  assert.equal(K.level.FOREMAN.aktif, false);
+  // Semua level aktif sejak B-10: Foreman sampai Senior Manager dibuka sekaligus setelah SJT siap (D-26 no. 9, D-33).
+  for (const l of ['OPERATOR', 'FOREMAN', 'SUPERVISOR', 'KOORDINATOR', 'MANAGER', 'SENIOR_MANAGER'] as const) {
+    assert.equal(K.level[l].aktif, true, l);
+  }
 });
+
+/** Salinan konfigurasi dengan Foreman dinonaktifkan, untuk menguji perilaku level "Belum tersedia". */
+const FOREMAN_NONAKTIF = { ...K, level: { ...K.level, FOREMAN: { ...K.level.FOREMAN, aktif: false } } };
 
 test('label peserta Tes 1/2/3 dan slug netral', () => {
   assert.deepEqual((['KORAN', 'TIU5', 'TIU6', 'PAPI', 'SJT'] as const).map((t) => nomorPeserta(K, t)), [1, 2, 3, 2, 3]);
@@ -66,9 +70,9 @@ test('periksaPaket: level aktif, tes dalam paket, tes tersedia', () => {
   assert.deepEqual(periksaPaket(K, 'OPERATOR', ['KORAN', 'TIU5', 'TIU6'], DAFTAR_TES), []);
   assert.deepEqual(periksaPaket(K, 'OPERATOR', ['KORAN'], DAFTAR_TES), []);
   assert.match(periksaPaket(K, 'OPERATOR', ['PAPI'], DAFTAR_TES).join(), /bukan bagian paket level Operator/);
-  assert.match(periksaPaket(K, 'FOREMAN', ['KORAN'], DAFTAR_TES).join(), /Level Foreman belum tersedia/);
-  // Bila Foreman nanti aktif: TIU ditolak, PAPI ditolak sampai bank memuatnya, SJT ditolak sampai B-09.
-  const aktif = { ...K, level: { ...K.level, FOREMAN: { ...K.level.FOREMAN, aktif: true } } };
+  assert.match(periksaPaket(FOREMAN_NONAKTIF, 'FOREMAN', ['KORAN'], DAFTAR_TES).join(), /Level Foreman belum tersedia/);
+  // Foreman aktif: TIU ditolak, PAPI dan SJT ditolak bila bank tidak memuatnya.
+  const aktif = K;
   assert.deepEqual(periksaPaket(aktif, 'FOREMAN', ['KORAN'], DAFTAR_TES), []);
   assert.match(periksaPaket(aktif, 'FOREMAN', ['TIU5'], DAFTAR_TES).join(), /bukan bagian paket/);
   assert.match(periksaPaket(aktif, 'FOREMAN', ['PAPI'], TANPA_PAPI).join(), /Tes PAPI belum tersedia/);
@@ -121,13 +125,14 @@ test('pilihan level form HC: enam level, paket urut baku, PAPI dan SJT tersedia 
     p.level.map((l) => [l.kode, l.aktif]),
     [
       ['OPERATOR', true],
-      ['FOREMAN', false],
-      ['SUPERVISOR', false],
-      ['KOORDINATOR', false],
-      ['MANAGER', false],
-      ['SENIOR_MANAGER', false],
+      ['FOREMAN', true],
+      ['SUPERVISOR', true],
+      ['KOORDINATOR', true],
+      ['MANAGER', true],
+      ['SENIOR_MANAGER', true],
     ],
   );
+  assert.equal(pilihanLevelAdmin(FOREMAN_NONAKTIF, TANPA_PAPI).level[1].aktif, false);
   assert.deepEqual(p.level[0].tes, ['KORAN', 'TIU5', 'TIU6']);
   assert.deepEqual(p.level[1].tes, ['KORAN', 'PAPI', 'SJT']);
   assert.equal(p.level[5].label, 'Senior Manager');
@@ -147,15 +152,19 @@ test('landing level: kartu Tes 1/2/3 urut baku tanpa nama tes; level belum aktif
     ],
   );
   assert.ok(!/KORAN|TIU|PAPI|SJT|koran|tiu|papi|sjt/.test(JSON.stringify(op)), 'tidak boleh memuat kode atau nama tes');
-  assert.deepEqual(landingLevel(K, 'foreman'), { aktif: false, kartu: [] });
+  assert.deepEqual(landingLevel(FOREMAN_NONAKTIF, 'foreman'), { aktif: false, kartu: [] });
   for (const slug of ['', 'OPERATOR', 'tidak-ada', '__proto__', 'constructor']) {
     assert.deepEqual(landingLevel(K, slug), { aktif: false, kartu: [] }, slug);
   }
 });
 
 test('landing level aktif memakai paket level itu (Foreman: Kraepelin, Papikostik, SJT)', () => {
-  const k = { ...K, level: { ...K.level, FOREMAN: { ...K.level.FOREMAN, aktif: true } } };
+  const k = K;
   const f = landingLevel(k, 'foreman');
+  assert.equal(f.aktif, true);
+  for (const slug of ['supervisor', 'koordinator', 'manager', 'senior-manager']) {
+    assert.deepEqual(landingLevel(k, slug).kartu.map((x) => x.tes), ['tes-1', 'tes-2', 'tes-3'], slug);
+  }
   assert.deepEqual(f.kartu.map((x) => x.tes), ['tes-1', 'tes-2', 'tes-3']);
   // Ikon Tes 2 dan 3 Foreman berbeda dengan Operator, tetapi tetap tanpa nama tes.
   assert.notDeepEqual(f.kartu.map((x) => x.ikon), landingLevel(k, 'operator').kartu.map((x) => x.ikon));

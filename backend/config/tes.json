@@ -2,16 +2,16 @@
   "_catatan": "Konfigurasi susunan tes, tidak rahasia. Dikonfirmasi HC 29 Oktober 2026 (lewat pemilik proyek). Durasi ada di skoring.json, bukan di sini. Kunci jawaban TIDAK di sini, melainkan di backend/bank/<versi>/soal.json.",
   "versi": "2026-10-29",
   "bank_aktif": "v1",
-  "_catatan_level": "B-03 (3 Desember 2026, ADR 0001): urutan baku tes, nomor tes yang dilihat peserta (Tes 1/2/3), dan paket tes per level jabatan. Level yang aktif=false menampilkan 'Belum tersedia' dan tidak bisa dipakai membuat sesi. Foreman ke atas diaktifkan setelah Papikostik dan SJT siap.",
+  "_catatan_level": "B-03 (3 Desember 2026, ADR 0001): urutan baku tes, nomor tes yang dilihat peserta (Tes 1/2/3), dan paket tes per level jabatan. Level yang aktif=false menampilkan 'Belum tersedia' dan tidak bisa dipakai membuat sesi. Foreman sampai Senior Manager diaktifkan sekaligus 11 Desember 2026 setelah SJT siap (D-26 no. 9, D-33).",
   "urutan": ["KORAN", "TIU5", "TIU6", "PAPI", "SJT"],
   "nomor_peserta": { "KORAN": 1, "TIU5": 2, "PAPI": 2, "TIU6": 3, "SJT": 3 },
   "level": {
     "OPERATOR": { "label": "Operator", "slug": "operator", "aktif": true, "tes": ["KORAN", "TIU5", "TIU6"] },
-    "FOREMAN": { "label": "Foreman", "slug": "foreman", "aktif": false, "tes": ["KORAN", "PAPI", "SJT"] },
-    "SUPERVISOR": { "label": "Supervisor", "slug": "supervisor", "aktif": false, "tes": ["KORAN", "PAPI", "SJT"] },
-    "KOORDINATOR": { "label": "Koordinator", "slug": "koordinator", "aktif": false, "tes": ["KORAN", "PAPI", "SJT"] },
-    "MANAGER": { "label": "Manager", "slug": "manager", "aktif": false, "tes": ["KORAN", "PAPI", "SJT"] },
-    "SENIOR_MANAGER": { "label": "Senior Manager", "slug": "senior-manager", "aktif": false, "tes": ["KORAN", "PAPI", "SJT"] }
+    "FOREMAN": { "label": "Foreman", "slug": "foreman", "aktif": true, "tes": ["KORAN", "PAPI", "SJT"] },
+    "SUPERVISOR": { "label": "Supervisor", "slug": "supervisor", "aktif": true, "tes": ["KORAN", "PAPI", "SJT"] },
+    "KOORDINATOR": { "label": "Koordinator", "slug": "koordinator", "aktif": true, "tes": ["KORAN", "PAPI", "SJT"] },
+    "MANAGER": { "label": "Manager", "slug": "manager", "aktif": true, "tes": ["KORAN", "PAPI", "SJT"] },
+    "SENIOR_MANAGER": { "label": "Senior Manager", "slug": "senior-manager", "aktif": true, "tes": ["KORAN", "PAPI", "SJT"] }
   },
   "pengerjaan": {
     "_catatan": "toleransi_kirim_detik: jawaban masih diterima sekian detik setelah batas_selesai (jaringan), lalu ujian otomatis terkirim (keputusan pemilik proyek, 3 November 2026). toleransi_waktu_ms: kelonggaran saat membandingkan waktu jawaban Koran dari browser dengan waktu berjalan menurut server.",

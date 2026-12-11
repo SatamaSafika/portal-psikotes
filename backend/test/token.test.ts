@@ -1,6 +1,7 @@
 // Semua data di sini DUMMY (domain contoh.test).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { muatTes } from '../src/config/tes.js';
 import { ringkasJadwal, validasiMasuk, validasiPeserta, validasiSesi } from '../src/modules/token/sesi.validasi.js';
 import { buatTokenPeserta, hashTokenPeserta, normalisasiToken } from '../src/modules/token/token.js';
 import { formatTanggal, isiUndangan, MAILTO_MAKS, tautanPortal, templateBawaan, validasiTemplate } from '../src/modules/token/undangan.js';
@@ -101,8 +102,13 @@ test('undangan memuat setiap token dengan jadwal tesnya sendiri', () => {
 test('tautan menuju landing level sesi; level belum aktif ke Belum tersedia', () => {
   const url = 'https://psikotes.contoh.test';
   assert.equal(tautanPortal(url, 'OPERATOR'), `${url}/operator`);
-  // Foreman ke atas masih aktif=false di tes.json sampai Papikostik dan SJT siap.
-  assert.equal(tautanPortal(url, 'FOREMAN'), `${url}/belum-tersedia`);
+  // Foreman sampai Senior Manager aktif sejak B-10 (D-26 no. 9, D-33).
+  assert.equal(tautanPortal(url, 'FOREMAN'), `${url}/foreman`);
+  assert.equal(tautanPortal(url, 'SENIOR_MANAGER'), `${url}/senior-manager`);
+  // Level yang dinonaktifkan lagi di tes.json diarahkan ke Belum tersedia.
+  const k = muatTes();
+  const nonaktif = { ...k, level: { ...k.level, FOREMAN: { ...k.level.FOREMAN, aktif: false } } };
+  assert.equal(tautanPortal(url, 'FOREMAN', nonaktif), `${url}/belum-tersedia`);
 });
 
 test('nama kosong diganti "Peserta"', () => {
