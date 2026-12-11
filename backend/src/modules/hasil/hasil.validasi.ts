@@ -1,7 +1,7 @@
 // Validasi filter halaman hasil admin. Fungsi murni.
 import type { JenisTes } from '../token/undangan.js';
 
-const DAFTAR: JenisTes[] = ['TIU5', 'TIU6', 'KORAN', 'PAPI'];
+const DAFTAR: JenisTes[] = ['TIU5', 'TIU6', 'KORAN', 'PAPI', 'SJT'];
 
 export interface FilterHasil {
   jenis: JenisTes | null;
@@ -12,7 +12,7 @@ export interface FilterHasil {
 
 /** Batas catatan HC, sama dengan kolom CatatanHc NVARCHAR(2000) (db/13). */
 export const CATATAN_MAKS = 2000;
-/** Satu laporan memuat paling banyak tiga tes (TIU 5, TIU 6, Koran). */
+/** Satu laporan memuat paling banyak tiga tes (Operator: Koran, TIU 5, TIU 6; Foreman ke atas: Koran, Papikostik, SJT). */
 const UJIAN_PER_CATATAN_MAKS = 3;
 
 export interface MasukanCatatan {

@@ -8,7 +8,7 @@ import type { BankSoal, BerkasKoran, SoalPublik, TesGambar } from './bank.types.
 import { periksaKoran, petakanGambar, ratakanBank, susunTiu } from './bank.validasi.js';
 import { muatSkoring } from '../../config/skoring.js';
 import { periksaNorma, periksaPapi, type BankPapi, type NormaPapi } from './papikostik.js';
-import { periksaSjt, soalSjtLevel, type BankSjt } from './sjt.js';
+import { periksaNormaSjt, periksaSjt, soalSjtLevel, type BankSjt, type NormaSjt } from './sjt.js';
 import type { Level } from '../level/level.js';
 import type { JenisTes } from '../token/undangan.js';
 
@@ -36,6 +36,8 @@ export interface BankTermuat {
    * level yang tidak ada di berkas berarti SJT belum tersedia untuk level itu.
    */
   sjt: BankSjt | null;
+  /** Norma SJT (B-10): definisi kompetensi dan deskripsi keputusan, null bila sjt-norma.json belum dipasang atau tidak valid. */
+  norma_sjt: NormaSjt | null;
 }
 
 const tersimpan = new Map<string, Promise<BankTermuat>>();
@@ -128,6 +130,34 @@ async function bacaSjt(folder: string, label: string): Promise<BankSjt | null> {
   return hasil.sjt;
 }
 
+/** sjt-norma.json opsional: tidak ada = null (dicatat bila SJT terpasang); rusak = null dan dicatat tanpa isi. */
+async function bacaNormaSjt(folder: string, label: string, sjt: BankSjt | null): Promise<NormaSjt | null> {
+  if (!sjt) return null;
+  let teks: string;
+  try {
+    teks = await readFile(join(folder, 'sjt-norma.json'), 'utf8');
+  } catch (galat) {
+    const kode = (galat as NodeJS.ErrnoException).code;
+    if (kode === 'ENOENT') console.error(`${label}/sjt-norma.json belum dipasang; laporan SJT belum dapat dicetak`);
+    else console.error(`${label}/sjt-norma.json tidak dapat dibaca (${kode ?? 'galat tidak dikenal'}); laporan SJT belum dapat dicetak`);
+    return null;
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(teks);
+  } catch {
+    console.error(`${label}/sjt-norma.json bukan JSON yang valid; laporan SJT belum dapat dicetak`);
+    return null;
+  }
+  const a = muatSkoring().SJT;
+  const hasil = periksaNormaSjt(data, muatTes().tes.SJT.kompetensi, {
+    kategori: [a.kategori_kompetensi.tinggi, a.kategori_kompetensi.rendah],
+    keputusan: a.keputusan.map((k) => k.keputusan),
+  });
+  if (!hasil.norma) console.error(`${label}/sjt-norma.json tidak valid; laporan SJT belum dapat dicetak:\n- ${hasil.galat.join('\n- ')}`);
+  return hasil.norma;
+}
+
 async function bacaBank(versi: string): Promise<BankTermuat> {
   if (!POLA_VERSI_BANK.test(versi)) throw new Error('Versi bank tidak valid');
   const folder = join(FOLDER_BANK, versi);
@@ -156,6 +186,7 @@ async function bacaBank(versi: string): Promise<BankTermuat> {
     throw new Error(`Bank ${versi} tidak valid:\n- ${galat.join('\n- ')}`);
   }
   const papi = await bacaPapi(folder, label);
+  const sjt = await bacaSjt(folder, label);
 
   return {
     versi,
@@ -171,7 +202,8 @@ async function bacaBank(versi: string): Promise<BankTermuat> {
     gambar: new Set(tiu.gambarDipakai),
     papi,
     norma: await bacaNorma(folder, label, papi),
-    sjt: await bacaSjt(folder, label),
+    sjt,
+    norma_sjt: await bacaNormaSjt(folder, label, sjt),
   };
 }
 

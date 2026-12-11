@@ -222,6 +222,7 @@ function bankTermuat(): BankTermuat {
     papi: null,
     norma: null,
     sjt: null,
+    norma_sjt: null,
   };
 }
 

@@ -266,5 +266,4 @@ test('setiap level yang memakai Papikostik di tes.json punya aturan kecocokan', 
 test('PAPI diambil penjadwal hitung, tetapi tetap tanpa kunci jawaban', () => {
   assert.equal(adaHitung('PAPI'), true);
   assert.equal(adaSkoring('PAPI'), false);
-  assert.equal(adaHitung('SJT'), false);
 });

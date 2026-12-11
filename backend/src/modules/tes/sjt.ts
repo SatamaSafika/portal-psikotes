@@ -138,3 +138,53 @@ export function soalSjtLevel(sjt: BankSjt | null, level: Level): SoalSjt[] | nul
 export function soalPublikSjt(soal: readonly SoalSjt[]): SoalPublikSjt[] {
   return soal.map(({ nomor, situasi, pilihan }) => ({ nomor, situasi, pilihan: pilihan.map(({ huruf, teks }) => ({ huruf, teks })) }));
 }
+
+// ---------- norma (B-10): bank/<versi>/sjt-norma.json ----------
+
+/**
+ * Definisi kompetensi Tinggi/Rendah dan deskripsi keputusan (Norma SJT, D-33). RAHASIA: hanya untuk PDF dan Excel HC,
+ * tidak pernah ke peserta. Kategori dan keputusan memakai label yang sama dengan skoring.json.
+ */
+export interface NormaSjt {
+  versi: string;
+  kompetensi: ({ kode: string; nama: string } & Record<string, string>)[];
+  keputusan: { keputusan: string; deskripsi: string }[];
+}
+
+export const TEKS_NORMA_SJT_MAKS = 600;
+
+/**
+ * Memeriksa sjt-norma.json terhadap tes.json (kode kompetensi sama, urutan baku) dan skoring.json (label kategori dan
+ * keputusan sama). Galat tanpa isi teks.
+ */
+export function periksaNormaSjt(
+  data: unknown,
+  kompetensi: readonly string[],
+  aturan: { kategori: readonly string[]; keputusan: readonly string[] },
+): { norma: NormaSjt | null; galat: string[] } {
+  const galat: string[] = [];
+  const d = data as Partial<NormaSjt> | null;
+  if (typeof d !== 'object' || d === null) return { norma: null, galat: ['sjt-norma.json: bukan objek'] };
+  if (typeof d.versi !== 'string' || d.versi.trim() === '') galat.push('sjt-norma.json: versi wajib diisi');
+  if (!Array.isArray(d.kompetensi) || !Array.isArray(d.keputusan)) {
+    return { norma: null, galat: [...galat, 'sjt-norma.json: kompetensi dan keputusan harus berupa daftar'] };
+  }
+  const kode = d.kompetensi.map((k) => (k as { kode?: unknown } | null)?.kode);
+  if (kode.length !== kompetensi.length || kode.some((k, i) => k !== kompetensi[i])) {
+    galat.push('sjt-norma.json: kode kompetensi harus sama dan berurutan seperti tes.json');
+  }
+  d.kompetensi.forEach((k, i) => {
+    const label = `sjt-norma.json: kompetensi ke-${i + 1}`;
+    if (!teksSah(k?.nama, 120)) galat.push(`${label} nama kosong atau terlalu panjang`);
+    for (const kat of aturan.kategori) if (!teksSah(k?.[kat], TEKS_NORMA_SJT_MAKS)) galat.push(`${label} definisi ${kat} kosong atau terlalu panjang`);
+  });
+  const kep = d.keputusan.map((x) => (x as { keputusan?: unknown } | null)?.keputusan);
+  if (kep.length !== aturan.keputusan.length || kep.some((x, i) => x !== aturan.keputusan[i])) {
+    galat.push('sjt-norma.json: keputusan harus sama dan berurutan seperti skoring.json');
+  }
+  d.keputusan.forEach((x, i) => {
+    if (!teksSah(x?.deskripsi, TEKS_NORMA_SJT_MAKS)) galat.push(`sjt-norma.json: deskripsi keputusan ke-${i + 1} kosong atau terlalu panjang`);
+  });
+  if (galat.length > 0) return { norma: null, galat };
+  return { norma: d as NormaSjt, galat: [] };
+}

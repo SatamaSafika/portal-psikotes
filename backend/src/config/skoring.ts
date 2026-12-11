@@ -12,11 +12,11 @@ export const adaSkoring = (jenis: string): jenis is TesSkoring => (DAFTAR_TES as
 export type TesBerdurasi = TesSkoring | 'PAPI';
 const TES_BERDURASI: TesBerdurasi[] = [...DAFTAR_TES, 'PAPI'];
 /**
- * Tes yang diambil penjadwal hitung: tes berkunci di atas, ditambah Papikostik (B-08, skor per dimensi tanpa kunci).
- * SJT menyusul di B-10.
+ * Tes yang diambil penjadwal hitung: tes berkunci di atas, ditambah Papikostik (B-08, skor per dimensi tanpa kunci)
+ * dan SJT (B-10, skor per kompetensi dari bobot pilihan).
  */
-export type TesDihitung = TesSkoring | 'PAPI';
-export const TES_DIHITUNG: readonly TesDihitung[] = [...DAFTAR_TES, 'PAPI'];
+export type TesDihitung = TesSkoring | 'PAPI' | 'SJT';
+export const TES_DIHITUNG: readonly TesDihitung[] = [...DAFTAR_TES, 'PAPI', 'SJT'];
 export const adaHitung = (jenis: string): jenis is TesDihitung => (TES_DIHITUNG as readonly string[]).includes(jenis);
 
 export interface KategoriSkor {
@@ -77,6 +77,20 @@ export interface AturanPapi {
 /** Level yang memakai SJT: semua kecuali Operator. Durasi SJT berbeda per level (B-09, D-32). */
 export const LEVEL_SJT = LEVEL.filter((l) => l !== 'OPERATOR');
 
+/** Satu baris keputusan akhir SJT: berlaku bila nilai akhir >= min_persen. Urut menurun, baris terakhir min 0. */
+export interface KeputusanSjt {
+  min_persen: number;
+  keputusan: string;
+}
+
+/** Aturan SJT (B-10, D-33). Bobot pilihan tidak di sini (aturan keras 1), hanya di bank. */
+export interface AturanSjt {
+  /** Label kompetensi per kode (Norma SJT, K-13). Kode sama dengan tes.json tes.SJT.kompetensi. */
+  kompetensi: Record<string, string>;
+  kategori_kompetensi: { tinggi_min_persen: number; tinggi: string; rendah: string };
+  keputusan: KeputusanSjt[];
+}
+
 export interface KonfigurasiSkoring {
   versi: string;
   /** Satu angka per tes, kecuali SJT: satu angka per level (batas keras). */
@@ -94,6 +108,7 @@ export interface KonfigurasiSkoring {
     aspek: AspekKraepelin;
   };
   PAPI: AturanPapi;
+  SJT: AturanSjt;
   retensi: { jawaban_bulan: number; ujian_bulan: number };
 }
 
@@ -230,6 +245,41 @@ function validasiPapi(p: Partial<AturanPapi> | undefined, galat: string[]): void
   }
 }
 
+const persenBulat = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 100;
+const teksIsi = (x: unknown): x is string => typeof x === 'string' && x.trim() !== '';
+
+/** Aturan SJT (B-10): label kompetensi, ambang kategori, dan keputusan menurun dengan baris terakhir 0. */
+function validasiSjt(s: Partial<AturanSjt> | undefined, galat: string[]): void {
+  if (!s || typeof s !== 'object') {
+    galat.push('SJT wajib diisi (aturan skoring SJT)');
+    return;
+  }
+  const kp = s.kompetensi as Record<string, unknown> | undefined;
+  const kode = kp && typeof kp === 'object' ? Object.keys(kp).filter((k) => !k.startsWith('_')) : [];
+  if (kode.length === 0) galat.push('SJT.kompetensi wajib berisi label per kode kompetensi');
+  for (const k of kode) {
+    if (!/^[A-Z]{2,4}$/.test(k)) galat.push(`SJT.kompetensi.${k}: kode harus huruf besar`);
+    if (!teksIsi(kp![k])) galat.push(`SJT.kompetensi.${k}: label wajib diisi`);
+  }
+  const kk = s.kategori_kompetensi;
+  if (!persenBulat(kk?.tinggi_min_persen) || !teksIsi(kk?.tinggi) || !teksIsi(kk?.rendah) || kk.tinggi === kk.rendah) {
+    galat.push('SJT.kategori_kompetensi: tinggi_min_persen 0 sampai 100, label tinggi dan rendah wajib dan berbeda');
+  }
+  const kep = s.keputusan;
+  if (!Array.isArray(kep) || kep.length === 0) {
+    galat.push('SJT.keputusan wajib berisi minimal satu baris');
+    return;
+  }
+  kep.forEach((x: Partial<KeputusanSjt>, i) => {
+    const label = `SJT keputusan ke-${i + 1}`;
+    if (!persenBulat(x?.min_persen)) galat.push(`${label}: min_persen harus bilangan bulat 0 sampai 100`);
+    else if (i > 0 && x.min_persen >= (kep[i - 1] as KeputusanSjt).min_persen) galat.push(`${label}: min_persen harus menurun`);
+    if (!teksIsi(x?.keputusan)) galat.push(`${label}: keputusan wajib diisi`);
+  });
+  if ((kep[kep.length - 1] as Partial<KeputusanSjt>)?.min_persen !== 0) galat.push('SJT.keputusan: baris terakhir harus min_persen 0');
+  if (new Set(kep.map((x: Partial<KeputusanSjt>) => x?.keputusan)).size !== kep.length) galat.push('SJT.keputusan: label tidak boleh ganda');
+}
+
 /** Mengembalikan daftar galat. Kosong berarti valid. */
 export function validasiSkoring(data: unknown): string[] {
   const galat: string[] = [];
@@ -277,6 +327,7 @@ export function validasiSkoring(data: unknown): string[] {
     validasiAspek(koran.aspek, galat);
   }
   validasiPapi(d?.PAPI, galat);
+  validasiSjt(d?.SJT, galat);
 
   const r = d?.retensi;
   if (!bulatPositif(r?.jawaban_bulan) || !bulatPositif(r?.ujian_bulan)) {

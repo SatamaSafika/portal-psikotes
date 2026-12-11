@@ -49,6 +49,23 @@ test('ketentuan tes untuk kolom Keterangan Review (B-12): dari skoring.json dan 
         { kategori: 'Tinggi', min: 6, maks: 9 },
       ],
     },
+    SJT: {
+      durasi_detik: { FOREMAN: 600, SUPERVISOR: 900, KOORDINATOR: 1200, MANAGER: 1500, SENIOR_MANAGER: 1800 },
+      jumlah_soal: { FOREMAN: 5, SUPERVISOR: 8, KOORDINATOR: 11, MANAGER: 13, SENIOR_MANAGER: 18 },
+      kompetensi: [
+        { kode: 'DM', nama: 'Decision Making & Problem Solving' },
+        { kode: 'LC', nama: 'Leadership & Communication' },
+        { kode: 'PO', nama: 'Planning, Organizing & Productivity' },
+        { kode: 'CM', nama: 'Conflict Management' },
+        { kode: 'QC', nama: 'Quality Control & Continuous Improvement' },
+      ],
+      tinggi_min_persen: 60,
+      keputusan: [
+        { min_persen: 80, keputusan: 'Layak Dipertimbangkan' },
+        { min_persen: 60, keputusan: 'Layak Dipertimbangkan dengan Catatan' },
+        { min_persen: 0, keputusan: 'Tidak Direkomendasikan' },
+      ],
+    },
   });
 });
 
@@ -62,6 +79,7 @@ test('filter hasil: kosong berarti tidak disaring', () => {
 });
 
 test('filter hasil: bentuk salah ditolak', () => {
+  assert.equal(validasiFilterHasil({ jenis: 'SJT' })?.jenis, 'SJT');
   for (const q of [{ jenis: 'TIU7' }, { sesi: '0' }, { sesi: 'abc' }, { tanggal: '04-11-2026' }, { sesi: "1; DROP" }]) {
     assert.equal(validasiFilterHasil(q), null, JSON.stringify(q));
   }

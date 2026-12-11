@@ -1,6 +1,6 @@
 {
   "_catatan": "Aturan dari HC, disampaikan pemilik proyek pada 29 Oktober 2026 (perlu dokumen tertulis HC). Batas 'min' inklusif, 'maks_eksklusif' tidak termasuk (null = tanpa batas atas). Tanpa penalti: hanya jumlah benar.",
-  "versi": "v4-2026-12-11",
+  "versi": "v5-2026-12-11",
   "dikonfirmasi_hc": "lisan, via pemilik proyek (29 Oktober 2026). Pembulatan N Koran dan retensi disetujui HC atas usulan pemilik proyek.",
   "durasi_detik": {
     "TIU5": 600,
@@ -153,6 +153,22 @@
       "MANAGER": [{ "dimensi": "R", "arah": ">=", "ambang": 5 }, { "dimensi": "C", "arah": ">=", "ambang": 5 }],
       "SENIOR_MANAGER": [{ "dimensi": "X", "arah": "<=", "ambang": 4 }, { "dimensi": "B", "arah": "<=", "ambang": 4 }]
     }
+  },
+  "SJT": {
+    "_catatan": "B-10 (D-33; Panduan Bridging v1.11 5.5 dan D.3, Norma SJT; HC D-20 no. 3-5). Skor soal = bobot pilihan terpilih (1 sampai jumlah pilihan), kosong = 0 tetap dihitung di skor maksimal. Persentase kompetensi = skor / (jumlah pilihan x jumlah soal) x 100; Tinggi bila >= tinggi_min_persen. Nilai akhir = rata-rata persentase kompetensi. Keputusan = baris pertama dengan nilai akhir >= min_persen. Tanpa pembulatan sebelum dibandingkan (79,5 masuk 'dengan Catatan'); pembulatan hanya tampilan. Label kompetensi ikut Norma SJT (K-13). Bobot pilihan hanya di bank/<versi>/sjt.json.",
+    "kompetensi": {
+      "DM": "Decision Making & Problem Solving",
+      "LC": "Leadership & Communication",
+      "PO": "Planning, Organizing & Productivity",
+      "CM": "Conflict Management",
+      "QC": "Quality Control & Continuous Improvement"
+    },
+    "kategori_kompetensi": { "tinggi_min_persen": 60, "tinggi": "Tinggi", "rendah": "Rendah" },
+    "keputusan": [
+      { "min_persen": 80, "keputusan": "Layak Dipertimbangkan" },
+      { "min_persen": 60, "keputusan": "Layak Dipertimbangkan dengan Catatan" },
+      { "min_persen": 0, "keputusan": "Tidak Direkomendasikan" }
+    ]
   },
   "retensi": {
     "jawaban_bulan": 3,

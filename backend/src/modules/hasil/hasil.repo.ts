@@ -17,7 +17,7 @@ function kodeSql(t: string): string {
 }
 
 const SELESAI = `Status IN ('DIKIRIM', 'WAKTU_HABIS')`;
-// Hanya tes yang punya skoring (SJT menyusul di B-10), supaya penjadwal tidak mengulang ujian yang pasti gagal dihitung.
+// Hanya tes yang punya skoring (TES_DIHITUNG), supaya penjadwal tidak mengulang ujian yang pasti gagal dihitung.
 const BISA_DIHITUNG = `JenisTes IN (${TES_DIHITUNG.map(kodeSql).join(', ')})`;
 /**
  * Baris yang tampil di Hasil HC: ujian selesai, ditambah Papikostik TIDAK_SELESAI (batas pengaman 30 menit, db/15)

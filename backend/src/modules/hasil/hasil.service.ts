@@ -1,14 +1,17 @@
 // Menghitung dan menyimpan hasil ujian yang sudah selesai (DIKIRIM atau WAKTU_HABIS).
 // Log hanya berisi jumlah atau id ujian, tanpa nama, email, jawaban, atau kunci.
-import { adaHitung, muatSkoring, type KategoriPapi, type KonfigurasiSkoring } from '../../config/skoring.js';
-import { muatTes, type KonfigurasiTes } from '../../config/tes.js';
+import { adaHitung, LEVEL_SJT, muatSkoring, type KategoriPapi, type KeputusanSjt, type KonfigurasiSkoring } from '../../config/skoring.js';
+import { jumlahSoalSjt, muatTes, type KonfigurasiTes } from '../../config/tes.js';
 import { hitungHasil, type HasilUjian } from '../skoring/koreksi.js';
 import { hitungPapi } from '../skoring/papikostik.js';
+import { hitungSjt } from '../skoring/sjt.js';
+import type { Level } from '../level/level.js';
+import { soalSjtLevel } from '../tes/sjt.js';
 import { muatBank, type BankTermuat } from '../tes/bank.js';
 import type { NormaPapi } from '../tes/papikostik.js';
 import * as repo from './hasil.repo.js';
 
-/** belum_didukung: tes belum punya skoring (SJT sampai B-10); jawaban mentah tetap tersimpan untuk dihitung nanti. */
+/** belum_didukung: tes belum punya skoring; jawaban mentah tetap tersimpan untuk dihitung nanti. */
 export type StatusHitung = 'dihitung' | 'dilewati' | 'tidak_ada' | 'belum_didukung';
 
 /** Ketentuan tiap tes untuk kolom Keterangan di Review HC (B-12), dari tes.json dan skoring.json. */
@@ -24,6 +27,14 @@ export interface KetentuanTes {
     batas_pengaman_detik: number;
     /** Rentang kategori dimensi, untuk legenda Review (prototipe v54: Tinggi 6-9, Sedang 4-5, Rendah 0-3). */
     kategori: KategoriPapi[];
+  };
+  /** SJT (B-10): durasi dan jumlah soal per level, label kompetensi urut baku, ambang kategori, dan keputusan. */
+  SJT: {
+    durasi_detik: Partial<Record<Level, number>>;
+    jumlah_soal: Partial<Record<Level, number>>;
+    kompetensi: { kode: string; nama: string }[];
+    tinggi_min_persen: number;
+    keputusan: KeputusanSjt[];
   };
 }
 
@@ -48,6 +59,13 @@ export function ketentuanTes(skoring: KonfigurasiSkoring, tes: KonfigurasiTes): 
       skor_maks: skoring.PAPI.skor_maks,
       batas_pengaman_detik: tes.tes.PAPI.batas_pengaman_detik,
       kategori: skoring.PAPI.kategori.map((k) => ({ ...k })),
+    },
+    SJT: {
+      durasi_detik: { ...skoring.durasi_detik.SJT },
+      jumlah_soal: Object.fromEntries(LEVEL_SJT.map((l) => [l, jumlahSoalSjt(tes, l)])),
+      kompetensi: tes.tes.SJT.kompetensi.map((kode) => ({ kode, nama: skoring.SJT.kompetensi[kode] ?? kode })),
+      tinggi_min_persen: skoring.SJT.kategori_kompetensi.tinggi_min_persen,
+      keputusan: skoring.SJT.keputusan.map((k) => ({ ...k })),
     },
   };
 }
@@ -102,6 +120,28 @@ export function hasilUjianPapi(bahan: repo.BahanHitung, bank: BankTermuat, skori
 }
 
 /**
+ * Hasil SJT dalam bentuk baris ujian: semua angka di hasil_rinci, kolom kategori dan skor kosong (label keputusan lebih
+ * panjang dari kolom Kategori, dan nilai akhir berdesimal). Bank tanpa soal level ini = galat konfigurasi: dilempar
+ * supaya ujian tetap "belum dihitung" dan dicoba lagi setelah bank diperbaiki.
+ */
+export function hasilUjianSjt(bahan: repo.BahanHitung, bank: BankTermuat, skoring: KonfigurasiSkoring, tes: KonfigurasiTes): HasilUjian {
+  const soal = soalSjtLevel(bank.sjt, bahan.level);
+  if (!soal) throw new Error(`Bank ${bank.versi} tanpa soal SJT level ${bahan.level}`);
+  const h = hitungSjt(bahan.jawaban, soal, tes.tes.SJT.kompetensi, skoring.SJT, tes.tes.SJT.jumlah_pilihan);
+  return {
+    jumlah_benar: null,
+    jumlah_salah: null,
+    jumlah_dijawab: h.jumlah_dijawab,
+    skor_mentah: null,
+    kategori: null,
+    skor_akhir: null,
+    n_koran: null,
+    ringkasan_interval: null,
+    hasil_rinci: h,
+  };
+}
+
+/**
  * Hitung dan simpan hasil satu ujian dari jawaban mentah.
  * "dilewati" bila jawaban mentah sudah terhapus (retensi 3 bulan) padahal sebelumnya ada jawaban,
  * supaya hasil lama tidak tertimpa nol.
@@ -115,7 +155,13 @@ export async function hitungDanSimpan(id: number): Promise<StatusHitung> {
 
   const skoring = muatSkoring();
   const bank = await muatBank(bahan.bank_versi);
-  const hasil = jenis === 'PAPI' ? hasilUjianPapi(bahan, bank, skoring) : hitungHasil(jenis, bahan.jawaban, bank, skoring, muatTes());
+  const tes = muatTes();
+  const hasil =
+    jenis === 'PAPI'
+      ? hasilUjianPapi(bahan, bank, skoring)
+      : jenis === 'SJT'
+        ? hasilUjianSjt(bahan, bank, skoring, tes)
+        : hitungHasil(jenis, bahan.jawaban, bank, skoring, tes);
   return (await repo.simpanHasil(id, hasil, skoring.versi)) ? 'dihitung' : 'tidak_ada';
 }
 

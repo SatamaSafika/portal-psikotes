@@ -6,6 +6,7 @@ import type { BankSoal, LajurKoran } from '../tes/bank.types.js';
 import { nomorDatarTiu6 } from '../tes/pengerjaan.validasi.js';
 import { hitungKraepelin, type HasilKraepelin } from './kraepelin.js';
 import type { HasilPapi } from './papikostik.js';
+import type { HasilSjt } from './sjt.js';
 
 export interface BarisJawaban {
   nomor: number;
@@ -34,8 +35,11 @@ export interface HasilUjian {
   n_koran: number | null;
   /** Hanya Koran: tepat sejumlah interval (22). */
   ringkasan_interval: Interval[] | null;
-  /** Koran: empat aspek Kraepelin dan cek kewajaran (B-06). Papikostik: skor per dimensi dan kecocokan (B-08). Kolom HasilRinci. */
-  hasil_rinci: HasilKraepelin | HasilPapi | null;
+  /**
+   * Koran: empat aspek Kraepelin dan cek kewajaran (B-06). Papikostik: skor per dimensi dan kecocokan (B-08).
+   * SJT: skor per kompetensi, nilai akhir, keputusan (B-10). Kolom HasilRinci.
+   */
+  hasil_rinci: HasilKraepelin | HasilPapi | HasilSjt | null;
 }
 
 // ---------- kunci ----------
