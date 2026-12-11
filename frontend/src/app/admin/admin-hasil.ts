@@ -9,17 +9,21 @@ import {
   catatanPerhatian,
   formatTanggal,
   keadaanPapi,
+  keadaanSjt,
   kelompokkanPeserta,
   labelKecocokan,
   labelLevel,
   nadaSkor,
   namaDenganKode,
+  namaKompetensiSjt,
+  persenSjt,
   perluNormaPapi,
   petaNamaDimensi,
   skorDariMaks,
   rinciKoran,
   ringkasPerhatian,
   teksKeadaanPapi,
+  teksKeadaanSjt,
   type AspekTampil,
   type CatatanPerhatian,
   type KeadaanPapi,
@@ -90,7 +94,8 @@ export class AdminHasil implements OnInit {
   /** Baris yang tampil (filter + pill). Ekspor Excel dan Cetak PDF di toolbar memakai baris ini. */
   protected readonly peserta = computed(() => {
     const daftar = this.pesertaTersaring();
-    return this.tampilan() === 'perhatian' ? daftar.filter((p) => catatanPerhatian(p).length > 0) : daftar;
+    const k = this.ketentuan();
+    return this.tampilan() === 'perhatian' ? daftar.filter((p) => catatanPerhatian(p, k).length > 0) : daftar;
   });
 
   /**
@@ -107,7 +112,7 @@ export class AdminHasil implements OnInit {
       level: level.join(', '),
       hasil: tes.length,
       jenis: jenis.join(', '),
-      perhatian: ringkasPerhatian(daftar),
+      perhatian: ringkasPerhatian(daftar, this.ketentuan()),
     };
   });
 
@@ -149,7 +154,22 @@ export class AdminHasil implements OnInit {
   }
 
   protected catatanUntukPerhatian(p: PesertaHasil): CatatanPerhatian[] {
-    return catatanPerhatian(p);
+    return catatanPerhatian(p, this.ketentuan());
+  }
+
+  // ----- SJT (B-10) -----
+  protected readonly keadaanSjt = keadaanSjt;
+  protected readonly teksSjt = teksKeadaanSjt;
+  protected readonly persenSjt = persenSjt;
+
+  /** "Conflict Management", atau kode bila ketentuan server tidak ada. */
+  protected namaKomp(kode: string): string {
+    return namaKompetensiSjt(kode, this.ketentuan());
+  }
+
+  /** Label tab Detail jawaban: "SJT Supervisor" (prototipe v54 HcJawabanSupervisor); tes lain memakai nama tesnya. */
+  protected labelTab(t: BarisHasil, p: PesertaHasil): string {
+    return t.jenis_tes === 'SJT' ? `${this.label.SJT} ${labelLevel(t.level ?? p.level)}` : this.label[t.jenis_tes];
   }
 
   /** Teks tooltip dan pembaca layar satu chip aspek. */
@@ -278,6 +298,11 @@ export class AdminHasil implements OnInit {
   protected readonly ringkasPapi = computed(() => {
     const j = this.jawaban();
     return { dijawab: j.filter((x) => x.dimensi).length, total: j.length };
+  });
+  /** SJT: nomor berjawaban dari jumlah nomor yang dikirim server. */
+  protected readonly ringkasSjt = computed(() => {
+    const j = this.jawaban();
+    return { dijawab: j.filter((x) => x.jawaban !== null).length, total: j.length };
   });
   /** Koran: hanya kotak yang dikerjakan (988 kotak terlalu panjang ditampilkan semua). */
   protected readonly jawabanTampil = computed(() =>

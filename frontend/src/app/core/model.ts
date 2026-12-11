@@ -3,11 +3,10 @@
 export type JenisTes = 'TIU5' | 'TIU6' | 'KORAN' | 'PAPI' | 'SJT';
 
 /**
- * Urutan baku tes di dashboard HC: Kraepelin (Koran), TIU 5, TIU 6, Papikostik (Panduan Bridging v1.5; B-12, D-19).
+ * Urutan baku tes di dashboard HC: Kraepelin (Koran), TIU 5, TIU 6, Papikostik, SJT (Panduan Bridging v1.5; B-12, D-19).
  * Dipakai untuk filter, urutan tes per peserta di Review, Detail jawaban, Cetak, dan lembar Excel.
- * SJT menyusul di B-10 (hasil dan skoring); sampai itu tidak masuk filter hasil.
  */
-export const DAFTAR_TES: JenisTes[] = ['KORAN', 'TIU5', 'TIU6', 'PAPI'];
+export const DAFTAR_TES: JenisTes[] = ['KORAN', 'TIU5', 'TIU6', 'PAPI', 'SJT'];
 
 /** Nama tes untuk dashboard HC (monitoring dan penilaian). Jangan dipakai di halaman peserta. */
 export const LABEL_TES: Record<JenisTes, string> = {

@@ -6,6 +6,7 @@ import {
   formatTanggal,
   kalimatKewajaran,
   keadaanPapi,
+  keadaanSjt,
   keteranganTes,
   kodeDenganNama,
   LABEL_TES_SINGKAT,
@@ -14,8 +15,11 @@ import {
   legendaKategoriPapi,
   nadaSkor,
   namaDenganKode,
+  namaKompetensiSjt,
+  persenSjt,
   rinciKoran,
   teksKeadaanPapi,
+  teksKeadaanSjt,
   tupelSkorKoran,
   type AspekTampil,
   type KeadaanPapi,
@@ -77,6 +81,9 @@ import { GrafikInterval } from './grafik-interval';
                     } @else if (t.jenis_tes === 'PAPI') {
                       <!-- Papikostik tanpa skor 1-5: hasil per dimensi penentu (D-26). -->
                       <span [class.teks-redup]="papiKeadaan(t).jenis !== 'valid'" [class.teks-kecil]="papiKeadaan(t).jenis !== 'valid'">{{ teksPapi(papiKeadaan(t)) }}</span>
+                    } @else if (t.jenis_tes === 'SJT') {
+                      <!-- SJT tanpa skor 1-5: nilai akhir dan keputusan (B-10). -->
+                      <span [class.teks-redup]="sjtKeadaan(t).jenis !== 'valid'" [class.teks-kecil]="sjtKeadaan(t).jenis !== 'valid'">{{ teksSjt(sjtKeadaan(t)) }}</span>
                     } @else if (t.skor_akhir !== null) {
                       <span class="skor-tiu"><b>{{ t.skor_akhir }}</b>&ngsp;<span class="kategori-chip" [attr.data-nada]="nada(t.skor_akhir)">{{ t.kategori }}</span></span>
                     } @else {
@@ -181,6 +188,45 @@ import { GrafikInterval } from './grafik-interval';
         </section>
       }
 
+      @if (sjt(); as t) {
+        @let s = sjtKeadaan(t);
+        <!--
+          Prototipe v54 HcReviewSupervisor: "Analisa Situational Judgement Test (SJT)", nilai akhir, keputusan akhir, tabel
+          Kompetensi / Persentase kompetensi / Kategori. Tanpa warna dan tanpa definisi: kompetensi Rendah hanya disorot di
+          Cetak PDF, definisi hanya di PDF dan Excel (K-21, K-45, D-33).
+        -->
+        <section class="kartu kartu-review analisa-sjt">
+          <h2 class="judul-kartu">Analisa Situational Judgement Test (SJT)</h2>
+          @if (s.jenis === 'valid') {
+            <p class="teks-redup">SJT {{ level() }} · {{ s.rinci.jumlah_dijawab }} dari {{ s.rinci.jumlah_soal }} soal dijawab</p>
+            <dl class="ringkas-sjt">
+              <div><dt>Nilai akhir</dt><dd>{{ persen(s.rinci.nilai_akhir, 2) }}</dd></div>
+              <div><dt>Keputusan akhir</dt><dd>{{ s.rinci.keputusan }}</dd></div>
+            </dl>
+            <table class="tabel tabel-review">
+              <thead><tr><th>Kompetensi</th><th>Persentase kompetensi</th><th>Kategori</th></tr></thead>
+              <tbody>
+                @for (c of s.rinci.kompetensi; track c.kode) {
+                  <tr>
+                    <td class="kol-dimensi"><b>{{ namaKomp(c.kode) }}</b></td>
+                    <td>{{ persen(c.persen, 1) }}</td>
+                    <td>{{ c.kategori }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (ketentuan()?.SJT; as kt) {
+              <p class="teks-redup teks-kecil">
+                Persentase kompetensi = skor dibanding skor maksimal; Tinggi bila {{ kt.tinggi_min_persen }}% atau lebih.
+                Nilai akhir = rata-rata persentase kompetensi.
+              </p>
+            }
+          } @else {
+            <p class="teks-redup">{{ teksSjt(s) }}. Tanpa skor dan interpretasi.</p>
+          }
+        </section>
+      }
+
       <p class="kotak-info" role="note">
         <app-ikon nama="info" />
         <span>Layar ini hanya menampilkan skor dan kategori. Interpretasi, kesimpulan, dan definisi tercantum di <b>Cetak PDF</b> dan <b>Ekspor Excel</b>.</span>
@@ -258,6 +304,15 @@ export class ReviewPeserta {
   /** Tabel 20 dimensi: "L - Leadership role". */
   protected kodeNama(kode: string): string {
     return kodeDenganNama(kode, this.namaDimensi());
+  }
+
+  protected readonly sjt = computed(() => this.peserta().tes.find((t) => t.jenis_tes === 'SJT') ?? null);
+  protected readonly teksSjt = teksKeadaanSjt;
+  protected readonly persen = persenSjt;
+  protected readonly sjtKeadaan = keadaanSjt;
+
+  protected namaKomp(kode: string): string {
+    return namaKompetensiSjt(kode, this.ketentuan());
   }
 
   protected papiKeadaan(t: BarisHasil): KeadaanPapi {

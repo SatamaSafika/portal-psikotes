@@ -190,7 +190,7 @@
                 }
                 <!--
                   Papikostik (B-08, D-26 no. 2, prototipe v54 "K 56%"): kode dimensi penentu + proporsi. Warna membedakan Sesuai
-                  (hijau) dan Belum sesuai (netral, tidak disorot); nama dimensi dan hasilnya ada di tooltip dan teks pembaca layar. SJT di B-10.
+                  (hijau) dan Belum sesuai (netral, tidak disorot); nama dimensi dan hasilnya ada di tooltip dan teks pembaca layar.
                 -->
                 <td data-l="Papikostik">
                   @if (papi) {
@@ -213,7 +213,24 @@
                     <span class="tanpa-nilai" title="Tidak diujikan" aria-label="Tidak diujikan">—</span>
                   }
                 </td>
-                <td data-l="SJT"><span class="tanpa-nilai" title="Tidak diujikan" aria-label="Tidak diujikan">—</span></td>
+                <!--
+                  SJT (B-10, prototipe v54 "nilai akhir"): nilai akhir dua desimal dengan koma; keputusan di tooltip dan teks
+                  pembaca layar. Tanpa warna: keputusan dan kompetensi Rendah hanya disorot di Cetak PDF (K-21, K-45).
+                -->
+                <td data-l="SJT">
+                  @if (tesUntuk(p, 'SJT'); as sjt) {
+                    @let s = keadaanSjt(sjt);
+                    @if (s.jenis === 'valid') {
+                      <span class="nilai-sjt" [attr.title]="s.rinci.keputusan">
+                        <b>{{ persenSjt(s.rinci.nilai_akhir, 2) }}</b><span class="sr-only">, {{ s.rinci.keputusan }}</span>
+                      </span>
+                    } @else {
+                      <span class="teks-redup teks-kecil">{{ teksSjt(s) }}</span>
+                    }
+                  } @else {
+                    <span class="tanpa-nilai" title="Tidak diujikan" aria-label="Tidak diujikan">—</span>
+                  }
+                </td>
                 <td data-l="Perhatian" class="g-batas">
                   @if (catatanP.length > 0) {
                     <span class="lencana-perhatian" title="Rinciannya di detail baris dan Cetak PDF">
@@ -298,6 +315,22 @@
                           }
                         </section>
                       }
+                      @if (tesUntuk(p, 'SJT'); as sjt) {
+                        @let s = keadaanSjt(sjt);
+                        <section>
+                          <h4>SJT <small>persentase kompetensi {{ labelLevel(p.level) }}</small></h4>
+                          @if (s.jenis === 'valid') {
+                            <dl class="daftar-skor">
+                              <div><dt>Nilai akhir</dt><dd><b>{{ persenSjt(s.rinci.nilai_akhir, 2) }}</b> · {{ s.rinci.keputusan }}</dd></div>
+                              @for (c of s.rinci.kompetensi; track c.kode) {
+                                <div><dt>{{ namaKomp(c.kode) }}</dt><dd>{{ persenSjt(c.persen, 1) }} · {{ c.kategori }}</dd></div>
+                              }
+                            </dl>
+                          } @else {
+                            <p class="teks-redup teks-kecil">{{ teksSjt(s) }}</p>
+                          }
+                        </section>
+                      }
                       <section class="catatan-perhatian">
                         <h4>Catatan perhatian <span class="jumlah-catatan">{{ catatanP.length }}</span><small>rincian ditandai di Cetak PDF</small></h4>
                         @if (catatanP.length > 0) {
@@ -322,6 +355,7 @@
           Satu baris per peserta per sesi, hanya tes yang selesai (Papikostik yang dihentikan batas pengaman tampil "Tidak selesai", tanpa skor).
           Kraepelin = skor Ketahanan · Kualitas · Ketelitian · Kestabilan (1 sampai 5);
           Papikostik = kode dimensi penentu level dengan proporsi skor (hijau = Sesuai; arahkan kursor untuk nama dimensi dan hasil);
+          SJT = nilai akhir, rata-rata persentase kompetensi (arahkan kursor untuk keputusan);
           "–" berarti belum dihitung ulang atau tidak dapat dihitung, "—" berarti tidak diujikan. Kategori lengkap, interpretasi, dan
           highlight ada di Review, Cetak PDF, dan Ekspor Excel.
           Peserta serentak digabung menurut nama dalam sesi yang sama; nama sama untuk tes yang sama tidak digabung dan ditandai.
@@ -341,7 +375,7 @@
         @for (t of p.tes; track t.ujian_id) {
           <button type="button" role="tab" class="tombol-aksi" [class.aktif]="detailTes()?.ujian_id === t.ujian_id"
                   [attr.aria-selected]="detailTes()?.ujian_id === t.ujian_id" (click)="pilihTesDetail(t)">
-            {{ label[t.jenis_tes] }}
+            {{ labelTab(t, p) }}
           </button>
         }
       </div>
@@ -361,6 +395,27 @@
               }
             </div>
           }
+        } @else if (h.jenis_tes === 'SJT') {
+          <!-- SJT (B-10, D-33 no. 2): kompetensi, huruf terpilih, dan skor soal 0-4. Tanpa teks soal dan tanpa bobot pilihan lain. -->
+          <div class="ringkas-jawaban">
+            <strong>Dijawab {{ ringkasSjt().dijawab }} dari {{ ringkasSjt().total }}</strong>
+            <app-catatan>Skor soal = bobot pilihan yang dipilih peserta (1 sampai 4); soal kosong bernilai 0. SJT tanpa benar/salah.</app-catatan>
+          </div>
+          <div class="tabel-gulir">
+            <table class="tabel tabel-jawaban-sjt">
+              <thead><tr><th>No.</th><th>Kompetensi</th><th>Jawaban</th><th>Skor</th></tr></thead>
+              <tbody>
+                @for (j of jawaban(); track j.nomor) {
+                  <tr>
+                    <td>{{ j.nomor }}</td>
+                    <td class="kol-kompetensi">{{ j.kompetensi ? namaKomp(j.kompetensi) : '–' }}</td>
+                    <td>{{ j.jawaban ?? 'Kosong' }}</td>
+                    <td>{{ j.skor ?? '–' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         } @else {
         <div class="ringkas-jawaban">
           <strong>Benar {{ ringkasJawaban().benar }}, salah {{ ringkasJawaban().salah }}, kosong {{ ringkasJawaban().kosong }}</strong>

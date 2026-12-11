@@ -247,7 +247,8 @@ export function lembarLaporan(
   k: KeteranganEkspor,
   papi: BahanPapi = { norma: null, ketentuan: null },
 ): Lembar[] {
-  const jenis = DAFTAR_TES.filter((j) => (k.jenis ? j === k.jenis : peserta.some((p) => tes(p, j))));
+  // SJT belum punya lembar sendiri (B-10 commit 3); lembar umum akan menulis "Belum dihitung" padahal sudah dihitung.
+  const jenis = DAFTAR_TES.filter((j) => j !== 'SJT' && (k.jenis ? j === k.jenis : peserta.some((p) => tes(p, j))));
   return [
     lembarRekap(peserta, papi),
     ...jenis.map((j) => (j === 'PAPI' ? lembarPapi(peserta, papi) : lembarTes(j, peserta))),

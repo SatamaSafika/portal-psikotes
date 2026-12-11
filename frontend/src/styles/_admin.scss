@@ -1970,6 +1970,37 @@ details.templat {
   }
 }
 
+// Analisa SJT (B-10, prototipe v54 HcReviewSupervisor): nilai akhir dan keputusan akhir, lalu tabel kompetensi tanpa warna.
+.analisa-sjt {
+  .ringkas-sjt {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+    margin: 12px 0 16px;
+
+    dt {
+      color: var(--teks-redup, #64748b);
+      font-size: 0.8rem;
+    }
+
+    dd {
+      margin: 2px 0 0;
+      color: var(--navy);
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+  }
+
+  .tabel-review td.kol-dimensi {
+    text-align: left;
+  }
+}
+
+// Detail jawaban SJT: nomor, kompetensi, huruf, skor 0-4.
+.tabel-jawaban-sjt td.kol-kompetensi {
+  text-align: left;
+}
+
 .review .kotak-info {
   display: flex;
   align-items: flex-start;

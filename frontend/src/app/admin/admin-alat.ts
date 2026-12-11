@@ -5,6 +5,7 @@ import type {
   CatatanHc,
   HasilRinciKoran,
   HasilRinciPapi,
+  HasilRinciSjt,
   Interval,
   JadwalHariIni,
   KecocokanPapi,
@@ -179,6 +180,12 @@ export function rinciPapi(t: BarisHasil): HasilRinciPapi | null {
   return t.jenis_tes === 'PAPI' && r && 'jenis' in r && r.jenis === 'PAPI' ? r : null;
 }
 
+/** Hasil rinci SJT, hanya untuk baris SJT yang sudah dihitung (B-10). */
+export function rinciSjt(t: BarisHasil): HasilRinciSjt | null {
+  const r = t.hasil_rinci;
+  return t.jenis_tes === 'SJT' && r && 'jenis' in r && r.jenis === 'SJT' ? r : null;
+}
+
 /**
  * Empat aspek Kraepelin satu baris Koran, urut Ketahanan, Kualitas, Ketelitian, Kestabilan (B-06).
  * Koran lama tanpa hasil_rinci (jawaban mentah sudah terhapus): Ketahanan dari skor akhir, tiga lainnya kosong.
@@ -223,12 +230,28 @@ export interface CatatanPerhatian {
  * - setiap aspek Kraepelin skor 1-2 (Kurang Sekali/Kurang) dan Kraepelin tidak lolos cek kewajaran;
  * - TIU 5 dan TIU 6 skor 1-2 (Kurang Sekali/Kurang).
  * Papikostik tidak masuk (D-26 no. 3, D-31): "Belum sesuai" tidak ditandai, dan dimensi Rendah hanya diwarnai di
- * Cetak PDF; pill di layar dibahas lagi di B-13. SJT "Rendah" menyusul di B-10.
+ * Cetak PDF; pill di layar dibahas lagi di B-13.
+ * - setiap kompetensi SJT kategori Rendah (K-45, B-10). Keputusan "Tidak Direkomendasikan" tidak menjadi catatan tersendiri.
+ * Nama kompetensi dari ketentuan server; tanpa ketentuan dipakai kodenya.
  */
-export function catatanPerhatian(p: PesertaHasil): CatatanPerhatian[] {
+export function catatanPerhatian(p: PesertaHasil, k: KetentuanTes | null = null): CatatanPerhatian[] {
   const catatan: CatatanPerhatian[] = [];
   for (const t of p.tes) {
     if (t.jenis_tes === 'PAPI') continue;
+    if (t.jenis_tes === 'SJT') {
+      const r = rinciSjt(t);
+      if (!r?.valid) continue;
+      for (const c of r.kompetensi) {
+        // Kategori dari server (pecahan tepat, K-15), bukan dari persen yang sudah dibulatkan.
+        if (c.kategori === 'Rendah') {
+          catatan.push({
+            kelompok: 'Kompetensi SJT Rendah',
+            teks: `SJT: ${namaKompetensiSjt(c.kode, k)} ${persenSjt(c.persen, 1)} (${c.kategori})`,
+          });
+        }
+      }
+      continue;
+    }
     if (t.jenis_tes !== 'KORAN') {
       if (t.skor_akhir !== null && t.skor_akhir <= 2) {
         const nama = LABEL_TES_SINGKAT[t.jenis_tes];
@@ -251,12 +274,15 @@ export function catatanPerhatian(p: PesertaHasil): CatatanPerhatian[] {
 }
 
 /** Chip kartu Perlu perhatian: jumlah catatan per kelompok, urutan kemunculan pertama. */
-export function ringkasPerhatian(daftar: PesertaHasil[]): { peserta: number; catatan: number; chip: { label: string; jumlah: number }[] } {
+export function ringkasPerhatian(
+  daftar: PesertaHasil[],
+  k: KetentuanTes | null = null,
+): { peserta: number; catatan: number; chip: { label: string; jumlah: number }[] } {
   const chip = new Map<string, number>();
   let peserta = 0;
   let catatan = 0;
   for (const p of daftar) {
-    const c = catatanPerhatian(p);
+    const c = catatanPerhatian(p, k);
     if (c.length > 0) peserta++;
     catatan += c.length;
     for (const x of c) chip.set(x.kelompok, (chip.get(x.kelompok) ?? 0) + 1);
@@ -267,7 +293,13 @@ export function ringkasPerhatian(daftar: PesertaHasil[]): { peserta: number; cat
 // ---------- Review peserta (B-12) ----------
 
 /** Nama tes singkat di Review: Koran, TIU 5, TIU 6. */
-export const LABEL_TES_SINGKAT: Readonly<Record<string, string>> = { KORAN: 'Koran', TIU5: 'TIU 5', TIU6: 'TIU 6', PAPI: 'Papikostik' };
+export const LABEL_TES_SINGKAT: Readonly<Record<string, string>> = {
+  KORAN: 'Koran',
+  TIU5: 'TIU 5',
+  TIU6: 'TIU 6',
+  PAPI: 'Papikostik',
+  SJT: 'SJT',
+};
 
 /**
  * Kolom Keterangan Review (prototipe v54): "22 interval × 26 dtk · 572 dtk", "30 soal · 600 dtk", "8 × 5 butir · 600 dtk".
@@ -282,7 +314,54 @@ export function keteranganTes(t: BarisHasil, k: KetentuanTes | null): string {
   if (t.jenis_tes === 'TIU5') return `${k.TIU5.jumlah_soal} soal · ${k.TIU5.durasi_detik} dtk`;
   if (t.jenis_tes === 'TIU6') return `${k.TIU6.jumlah_soal} × ${k.TIU6.butir_per_soal} butir · ${k.TIU6.durasi_detik} dtk`;
   if (t.jenis_tes === 'PAPI' && k.PAPI) return `${k.PAPI.jumlah_nomor} nomor · anjuran ${k.PAPI.anjuran_detik} dtk`;
+  if (t.jenis_tes === 'SJT' && k.SJT && t.level) {
+    const soal = k.SJT.jumlah_soal[t.level];
+    const durasi = k.SJT.durasi_detik[t.level];
+    if (soal !== undefined && durasi !== undefined) return `${soal} soal · ${durasi} dtk`;
+  }
   return '';
+}
+
+// ---------- SJT (B-10) ----------
+
+/**
+ * Persen SJT untuk tampilan dengan koma desimal: kompetensi 1 desimal ("83,3%"), nilai akhir 2 desimal ("81,67%").
+ * Angka sudah dibulatkan server (setengah ke atas); di sini hanya diformat, tidak dibulatkan ulang untuk keputusan.
+ */
+export function persenSjt(nilai: number, desimal: 1 | 2): string {
+  return `${nilai.toFixed(desimal).replace('.', ',')}%`;
+}
+
+/** Nama kompetensi dari ketentuan server, contoh "Conflict Management"; tanpa ketentuan: kodenya. */
+export function namaKompetensiSjt(kode: string, k: KetentuanTes | null): string {
+  return k?.SJT?.kompetensi.find((x) => x.kode === kode)?.nama ?? kode;
+}
+
+/**
+ * Keadaan hasil SJT, dibedakan supaya layar jujur:
+ * - belum: belum dihitung server (mis. bank belum lengkap);
+ * - tidak_valid: ada jawaban tersimpan yang tidak sah, tanpa skor;
+ * - valid: persentase kompetensi, nilai akhir, dan keputusan tersedia.
+ */
+export type KeadaanSjt =
+  | { jenis: 'belum' }
+  | { jenis: 'tidak_valid'; dijawab: number; total: number }
+  | { jenis: 'valid'; rinci: HasilRinciSjt & { nilai_akhir: number; keputusan: string } };
+
+export function keadaanSjt(t: BarisHasil): KeadaanSjt {
+  const r = rinciSjt(t);
+  if (!r) return { jenis: 'belum' };
+  if (!r.valid || r.nilai_akhir === null || r.keputusan === null) {
+    return { jenis: 'tidak_valid', dijawab: r.jumlah_dijawab, total: r.jumlah_soal };
+  }
+  return { jenis: 'valid', rinci: { ...r, nilai_akhir: r.nilai_akhir, keputusan: r.keputusan } };
+}
+
+/** Teks singkat SJT: "81,67% · Layak Dipertimbangkan", "Belum dihitung", "Hasil tidak valid: jawaban tidak sah (5/8)". */
+export function teksKeadaanSjt(s: KeadaanSjt): string {
+  if (s.jenis === 'belum') return 'Belum dihitung';
+  if (s.jenis === 'tidak_valid') return `Hasil tidak valid: jawaban tidak sah (${s.dijawab}/${s.total})`;
+  return `${persenSjt(s.rinci.nilai_akhir, 2)} · ${s.rinci.keputusan}`;
 }
 
 // ---------- Papikostik (B-08) ----------
@@ -443,6 +522,7 @@ export function ringkasHasil(p: PesertaHasil): string {
     .map((t) => {
       const nama = t.jenis_tes === 'KORAN' ? 'Koran' : LABEL_TES[t.jenis_tes];
       if (t.jenis_tes === 'PAPI') return `${nama}: ${teksKeadaanPapi(keadaanPapi(t, null))}`;
+      if (t.jenis_tes === 'SJT') return `${nama}: ${teksKeadaanSjt(keadaanSjt(t))}`;
       return `${nama}: ${t.kategori ?? 'belum dihitung'}`;
     })
     .join(' · ');

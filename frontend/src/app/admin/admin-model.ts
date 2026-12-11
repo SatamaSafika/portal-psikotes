@@ -229,9 +229,10 @@ export interface BarisHasil {
   /**
    * Koran: empat aspek Kraepelin dan cek kewajaran (B-06); null untuk Koran yang belum dihitung ulang dengan aturan v3.
    * Papikostik: skor per dimensi dan kecocokan jabatan (B-08); null bila belum dihitung atau TIDAK_SELESAI.
-   * null untuk TIU. Baca lewat rinciKoran / rinciPapi (admin-alat), jangan langsung.
+   * SJT: persentase per kompetensi, nilai akhir, dan keputusan (B-10); null bila belum dihitung.
+   * null untuk TIU. Baca lewat rinciKoran / rinciPapi / rinciSjt (admin-alat), jangan langsung.
    */
-  hasil_rinci?: HasilRinciKoran | HasilRinciPapi | null;
+  hasil_rinci?: HasilRinciKoran | HasilRinciPapi | HasilRinciSjt | null;
   /** Bukti persetujuan; null untuk ujian sebelum fitur persetujuan. */
   persetujuan_pada: string | null;
   persetujuan_versi: string | null;
@@ -255,6 +256,39 @@ export interface KetentuanTes {
     /** Rentang kategori dimensi untuk legenda Review; opsional untuk server sebelum B-08 commit 4. */
     kategori?: { kategori: string; min: number; maks: number }[];
   };
+  /** SJT (B-10): durasi dan jumlah soal per kode level, nama kompetensi urut baku, ambang Tinggi, ambang keputusan. */
+  SJT?: {
+    durasi_detik: Partial<Record<string, number>>;
+    jumlah_soal: Partial<Record<string, number>>;
+    kompetensi: { kode: string; nama: string }[];
+    tinggi_min_persen: number;
+    keputusan: { min_persen: number; keputusan: string }[];
+  };
+}
+
+/** Satu kompetensi SJT. persen hanya tampilan (1 desimal); kategori dihitung server dari pecahan tepat. */
+export interface KompetensiSjt {
+  kode: string;
+  jumlah_soal: number;
+  skor: number;
+  skor_maks: number;
+  persen: number;
+  kategori: string;
+}
+
+/** Isi HasilRinci SJT (backend modules/skoring/sjt.ts). */
+export interface HasilRinciSjt {
+  jenis: 'SJT';
+  /** false bila ada jawaban tersimpan yang tidak sah: tanpa skor. */
+  valid: boolean;
+  jumlah_soal: number;
+  jumlah_dijawab: number;
+  /** Urutan baku kompetensi. Kosong bila tidak valid. */
+  kompetensi: KompetensiSjt[];
+  /** Tampilan saja (2 desimal). null bila tidak valid. */
+  nilai_akhir: number | null;
+  /** Dari pecahan tepat di server. null bila tidak valid. */
+  keputusan: string | null;
 }
 
 /** Nama dimensi Papikostik dari server (hanya nama, tanpa interpretasi), untuk layar HC (B-08 commit 4, prototipe v54). */
@@ -373,6 +407,10 @@ export interface JawabanNomor {
   waktu_ms?: number | null;
   /** Papikostik: kode dimensi pernyataan yang dipilih (B-08); null bila kosong. */
   dimensi?: string | null;
+  /** SJT: kode kompetensi soal (B-10). */
+  kompetensi?: string;
+  /** SJT: skor soal 0-4 (bobot pilihan terpilih, 0 bila kosong). Bobot pilihan lain tidak dikirim. */
+  skor?: number;
 }
 
 export const LABEL_STATUS: Record<string, string> = {
