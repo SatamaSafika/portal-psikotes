@@ -8,12 +8,17 @@ import {
   aspekKraepelin,
   catatanPerhatian,
   formatTanggal,
+  keadaanPapi,
   kelompokkanPeserta,
+  labelKecocokan,
   labelLevel,
   nadaSkor,
+  rinciKoran,
   ringkasPerhatian,
+  teksKeadaanPapi,
   type AspekTampil,
   type CatatanPerhatian,
+  type KeadaanPapi,
   type NadaSkor,
 } from './admin-alat';
 import { ApiAdmin } from './admin-api.service';
@@ -117,6 +122,15 @@ export class AdminHasil implements OnInit {
     return aspekKraepelin(t);
   }
 
+  protected readonly rinciKoran = rinciKoran;
+  protected readonly kecocokan = labelKecocokan;
+  protected readonly teksPapi = teksKeadaanPapi;
+
+  /** Keadaan Papikostik (valid, tidak valid, belum dihitung, tidak selesai) untuk sel tabel dan panel baris. */
+  protected keadaanPapi(t: BarisHasil): KeadaanPapi {
+    return keadaanPapi(t, this.ketentuan());
+  }
+
   protected catatanUntukPerhatian(p: PesertaHasil): CatatanPerhatian[] {
     return catatanPerhatian(p);
   }
@@ -206,6 +220,11 @@ export class AdminHasil implements OnInit {
       salah: j.filter((x) => x.benar === false).length,
       kosong: j.filter((x) => x.benar === null).length,
     };
+  });
+  /** Papikostik: nomor berjawaban dari jumlah nomor yang dikirim server. */
+  protected readonly ringkasPapi = computed(() => {
+    const j = this.jawaban();
+    return { dijawab: j.filter((x) => x.dimensi).length, total: j.length };
   });
   /** Koran: hanya kotak yang dikerjakan (988 kotak terlalu panjang ditampilkan semua). */
   protected readonly jawabanTampil = computed(() =>
@@ -329,6 +348,8 @@ export class AdminHasil implements OnInit {
   protected async pilihTesDetail(t: BarisHasil): Promise<void> {
     this.detailTes.set(t);
     this.jawaban.set([]);
+    // Papikostik TIDAK_SELESAI tidak punya detail di server (hanya ujian selesai); layar menjelaskannya tanpa memanggil API.
+    if (t.status === 'TIDAK_SELESAI') return;
     try {
       this.jawaban.set((await this.api.jawabanUjian(t.ujian_id)).jawaban);
     } catch (galat) {

@@ -227,10 +227,11 @@ export interface BarisHasil {
   skor_akhir: number | null;
   ringkasan_interval: Interval[] | null;
   /**
-   * Koran: empat aspek Kraepelin dan cek kewajaran (B-06). null untuk TIU dan Koran yang belum dihitung ulang
-   * dengan aturan v3. Belum ditampilkan; dipakai tabel hasil (B-11) dan Review (B-12).
+   * Koran: empat aspek Kraepelin dan cek kewajaran (B-06); null untuk Koran yang belum dihitung ulang dengan aturan v3.
+   * Papikostik: skor per dimensi dan kecocokan jabatan (B-08); null bila belum dihitung atau TIDAK_SELESAI.
+   * null untuk TIU. Baca lewat rinciKoran / rinciPapi (admin-alat), jangan langsung.
    */
-  hasil_rinci?: HasilRinciKoran | null;
+  hasil_rinci?: HasilRinciKoran | HasilRinciPapi | null;
   /** Bukti persetujuan; null untuk ujian sebelum fitur persetujuan. */
   persetujuan_pada: string | null;
   persetujuan_versi: string | null;
@@ -245,6 +246,44 @@ export interface KetentuanTes {
   KORAN: { durasi_detik: number; interval_detik: number; jumlah_interval: number; kewajaran_kualitas_maks_persen: number };
   TIU5: { durasi_detik: number; jumlah_soal: number };
   TIU6: { durasi_detik: number; jumlah_soal: number; butir_per_soal: number };
+  /** Papikostik (B-08): durasi anjuran (bukan batas keras), jumlah nomor, skor maksimal per dimensi, batas pengaman. */
+  PAPI?: { anjuran_detik: number; jumlah_nomor: number; skor_maks: number; batas_pengaman_detik: number };
+}
+
+/** Satu dimensi Papikostik: kode PAPI standar, skor 0-9, kategori Tinggi/Sedang/Rendah. */
+export interface DimensiPapi {
+  kode: string;
+  skor: number;
+  kategori: string;
+  /** Skor <= 1 atau >= 8, untuk wawancara. Hanya kolom Excel (D-31). */
+  ekstrem: boolean;
+}
+
+/** Satu dimensi penentu kecocokan jabatan. Keputusan dari skor bulat; proporsi hanya tampilan. */
+export interface KecocokanPapi {
+  dimensi: string;
+  skor: number;
+  proporsi_persen: number;
+  arah: '>=' | '<=';
+  ambang: number;
+  sesuai: boolean;
+}
+
+/** Isi HasilRinci Papikostik (backend modules/skoring/papikostik.ts). */
+export interface HasilRinciPapi {
+  jenis: 'PAPI';
+  valid: boolean;
+  /** BELUM_LENGKAP: kurang dari jumlah nomor. TIDAK_SAH: jawaban selain A/B atau total tidak cocok. */
+  alasan_tidak_valid: 'BELUM_LENGKAP' | 'TIDAK_SAH' | null;
+  jumlah_dijawab: number;
+  jumlah_nomor: number;
+  /** 20 dimensi urut laporan (G sampai W). Kosong bila tidak valid. */
+  dimensi: DimensiPapi[];
+  /** Dimensi penentu level peserta. Kosong bila tidak valid. */
+  kecocokan: KecocokanPapi[];
+  durasi_detik: number | null;
+  anjuran_detik: number;
+  kelebihan_detik: number | null;
 }
 
 /** Satu aspek Kraepelin. null = tidak dapat dihitung (K-29), ditampilkan "–". */
@@ -297,9 +336,11 @@ export interface PesertaHasil {
 export interface JawabanNomor {
   nomor: number;
   jawaban: string | null;
-  /** null = kosong. Kunci tidak pernah dikirim. */
-  benar: boolean | null;
-  waktu_ms: number | null;
+  /** null = kosong. Kunci tidak pernah dikirim. Tidak ada untuk Papikostik (tanpa benar/salah). */
+  benar?: boolean | null;
+  waktu_ms?: number | null;
+  /** Papikostik: kode dimensi pernyataan yang dipilih (B-08); null bila kosong. */
+  dimensi?: string | null;
 }
 
 export const LABEL_STATUS: Record<string, string> = {

@@ -1,6 +1,16 @@
 // Logika murni dashboard HC: daftar peserta dari teks, skala grafik 22 interval, dan CSV untuk Excel.
 import { DAFTAR_TES, LABEL_TES } from '../core/model';
-import type { BarisHasil, CatatanHc, HasilRinciKoran, Interval, JadwalHariIni, KetentuanTes, PesertaHasil, StatusJadwal } from './admin-model';
+import type {
+  BarisHasil,
+  CatatanHc,
+  HasilRinciKoran,
+  HasilRinciPapi,
+  Interval,
+  JadwalHariIni,
+  KetentuanTes,
+  PesertaHasil,
+  StatusJadwal,
+} from './admin-model';
 
 // ---------- daftar peserta ----------
 
@@ -154,12 +164,24 @@ export interface AspekTampil {
   ket: string | null;
 }
 
+/** Hasil rinci Kraepelin, hanya untuk baris Koran yang sudah dihitung dengan aturan v3. */
+export function rinciKoran(t: BarisHasil): HasilRinciKoran | null {
+  const r = t.hasil_rinci;
+  return t.jenis_tes === 'KORAN' && r && !('jenis' in r) ? r : null;
+}
+
+/** Hasil rinci Papikostik, hanya untuk baris Papikostik yang sudah dihitung. */
+export function rinciPapi(t: BarisHasil): HasilRinciPapi | null {
+  const r = t.hasil_rinci;
+  return t.jenis_tes === 'PAPI' && r && 'jenis' in r && r.jenis === 'PAPI' ? r : null;
+}
+
 /**
  * Empat aspek Kraepelin satu baris Koran, urut Ketahanan, Kualitas, Ketelitian, Kestabilan (B-06).
  * Koran lama tanpa hasil_rinci (jawaban mentah sudah terhapus): Ketahanan dari skor akhir, tiga lainnya kosong.
  */
 export function aspekKraepelin(t: BarisHasil): AspekTampil[] {
-  const r = t.hasil_rinci;
+  const r = rinciKoran(t);
   if (!r) {
     return NAMA_ASPEK.map((nama) =>
       nama === 'Ketahanan'
@@ -197,11 +219,13 @@ export interface CatatanPerhatian {
  * Catatan "Perlu perhatian" satu peserta, urut tes baku (K-30; D-18 diubah HC 8 Des, D-20, B-11a):
  * - setiap aspek Kraepelin skor 1-2 (Kurang Sekali/Kurang) dan Kraepelin tidak lolos cek kewajaran;
  * - TIU 5 dan TIU 6 skor 1-2 (Kurang Sekali/Kurang).
- * Kecocokan Papikostik "Tidak Sesuai" dan SJT "Rendah" ditambahkan di B-08/B-10.
+ * Papikostik tidak masuk (D-26 no. 3, D-31): "Belum sesuai" tidak ditandai, dan dimensi Rendah hanya diwarnai di
+ * Cetak PDF; pill di layar dibahas lagi di B-13. SJT "Rendah" menyusul di B-10.
  */
 export function catatanPerhatian(p: PesertaHasil): CatatanPerhatian[] {
   const catatan: CatatanPerhatian[] = [];
   for (const t of p.tes) {
+    if (t.jenis_tes === 'PAPI') continue;
     if (t.jenis_tes !== 'KORAN') {
       if (t.skor_akhir !== null && t.skor_akhir <= 2) {
         const nama = LABEL_TES_SINGKAT[t.jenis_tes];
@@ -214,7 +238,7 @@ export function catatanPerhatian(p: PesertaHasil): CatatanPerhatian[] {
         catatan.push({ kelompok: `${a.nama} Kurang`, teks: `Kinerja: ${a.nama} ${a.skor} (${a.kategori ?? '-'})` });
       }
     }
-    const r = t.hasil_rinci;
+    const r = rinciKoran(t);
     if (r && !r.lolos_kewajaran) {
       const alasan = r.alasan_kewajaran.map((x) => ALASAN_KEWAJARAN[x] ?? x).join(', ');
       catatan.push({ kelompok: 'Tidak lolos cek kewajaran', teks: `Kinerja: tidak lolos cek kewajaran (${alasan})` });
@@ -253,7 +277,54 @@ export function keteranganTes(t: BarisHasil, k: KetentuanTes | null): string {
     return `${x.jumlah_interval} interval × ${x.interval_detik} dtk · ${x.durasi_detik} dtk`;
   }
   if (t.jenis_tes === 'TIU5') return `${k.TIU5.jumlah_soal} soal · ${k.TIU5.durasi_detik} dtk`;
-  return `${k.TIU6.jumlah_soal} × ${k.TIU6.butir_per_soal} butir · ${k.TIU6.durasi_detik} dtk`;
+  if (t.jenis_tes === 'TIU6') return `${k.TIU6.jumlah_soal} × ${k.TIU6.butir_per_soal} butir · ${k.TIU6.durasi_detik} dtk`;
+  if (t.jenis_tes === 'PAPI' && k.PAPI) return `${k.PAPI.jumlah_nomor} nomor · anjuran ${k.PAPI.anjuran_detik} dtk`;
+  return '';
+}
+
+// ---------- Papikostik (B-08) ----------
+
+/** "Sesuai" / "Belum sesuai" (D-26 no. 2). Bukan highlight dan bukan Perlu perhatian. */
+export const labelKecocokan = (sesuai: boolean): string => (sesuai ? 'Sesuai' : 'Belum sesuai');
+
+/** 889 menjadi "14:49"; null menjadi "–". */
+export function formatDurasi(detik: number | null | undefined): string {
+  if (detik === null || detik === undefined || detik < 0) return '–';
+  return `${Math.floor(detik / 60)}:${String(detik % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Keadaan hasil Papikostik untuk tabel dan Review, dibedakan supaya layar jujur (kritik pak Kundang):
+ * - tidak_selesai: dihentikan batas pengaman 30 menit (TIDAK_SELESAI), tanpa skor;
+ * - belum: belum dihitung server (mis. norma belum dipasang);
+ * - tidak_valid: dihitung tetapi tidak diinterpretasi (jawaban belum lengkap atau tidak sah);
+ * - valid: skor 20 dimensi dan kecocokan tersedia.
+ */
+export type KeadaanPapi =
+  | { jenis: 'tidak_selesai'; dijawab: number | null; total: number | null }
+  | { jenis: 'belum' }
+  | { jenis: 'tidak_valid'; alasan: string; dijawab: number; total: number }
+  | { jenis: 'valid'; rinci: HasilRinciPapi };
+
+export function keadaanPapi(t: BarisHasil, k: KetentuanTes | null): KeadaanPapi {
+  if (t.status === 'TIDAK_SELESAI') return { jenis: 'tidak_selesai', dijawab: t.jumlah_dijawab, total: k?.PAPI?.jumlah_nomor ?? null };
+  const r = rinciPapi(t);
+  if (!r) return { jenis: 'belum' };
+  if (!r.valid) {
+    const alasan = r.alasan_tidak_valid === 'BELUM_LENGKAP' ? 'jawaban belum lengkap' : 'jawaban tidak sah';
+    return { jenis: 'tidak_valid', alasan, dijawab: r.jumlah_dijawab, total: r.jumlah_nomor };
+  }
+  return { jenis: 'valid', rinci: r };
+}
+
+/** Teks singkat keadaan Papikostik yang tidak valid: "Tidak selesai (74/90)", "Belum dihitung", "Hasil tidak valid (...)". */
+export function teksKeadaanPapi(s: KeadaanPapi): string {
+  if (s.jenis === 'tidak_selesai') {
+    return s.dijawab === null ? 'Tidak selesai' : `Tidak selesai (${s.dijawab}${s.total === null ? ' terjawab' : `/${s.total}`})`;
+  }
+  if (s.jenis === 'belum') return 'Belum dihitung';
+  if (s.jenis === 'tidak_valid') return `Hasil tidak valid: ${s.alasan} (${s.dijawab}/${s.total})`;
+  return s.rinci.kecocokan.map((c) => `${c.dimensi} ${labelKecocokan(c.sesuai)}`).join(' · ') || 'Tanpa dimensi penentu';
 }
 
 /** Skor Koran di Review: "(2, 4, 4, 5)" urut Ketahanan, Kualitas, Ketelitian, Kestabilan; "–" bila tidak ada. */
@@ -277,9 +348,15 @@ export function kalimatKewajaran(r: HasilRinciKoran | null | undefined, k: Keten
   return { lolos: false, teks: `Cek kewajaran tidak lolos: ${alasan.join('; ')}.` };
 }
 
-/** "TIU 5: Baik · TIU 6: Cukup · Koran: Rata-Rata" */
+/** "TIU 5: Baik · TIU 6: Cukup · Koran: Rata-Rata · Papikostik: L Sesuai · P Belum sesuai" */
 export function ringkasHasil(p: PesertaHasil): string {
-  return p.tes.map((t) => `${t.jenis_tes === 'KORAN' ? 'Koran' : LABEL_TES[t.jenis_tes]}: ${t.kategori ?? 'belum dihitung'}`).join(' · ');
+  return p.tes
+    .map((t) => {
+      const nama = t.jenis_tes === 'KORAN' ? 'Koran' : LABEL_TES[t.jenis_tes];
+      if (t.jenis_tes === 'PAPI') return `${nama}: ${teksKeadaanPapi(keadaanPapi(t, null))}`;
+      return `${nama}: ${t.kategori ?? 'belum dihitung'}`;
+    })
+    .join(' · ');
 }
 
 /** "2026-11-10" menjadi "10 November 2026". */

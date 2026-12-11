@@ -2,14 +2,20 @@ import { Component, computed, input, output } from '@angular/core';
 import { Ikon } from '../core/ikon';
 import {
   aspekKraepelin,
+  formatDurasi,
   formatTanggal,
   kalimatKewajaran,
+  keadaanPapi,
   keteranganTes,
   LABEL_TES_SINGKAT,
+  labelKecocokan,
   labelLevel,
   nadaSkor,
+  rinciKoran,
+  teksKeadaanPapi,
   tupelSkorKoran,
   type AspekTampil,
+  type KeadaanPapi,
   type NadaSkor,
 } from './admin-alat';
 import type { BarisHasil, KetentuanTes, PesertaHasil } from './admin-model';
@@ -64,6 +70,9 @@ import { GrafikInterval } from './grafik-interval';
                   <td>
                     @if (t.jenis_tes === 'KORAN') {
                       <b class="tupel-skor">{{ tupel(t) }}</b>&ngsp;<div class="teks-redup teks-kecil">Ketahanan · Kualitas · Ketelitian · Kestabilan</div>
+                    } @else if (t.jenis_tes === 'PAPI') {
+                      <!-- Papikostik tanpa skor 1-5: hasil per dimensi penentu (D-26). -->
+                      <span [class.teks-redup]="papiKeadaan(t).jenis !== 'valid'" [class.teks-kecil]="papiKeadaan(t).jenis !== 'valid'">{{ teksPapi(papiKeadaan(t)) }}</span>
                     } @else if (t.skor_akhir !== null) {
                       <span class="skor-tiu"><b>{{ t.skor_akhir }}</b>&ngsp;<span class="kategori-chip" [attr.data-nada]="nada(t.skor_akhir)">{{ t.kategori }}</span></span>
                     } @else {
@@ -107,6 +116,51 @@ import { GrafikInterval } from './grafik-interval';
             <p class="teks-redup teks-kecil">
               Analisa empat aspek belum tersedia: hasil ini dihitung dengan aturan lama dan jawaban mentahnya sudah terhapus (retensi).
             </p>
+          }
+        </section>
+      }
+
+      @if (papi(); as t) {
+        @let s = papiKeadaan(t);
+        <section class="kartu kartu-review analisa-gaya-kerja">
+          <h2 class="judul-kartu">Analisa Tes Gaya Kerja</h2>
+          @if (s.jenis === 'valid') {
+            <p class="teks-redup">
+              Papikostik · {{ s.rinci.jumlah_dijawab }} nomor · durasi {{ durasi(s.rinci.durasi_detik) }} (anjuran {{ durasi(s.rinci.anjuran_detik) }})@if (s.rinci.kelebihan_detik) { · kelebihan {{ durasi(s.rinci.kelebihan_detik) }}}
+            </p>
+            <h3 class="sub-judul-review">Kecocokan gaya kerja dengan jabatan {{ level() }}</h3>
+            <table class="tabel tabel-review">
+              <thead><tr><th>Dimensi</th><th>Skor (0-{{ skorMaks() }})</th><th>Proporsi</th><th>Ketentuan</th><th>Hasil</th></tr></thead>
+              <tbody>
+                @for (c of s.rinci.kecocokan; track c.dimensi) {
+                  <tr>
+                    <td><b>{{ c.dimensi }}</b></td>
+                    <td>{{ c.skor }}</td>
+                    <td>{{ c.proporsi_persen }}%</td>
+                    <td>skor {{ c.arah === '>=' ? '≥' : '≤' }} {{ c.ambang }}</td>
+                    <td><span class="kategori-chip" [attr.data-nada]="c.sesuai ? 'baik' : 'tengah'">{{ kecocokan(c.sesuai) }}</span></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="teks-redup">Level ini tanpa dimensi penentu.</td></tr>
+                }
+              </tbody>
+            </table>
+            <h3 class="sub-judul-review">Skor 20 dimensi</h3>
+            <!-- Kategori tanpa warna di layar: Rendah hanya diwarnai di Cetak PDF (D-26, D-31). -->
+            <div class="grid-dimensi-papi">
+              @for (d of s.rinci.dimensi; track d.kode) {
+                <div class="sel-dimensi-papi" [attr.title]="d.kode + ': skor ' + d.skor + ', ' + d.kategori">
+                  <b>{{ d.kode }}</b><span>{{ d.skor }}</span><small>{{ d.kategori }}</small>
+                </div>
+              }
+            </div>
+          } @else if (s.jenis === 'tidak_selesai') {
+            <p class="kalimat-kewajaran tidak-lolos">
+              Tes dihentikan karena tidak ada jawaban baru selama {{ menitPengaman() }} menit.
+              {{ s.dijawab ?? 0 }}@if (s.total !== null) { dari {{ s.total }}} nomor terjawab. Tanpa skor dan interpretasi.
+            </p>
+          } @else {
+            <p class="teks-redup">{{ teksPapi(s) }}. Tanpa skor dan interpretasi.</p>
           }
         </section>
       }
@@ -166,7 +220,20 @@ export class ReviewPeserta {
   protected readonly level = computed(() => labelLevel(this.peserta().level));
   protected readonly tanggal = computed(() => this.peserta().tanggal.map(formatTanggal).join(', '));
   protected readonly koran = computed(() => this.peserta().tes.find((t) => t.jenis_tes === 'KORAN') ?? null);
-  protected readonly kewajaran = computed(() => kalimatKewajaran(this.koran()?.hasil_rinci, this.ketentuan()));
+  protected readonly kewajaran = computed(() => {
+    const k = this.koran();
+    return kalimatKewajaran(k ? rinciKoran(k) : null, this.ketentuan());
+  });
+  protected readonly papi = computed(() => this.peserta().tes.find((t) => t.jenis_tes === 'PAPI') ?? null);
+  protected readonly skorMaks = computed(() => this.ketentuan()?.PAPI?.skor_maks ?? 9);
+  protected readonly menitPengaman = computed(() => Math.round((this.ketentuan()?.PAPI?.batas_pengaman_detik ?? 1800) / 60));
+  protected readonly kecocokan = labelKecocokan;
+  protected readonly teksPapi = teksKeadaanPapi;
+  protected readonly durasi = formatDurasi;
+
+  protected papiKeadaan(t: BarisHasil): KeadaanPapi {
+    return keadaanPapi(t, this.ketentuan());
+  }
 
   protected keterangan(t: BarisHasil): string {
     return keteranganTes(t, this.ketentuan());

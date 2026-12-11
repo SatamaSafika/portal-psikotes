@@ -1565,6 +1565,18 @@ details.templat {
   gap: 4px;
 }
 
+// Papikostik (B-08): satu chip per dimensi penentu, bertumpuk supaya muat di kolom ramping.
+.chip-kecocokan {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  .kategori-chip {
+    cursor: default;
+  }
+}
+
 .skor-chip {
   display: inline-flex;
   align-items: center;
@@ -1938,6 +1950,48 @@ details.templat {
   // Tidak lolos: oranye lembut, bukan merah (K-21).
   &.tidak-lolos {
     color: #9a4d07;
+  }
+}
+
+// Analisa Tes Gaya Kerja (Papikostik, B-08) di Review: kecocokan lalu 20 dimensi. Kategori tanpa warna (Rendah hanya di PDF).
+.analisa-gaya-kerja {
+  .sub-judul-review {
+    margin: 18px 0 8px;
+    color: var(--navy);
+    font-size: 0.95rem;
+  }
+}
+
+.grid-dimensi-papi {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+
+.sel-dimensi-papi {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--garis-halus);
+  border-radius: 8px;
+  background: #f7f9fb;
+
+  b {
+    color: var(--navy);
+    font-size: 1rem;
+  }
+
+  span {
+    justify-self: end;
+    font-weight: 700;
+  }
+
+  small {
+    grid-column: 1 / -1;
+    color: var(--teks-redup);
+    font-size: 0.72rem;
   }
 }
 

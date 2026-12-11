@@ -125,6 +125,7 @@
             @for (p of peserta(); track p.kunci; let i = $index) {
               @let catatanP = catatanUntukPerhatian(p);
               @let koran = tesUntuk(p, 'KORAN');
+              @let papi = tesUntuk(p, 'PAPI');
               <tr class="baris-hasil" [class.terbuka]="sedangTerbuka(p)"
                   [class.terpilih]="review()?.kunci === p.kunci || detail()?.kunci === p.kunci">
                 <td class="sel-buka">
@@ -183,8 +184,28 @@
                     }
                   </td>
                 }
-                <!-- Papikostik dan SJT diisi di B-08 dan B-10. -->
-                <td data-l="Papikostik"><span class="tanpa-nilai" title="Tidak diujikan" aria-label="Tidak diujikan">—</span></td>
+                <!-- Papikostik (B-08): dimensi penentu level + proporsi + Sesuai/Belum sesuai. "Belum sesuai" tidak diberi warna (D-26). SJT di B-10. -->
+                <td data-l="Papikostik">
+                  @if (papi) {
+                    @let s = keadaanPapi(papi);
+                    @if (s.jenis === 'valid') {
+                      <div class="chip-kecocokan">
+                        @for (c of s.rinci.kecocokan; track c.dimensi) {
+                          <span class="kategori-chip" [attr.data-nada]="c.sesuai ? 'baik' : 'tengah'"
+                                [attr.title]="c.dimensi + ': skor ' + c.skor + ' (' + c.proporsi_persen + '%), ' + kecocokan(c.sesuai)">
+                            {{ c.dimensi }} {{ c.proporsi_persen }}% · {{ kecocokan(c.sesuai) }}
+                          </span>
+                        } @empty {
+                          <span class="teks-redup teks-kecil">Tanpa dimensi penentu</span>
+                        }
+                      </div>
+                    } @else {
+                      <span class="teks-redup teks-kecil">{{ teksPapi(s) }}</span>
+                    }
+                  } @else {
+                    <span class="tanpa-nilai" title="Tidak diujikan" aria-label="Tidak diujikan">—</span>
+                  }
+                </td>
                 <td data-l="SJT"><span class="tanpa-nilai" title="Tidak diujikan" aria-label="Tidak diujikan">—</span></td>
                 <td data-l="Perhatian" class="g-batas">
                   @if (catatanP.length > 0) {
@@ -224,7 +245,7 @@
                               </div>
                             }
                           </dl>
-                          @if (koran.hasil_rinci; as rinci) {
+                          @if (rinciKoran(koran); as rinci) {
                             <p class="teks-kecil cek-kewajaran">
                               Cek kewajaran: <b>{{ rinci.lolos_kewajaran ? 'lolos' : 'tidak lolos' }}</b>
                             </p>
@@ -236,7 +257,7 @@
                           <h4>TIU <small>skor 1-5</small></h4>
                           <dl class="daftar-skor">
                             @for (t of p.tes; track t.ujian_id) {
-                              @if (t.jenis_tes !== 'KORAN') {
+                              @if (t.jenis_tes === 'TIU5' || t.jenis_tes === 'TIU6') {
                                 <div>
                                   <dt>{{ label[t.jenis_tes] }}</dt>
                                   <dd>
@@ -250,6 +271,24 @@
                               }
                             }
                           </dl>
+                        </section>
+                      }
+                      @if (papi) {
+                        @let s = keadaanPapi(papi);
+                        <section>
+                          <h4>Gaya kerja (Papikostik) <small>dimensi penentu {{ labelLevel(p.level) }}</small></h4>
+                          @if (s.jenis === 'valid') {
+                            <dl class="daftar-skor">
+                              @for (c of s.rinci.kecocokan; track c.dimensi) {
+                                <div>
+                                  <dt>{{ c.dimensi }}</dt>
+                                  <dd><b>{{ c.skor }}</b> ({{ c.proporsi_persen }}%)&ngsp;<span class="kategori-chip" [attr.data-nada]="c.sesuai ? 'baik' : 'tengah'">{{ kecocokan(c.sesuai) }}</span></dd>
+                                </div>
+                              }
+                            </dl>
+                          } @else {
+                            <p class="teks-redup teks-kecil">{{ teksPapi(s) }}</p>
+                          }
                         </section>
                       }
                       <section class="catatan-perhatian">
@@ -273,7 +312,9 @@
           </tbody>
         </table>
         <app-catatan class="catatan-bawah">
-          Satu baris per peserta per sesi, hanya tes yang selesai. Kraepelin = skor Ketahanan · Kualitas · Ketelitian · Kestabilan (1 sampai 5);
+          Satu baris per peserta per sesi, hanya tes yang selesai (Papikostik yang dihentikan batas pengaman tampil "Tidak selesai", tanpa skor).
+          Kraepelin = skor Ketahanan · Kualitas · Ketelitian · Kestabilan (1 sampai 5);
+          Papikostik = dimensi penentu level dengan proporsi skor/9 dan Sesuai/Belum sesuai;
           "–" berarti belum dihitung ulang atau tidak dapat dihitung, "—" berarti tidak diujikan. Kategori lengkap, interpretasi, dan
           highlight ada di Review, Cetak PDF, dan Ekspor Excel.
           Peserta serentak digabung menurut nama dalam sesi yang sama; nama sama untuk tes yang sama tidak digabung dan ditandai.
@@ -298,6 +339,22 @@
         }
       </div>
       @if (detailTes(); as h) {
+        @if (h.jenis_tes === 'PAPI') {
+          <!-- Papikostik (B-08): kode dimensi pernyataan yang dipilih per nomor, tanpa benar/salah dan tanpa teks pernyataan. -->
+          @if (h.status === 'TIDAK_SELESAI') {
+            <p class="teks-redup">Tes ini tidak selesai (dihentikan batas pengaman), jadi detail jawaban tidak ditampilkan. Jawaban yang tersimpan tetap ada di server.</p>
+          } @else {
+            <div class="ringkas-jawaban">
+              <strong>Dijawab {{ ringkasPapi().dijawab }} dari {{ ringkasPapi().total }}</strong>
+              <app-catatan>Tiap kotak berisi kode dimensi pernyataan yang dipilih peserta (pilihan A/B di keterangan). Papikostik tanpa benar/salah.</app-catatan>
+            </div>
+            <div class="grid-jawaban">
+              @for (j of jawaban(); track j.nomor) {
+                <span class="sel-jawaban" [attr.title]="j.jawaban ? 'Pilihan ' + j.jawaban : 'Kosong'"><small>{{ j.nomor }}</small>{{ j.dimensi ?? '–' }}</span>
+              }
+            </div>
+          }
+        } @else {
         <div class="ringkas-jawaban">
           <strong>Benar {{ ringkasJawaban().benar }}, salah {{ ringkasJawaban().salah }}, kosong {{ ringkasJawaban().kosong }}</strong>
           <app-catatan>
@@ -309,7 +366,7 @@
         <div class="grid-jawaban">
           @for (j of jawabanTampil(); track j.nomor) {
             <span class="sel-jawaban" [class.benar]="j.benar === true" [class.salah]="j.benar === false"
-                  [attr.title]="j.waktu_ms !== null ? 'detik ' + (j.waktu_ms / 1000).toFixed(1) : null">
+                  [attr.title]="j.waktu_ms != null ? 'detik ' + (j.waktu_ms / 1000).toFixed(1) : null">
               <small>{{ j.nomor }}</small>{{ j.jawaban ?? '–' }}
             </span>
           }
@@ -321,6 +378,7 @@
             Dikerjakan = benar + salah pada interval tersebut. Interval 1 = detik 0 sampai kurang dari {{ intervalDetik() }} sejak tes dimulai.
             Peserta tidak melihat data ini. Interpretasi grafik oleh HC.
           </app-catatan>
+        }
         }
       }
     </div>
