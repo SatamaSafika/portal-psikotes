@@ -1,7 +1,7 @@
 import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Avatar } from '../bersama/avatar';
 import { Catatan } from '../bersama/catatan';
-import { pesanGalat } from '../core/api.service';
+import { kodeGalat, pesanGalat } from '../core/api.service';
 import { Ikon } from '../core/ikon';
 import { DAFTAR_TES, LABEL_TES, type JenisTes } from '../core/model';
 import {
@@ -13,6 +13,7 @@ import {
   labelKecocokan,
   labelLevel,
   nadaSkor,
+  perluNormaPapi,
   rinciKoran,
   ringkasPerhatian,
   teksKeadaanPapi,
@@ -22,7 +23,7 @@ import {
   type NadaSkor,
 } from './admin-alat';
 import { ApiAdmin } from './admin-api.service';
-import type { BarisHasil, JawabanNomor, KetentuanTes, PesertaHasil, SesiRingkas } from './admin-model';
+import type { BarisHasil, JawabanNomor, KetentuanTes, NormaPapi, PesertaHasil, SesiRingkas } from './admin-model';
 import { GrafikInterval } from './grafik-interval';
 import { lembarLaporan } from './laporan-excel';
 import { LaporanPeserta } from './laporan-peserta';
@@ -192,9 +193,45 @@ export class AdminHasil implements OnInit {
   protected readonly pratinjau = computed(() => this.peserta().find((p) => p.kunci === this.pratinjauKunci()) ?? null);
 
   /** Ikon Cetak di baris tabel dan tombol Cetak PDF di Review membuka pratinjau (prototipe v54). */
-  protected bukaPratinjau(p: PesertaHasil): void {
-    this.pratinjauKunci.set(p.kunci);
-    this.keAtas();
+  protected async bukaPratinjau(p: PesertaHasil): Promise<void> {
+    await this.denganNorma([p], () => {
+      this.pratinjauKunci.set(p.kunci);
+      this.keAtas();
+    });
+  }
+
+  // ----- Norma Papikostik untuk Cetak PDF dan Ekspor Excel (B-08 commit 3) -----
+
+  /** Norma bank aktif; dimuat sekali saat pertama dibutuhkan. Hanya dirender di PDF/Excel, tidak di layar. */
+  protected readonly normaPapi = signal<NormaPapi | null>(null);
+  /** Galat memuat norma: laporan berisi Papikostik ditolak, bukan dicetak tanpa interpretasi diam-diam. */
+  protected readonly galatLaporan = signal('');
+  private normaDimuat: Promise<NormaPapi> | null = null;
+
+  /**
+   * Menjalankan `lanjut` bila laporan boleh dibuat: tidak ada Papikostik valid di daftar, atau norma sudah ada.
+   * Tanpa Papikostik valid tidak ada permintaan ke server (alur Operator tetap sama dan langsung).
+   */
+  private async denganNorma(daftar: PesertaHasil[], lanjut: () => void): Promise<void> {
+    if (!perluNormaPapi(daftar) || this.normaPapi()) {
+      this.galatLaporan.set('');
+      lanjut();
+      return;
+    }
+    try {
+      // Klik ganda saat memuat memakai permintaan yang sama.
+      this.normaDimuat ??= this.api.normaPapi();
+      this.normaPapi.set(await this.normaDimuat);
+      this.galatLaporan.set('');
+      lanjut();
+    } catch (galat) {
+      this.normaDimuat = null;
+      this.galatLaporan.set(
+        kodeGalat(galat) === 'NORMA_TIDAK_TERSEDIA'
+          ? 'Norma Papikostik belum tersedia di server, jadi laporan yang memuat Papikostik belum dapat dicetak atau diekspor. Hubungi pengelola sistem.'
+          : `Norma Papikostik gagal dimuat, laporan belum dicetak atau diekspor. ${pesanGalat(galat)}`,
+      );
+    }
   }
 
   /** Kembali ke laporan: ke Review bila dibuka dari Review, selain itu ke tabel. */
@@ -326,9 +363,11 @@ export class AdminHasil implements OnInit {
   }
 
   /** Dialog cetak browser setelah laporan dirender; pilih "Simpan sebagai PDF" untuk berkas PDF. Satu peserta per halaman. */
-  protected cetak(daftar: PesertaHasil[]): void {
-    this.cetakan.set(daftar);
-    afterNextRender({ read: () => window.print() }, { injector: this.injector });
+  protected async cetak(daftar: PesertaHasil[]): Promise<void> {
+    await this.denganNorma(daftar, () => {
+      this.cetakan.set(daftar);
+      afterNextRender({ read: () => window.print() }, { injector: this.injector });
+    });
   }
 
   protected async bukaDetail(p: PesertaHasil): Promise<void> {
@@ -358,19 +397,26 @@ export class AdminHasil implements OnInit {
   }
 
   /** Excel .xlsx sesuai filter aktif: rekap per peserta, detail per jenis tes, dan keterangan ekspor. */
-  protected eksporExcel(): void {
-    const sekarang = new Date();
-    const dua = (n: number): string => String(n).padStart(2, '0');
-    const tgl = `${sekarang.getFullYear()}-${dua(sekarang.getMonth() + 1)}-${dua(sekarang.getDate())}`;
-    const waktu = `${tgl} ${dua(sekarang.getHours())}:${dua(sekarang.getMinutes())}:${dua(sekarang.getSeconds())}`;
-    const sesi = this.daftarSesi().find((s) => String(s.id) === this.sesi());
-    const lembar = lembarLaporan(this.peserta(), {
-      waktu,
-      jenis: this.jenis(),
-      sesi: sesi ? `${sesi.nama_sesi} (${sesi.tanggal})` : '',
-      tanggal: this.tanggal(),
-      cari: this.cari(),
+  protected async eksporExcel(): Promise<void> {
+    const peserta = this.peserta();
+    await this.denganNorma(peserta, () => {
+      const sekarang = new Date();
+      const dua = (n: number): string => String(n).padStart(2, '0');
+      const tgl = `${sekarang.getFullYear()}-${dua(sekarang.getMonth() + 1)}-${dua(sekarang.getDate())}`;
+      const waktu = `${tgl} ${dua(sekarang.getHours())}:${dua(sekarang.getMinutes())}:${dua(sekarang.getSeconds())}`;
+      const sesi = this.daftarSesi().find((s) => String(s.id) === this.sesi());
+      const lembar = lembarLaporan(
+        peserta,
+        {
+          waktu,
+          jenis: this.jenis(),
+          sesi: sesi ? `${sesi.nama_sesi} (${sesi.tanggal})` : '',
+          tanggal: this.tanggal(),
+          cari: this.cari(),
+        },
+        { norma: this.normaPapi(), ketentuan: this.ketentuan() },
+      );
+      unduhXlsx(`laporan-psikotes-${tgl}.xlsx`, buatXlsx(lembar));
     });
-    unduhXlsx(`laporan-psikotes-${tgl}.xlsx`, buatXlsx(lembar));
   }
 }

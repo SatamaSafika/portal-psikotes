@@ -1,8 +1,27 @@
 // Isi workbook laporan hasil (Excel .xlsx): rekap per peserta, detail per jenis tes, dan keterangan ekspor.
 // Data sama dengan yang tampil di halaman Hasil dan laporan (sudah mengikuti filter aktif). Tanpa kunci jawaban.
 import { DAFTAR_TES, LABEL_TES, type JenisTes } from '../core/model';
-import { LABEL_STATUS, type BarisHasil, type PesertaHasil } from './admin-model';
+import {
+  TEKS_NORMA_HILANG,
+  dimensiPapiLaporan,
+  kecocokanPapiLaporan,
+  keadaanPapi,
+  labelKecocokan,
+  labelLevel,
+  teksKeadaanPapi,
+  teksKetentuanPapi,
+} from './admin-alat';
+import { LABEL_STATUS, type BarisHasil, type KetentuanTes, type NormaPapi, type PesertaHasil } from './admin-model';
 import type { Kolom, Lembar, Nilai } from './xlsx';
+
+/**
+ * Bahan lembar Papikostik (B-08 commit 3). Norma wajib dimuat halaman Hasil bila ada Papikostik valid (ekspor ditolak
+ * bila gagal); null di sini hanya terjadi tanpa Papikostik valid, dan sel teks lalu bertuliskan "Teks norma tidak tersedia".
+ */
+export interface BahanPapi {
+  norma: NormaPapi | null;
+  ketentuan: KetentuanTes | null;
+}
 
 export interface KeteranganEkspor {
   /** "2026-11-09 14:30:00" waktu ekspor (jam komputer admin). */
@@ -26,7 +45,7 @@ function catatan(p: PesertaHasil): string {
   return c.join('; ');
 }
 
-function lembarRekap(peserta: PesertaHasil[]): Lembar {
+function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
   const kolom: Kolom[] = [
     { judul: 'Nama' },
     { judul: 'Email' },
@@ -44,6 +63,7 @@ function lembarRekap(peserta: PesertaHasil[]): Lembar {
     { judul: 'Koran N', jenis: 'angka' },
     { judul: 'Koran Kategori' },
     { judul: 'Koran Skor akhir', jenis: 'angka' },
+    { judul: 'Papikostik Kecocokan' },
     { judul: 'Persetujuan', jenis: 'tanggal-jam' },
     { judul: 'Catatan' },
   ];
@@ -51,6 +71,7 @@ function lembarRekap(peserta: PesertaHasil[]): Lembar {
     const t5 = tes(p, 'TIU5');
     const t6 = tes(p, 'TIU6');
     const k = tes(p, 'KORAN');
+    const pp = tes(p, 'PAPI');
     const setuju = p.tes.map((t) => t.persetujuan_pada).filter((x): x is string => !!x).sort()[0] ?? null;
     return [
       p.nama,
@@ -69,6 +90,7 @@ function lembarRekap(peserta: PesertaHasil[]): Lembar {
       k?.n_koran,
       k?.kategori,
       k?.skor_akhir,
+      pp ? teksKeadaanPapi(keadaanPapi(pp, papi.ketentuan)) : undefined,
       setuju,
       catatan(p),
     ];
@@ -119,6 +141,80 @@ function lembarTes(jenis: JenisTes, peserta: PesertaHasil[]): Lembar {
   return { nama: LABEL_TES[jenis].replace(' / ', ' - '), kolom, baris };
 }
 
+/**
+ * Lembar Papikostik (B-08, D-31): satu baris per dimensi untuk hasil valid (20 baris per peserta) supaya mudah difilter
+ * dan diurutkan di Excel; satu baris keadaan untuk Tidak selesai, Belum dihitung, atau Hasil tidak valid. Kolom Ekstrem
+ * dan Interpretasi hanya ada di sini dan di PDF, tidak di layar.
+ */
+function lembarPapi(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
+  const kolom: Kolom[] = [
+    { judul: 'Nama' },
+    { judul: 'Email' },
+    { judul: 'Sesi' },
+    { judul: 'Mode' },
+    { judul: 'Tanggal tes', jenis: 'tanggal' },
+    { judul: 'Level' },
+    { judul: 'Status' },
+    { judul: 'Selesai pada', jenis: 'tanggal-jam' },
+    { judul: 'Keadaan hasil' },
+    { judul: 'Durasi (detik)', jenis: 'angka' },
+    { judul: 'Anjuran (detik)', jenis: 'angka' },
+    { judul: 'Kelebihan (detik)', jenis: 'angka' },
+    { judul: 'Kode' },
+    { judul: 'Dimensi' },
+    { judul: 'Skor', jenis: 'angka' },
+    { judul: 'Kategori' },
+    { judul: 'Ekstrem' },
+    { judul: 'Interpretasi' },
+    { judul: 'Kesimpulan' },
+    { judul: 'Penentu level' },
+    { judul: 'Ketentuan' },
+    { judul: 'Proporsi (%)', jenis: 'angka' },
+    { judul: 'Kecocokan' },
+  ];
+  const baris = peserta.flatMap((p) =>
+    p.tes
+      .filter((t) => t.jenis_tes === 'PAPI')
+      .flatMap((t): Nilai[][] => {
+        const s = keadaanPapi(t, papi.ketentuan);
+        const awal: Nilai[] = [
+          p.nama,
+          t.email,
+          t.nama_sesi,
+          mode(t),
+          t.tanggal,
+          labelLevel(t.level ?? p.level),
+          LABEL_STATUS[t.status] ?? t.status,
+          t.selesai_pada,
+        ];
+        if (s.jenis !== 'valid') return [[...awal, teksKeadaanPapi(s)]];
+        const r = s.rinci;
+        const durasi: Nilai[] = [r.durasi_detik, r.anjuran_detik, r.kelebihan_detik];
+        const penentu = new Map(kecocokanPapiLaporan(r, t.level ?? p.level, papi.norma).map((c) => [c.dimensi, c]));
+        return dimensiPapiLaporan(r, papi.norma).map((d): Nilai[] => {
+          const c = penentu.get(d.kode);
+          return [
+            ...awal,
+            'Valid',
+            ...durasi,
+            d.kode,
+            d.nama ?? TEKS_NORMA_HILANG,
+            d.skor,
+            d.kategori,
+            d.ekstrem ? 'Ya' : '',
+            d.interpretasi ?? TEKS_NORMA_HILANG,
+            d.kesimpulan ?? TEKS_NORMA_HILANG,
+            c ? 'Ya' : '',
+            c ? teksKetentuanPapi(c) : '',
+            c?.proporsi_persen,
+            c ? labelKecocokan(c.sesuai) : '',
+          ];
+        });
+      }),
+  );
+  return { nama: LABEL_TES.PAPI, kolom, baris };
+}
+
 function lembarKeterangan(peserta: PesertaHasil[], k: KeteranganEkspor): Lembar {
   return {
     nama: 'Keterangan',
@@ -130,8 +226,13 @@ function lembarKeterangan(peserta: PesertaHasil[], k: KeteranganEkspor): Lembar 
       ['Filter tanggal tes', k.tanggal || 'Semua tanggal'],
       ['Filter nama', k.cari?.trim() || 'Semua nama'],
       ['Jumlah peserta', peserta.length],
-      ['Isi', 'Hanya tes yang sudah selesai. Satu baris rekap per peserta per sesi.'],
+      ['Isi', 'Tes yang sudah selesai, ditambah Papikostik yang dihentikan (Tidak selesai, tanpa skor). Satu baris rekap per peserta per sesi.'],
       ['Skoring', 'Kategori dan skor akhir mengikuti aturan skoring yang dikonfirmasi HC. Koran: N = benar / 22, dibulatkan.'],
+      [
+        'Papikostik',
+        'Satu baris per dimensi. Kecocokan dinilai per dimensi penentu level peserta; tidak ada kesimpulan keseluruhan. ' +
+          'Ekstrem = skor sangat rendah atau sangat tinggi, bahan wawancara. Proporsi = skor dibanding skor maksimal, hanya keterangan.',
+      ],
       ['Kerahasiaan', 'Dokumen internal HC. Berisi data pribadi peserta; data dihapus dari sistem 4 bulan setelah tanggal tes.'],
     ],
   };
@@ -141,7 +242,15 @@ function lembarKeterangan(peserta: PesertaHasil[], k: KeteranganEkspor): Lembar 
  * Lembar-lembar workbook. Rekap memuat semua tes peserta yang lolos filter; lembar detail hanya untuk jenis tes
  * yang dipilih (atau semua jenis yang punya data bila filter jenis kosong).
  */
-export function lembarLaporan(peserta: PesertaHasil[], k: KeteranganEkspor): Lembar[] {
+export function lembarLaporan(
+  peserta: PesertaHasil[],
+  k: KeteranganEkspor,
+  papi: BahanPapi = { norma: null, ketentuan: null },
+): Lembar[] {
   const jenis = DAFTAR_TES.filter((j) => (k.jenis ? j === k.jenis : peserta.some((p) => tes(p, j))));
-  return [lembarRekap(peserta), ...jenis.map((j) => lembarTes(j, peserta)), lembarKeterangan(peserta, k)];
+  return [
+    lembarRekap(peserta, papi),
+    ...jenis.map((j) => (j === 'PAPI' ? lembarPapi(peserta, papi) : lembarTes(j, peserta))),
+    lembarKeterangan(peserta, k),
+  ];
 }

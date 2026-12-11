@@ -167,6 +167,56 @@ app-laporan-peserta {
   }
 }
 
+// ---------- Papikostik (B-08): Analisa Tes Gaya Kerja dan Analisis Kecocokan ----------
+
+// Tabel 20 dimensi berteks panjang bisa melebihi satu halaman: bagian boleh terpotong, satu baris tidak.
+.laporan-papi {
+  break-inside: auto;
+
+  tr {
+    break-inside: avoid;
+  }
+}
+
+.laporan-tabel {
+  td.kol-teks {
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th.kol-kategori {
+    width: 74px;
+  }
+}
+
+.tabel-papi {
+  font-size: 11.5px;
+
+  th:first-child {
+    width: 120px;
+  }
+}
+
+.tabel-durasi {
+  margin-top: 10px;
+
+  th {
+    width: auto;
+  }
+}
+
+.definisi-penentu {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #333;
+}
+
+.laporan-keterangan {
+  margin: 0 0 10px;
+  text-align: center;
+  color: #555;
+}
+
 .legenda-cetak {
   display: flex;
   flex-wrap: wrap;

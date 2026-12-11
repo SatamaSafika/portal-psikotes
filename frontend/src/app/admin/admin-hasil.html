@@ -9,6 +9,10 @@
   @if (galat()) {
     <div class="kotak-galat" role="alert">{{ galat() }}</div>
   }
+  @if (galatLaporan()) {
+    <!-- B-08 commit 3: norma Papikostik gagal dimuat, Cetak PDF / Ekspor Excel ditolak. -->
+    <div class="kotak-galat" role="alert">{{ galatLaporan() }}</div>
+  }
 
   @if (layar() === 'tabel') {
   <div class="kepala-halaman">
@@ -396,7 +400,8 @@
         <app-ikon nama="info" />
         <span>Pratinjau PDF mengikuti template laporan HC. Hanya PDF dan Excel yang memuat interpretasi, kesimpulan, dan deskripsi. Ekspor Excel memuat kolom yang sama dalam satu baris per peserta.</span>
       </p>
-      <app-laporan-peserta class="kertas" [peserta]="p" [intervalDetik]="intervalDetik()" [catatan]="catatanUntuk(p)" />
+      <app-laporan-peserta class="kertas" [peserta]="p" [intervalDetik]="intervalDetik()" [catatan]="catatanUntuk(p)"
+                         [norma]="normaPapi()" [ketentuan]="ketentuan()" />
     </div>
   } @else if (review(); as p) {
     <app-review-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [ketentuan]="ketentuan()" [catatan]="catatanUntuk(p)"
@@ -409,6 +414,7 @@
 <!-- Hanya tampil saat mencetak. Satu peserta per halaman. -->
 <div class="area-cetak">
   @for (p of cetakan(); track p.kunci) {
-    <app-laporan-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [catatan]="catatanUntuk(p)" />
+    <app-laporan-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [catatan]="catatanUntuk(p)"
+                         [norma]="normaPapi()" [ketentuan]="ketentuan()" />
   }
 </div>

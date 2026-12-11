@@ -7,7 +7,9 @@ import type {
   HasilRinciPapi,
   Interval,
   JadwalHariIni,
+  KecocokanPapi,
   KetentuanTes,
+  NormaPapi,
   PesertaHasil,
   StatusJadwal,
 } from './admin-model';
@@ -326,6 +328,62 @@ export function teksKeadaanPapi(s: KeadaanPapi): string {
   if (s.jenis === 'tidak_valid') return `Hasil tidak valid: ${s.alasan} (${s.dijawab}/${s.total})`;
   return s.rinci.kecocokan.map((c) => `${c.dimensi} ${labelKecocokan(c.sesuai)}`).join(' · ') || 'Tanpa dimensi penentu';
 }
+
+// ---------- Papikostik di Cetak PDF dan Ekspor Excel (B-08 commit 3) ----------
+
+/** Satu dimensi untuk laporan: skor dan kategori dari server, nama dan teks dari norma. Teks null = tidak ada di norma. */
+export interface BarisDimensiPapi {
+  kode: string;
+  nama: string | null;
+  skor: number;
+  kategori: string;
+  ekstrem: boolean;
+  interpretasi: string | null;
+  kesimpulan: string | null;
+}
+
+/** Satu dimensi penentu untuk laporan: nama dan definisi dari norma level peserta. */
+export interface BarisKecocokanPapi extends KecocokanPapi {
+  nama: string | null;
+  definisi: string | null;
+}
+
+/** Teks pengganti di PDF/Excel bila norma tidak memuat teks yang dicari (tidak dikarang, tidak dikosongkan diam-diam). */
+export const TEKS_NORMA_HILANG = 'Teks norma tidak tersedia';
+
+const KATEGORI_NORMA = ['Tinggi', 'Sedang', 'Rendah'] as const;
+const kategoriNorma = (k: string): k is (typeof KATEGORI_NORMA)[number] => (KATEGORI_NORMA as readonly string[]).includes(k);
+
+/** Dimensi urut laporan (urutan dari server, sama dengan norma) dilengkapi nama, interpretasi, dan kesimpulan. */
+export function dimensiPapiLaporan(r: HasilRinciPapi, norma: NormaPapi | null): BarisDimensiPapi[] {
+  return r.dimensi.map((d) => {
+    const n = norma?.dimensi.find((x) => x.kode === d.kode);
+    const teks = n && kategoriNorma(d.kategori) ? n[d.kategori] : null;
+    return {
+      kode: d.kode,
+      nama: n?.nama ?? null,
+      skor: d.skor,
+      kategori: d.kategori,
+      ekstrem: d.ekstrem,
+      interpretasi: teks?.interpretasi ?? null,
+      kesimpulan: teks?.kesimpulan ?? null,
+    };
+  });
+}
+
+/** Kecocokan dimensi penentu dilengkapi nama dan definisi dari norma level peserta. */
+export function kecocokanPapiLaporan(r: HasilRinciPapi, level: string, norma: NormaPapi | null): BarisKecocokanPapi[] {
+  const def = norma?.definisi_penentu[level];
+  return r.kecocokan.map((c) => ({ ...c, nama: def?.[c.dimensi]?.nama ?? null, definisi: def?.[c.dimensi]?.definisi ?? null }));
+}
+
+/** Ada Papikostik valid di daftar ini, jadi norma wajib dimuat sebelum Cetak PDF atau Ekspor Excel. */
+export function perluNormaPapi(peserta: PesertaHasil[]): boolean {
+  return peserta.some((p) => p.tes.some((t) => rinciPapi(t)?.valid === true));
+}
+
+/** Ketentuan satu dimensi penentu: "skor ≥ 5" / "skor ≤ 4". */
+export const teksKetentuanPapi = (c: KecocokanPapi): string => `skor ${c.arah === '>=' ? '≥' : '≤'} ${c.ambang}`;
 
 /** Skor Koran di Review: "(2, 4, 4, 5)" urut Ketahanan, Kualitas, Ketelitian, Kestabilan; "–" bila tidak ada. */
 export function tupelSkorKoran(t: BarisHasil): string {

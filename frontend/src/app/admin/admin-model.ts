@@ -286,6 +286,25 @@ export interface HasilRinciPapi {
   kelebihan_detik: number | null;
 }
 
+/** Teks interpretasi satu kategori dimensi Papikostik. */
+export interface TeksNormaPapi {
+  interpretasi: string;
+  kesimpulan: string;
+}
+
+/**
+ * Norma Papikostik dari GET /api/admin/papikostik/norma (B-08 commit 3): nama dimensi, interpretasi per kategori,
+ * definisi dimensi penentu per level. RAHASIA: hanya dirender di Cetak PDF dan Ekspor Excel, tidak di layar.
+ */
+export interface NormaPapi {
+  bank_versi: string;
+  versi: string;
+  /** Urutan laporan (G sampai W). */
+  dimensi: ({ kode: string; nama: string } & Record<'Tinggi' | 'Sedang' | 'Rendah', TeksNormaPapi>)[];
+  /** Per kode level, per kode dimensi penentu. */
+  definisi_penentu: Record<string, Record<string, { nama: string; definisi: string }>>;
+}
+
 /** Satu aspek Kraepelin. null = tidak dapat dihitung (K-29), ditampilkan "–". */
 export interface NilaiAspek {
   nilai: number | null;

@@ -11,6 +11,7 @@ import type {
   JawabanNomor,
   KetentuanTes,
   ModeSesi,
+  NormaPapi,
   PesertaKelompok,
   PilihanLevel,
   Ringkasan,
@@ -116,6 +117,10 @@ export class ApiAdmin {
   }
   jawabanUjian(ujianId: number): Promise<{ jenis_tes: JenisTes; jawaban: JawabanNomor[] }> {
     return this.get(`/ujian/${ujianId}/jawaban`);
+  }
+  /** Norma Papikostik bank aktif, hanya untuk Cetak PDF dan Ekspor Excel. 503 NORMA_TIDAK_TERSEDIA bila belum dipasang. */
+  normaPapi(): Promise<NormaPapi> {
+    return this.get('/papikostik/norma');
   }
   /** Simpan catatan HC ke semua tes satu Laporan Peserta. Teks kosong menghapus catatan. */
   simpanCatatan(ujianId: number[], catatan: string): Promise<CatatanHc> {
