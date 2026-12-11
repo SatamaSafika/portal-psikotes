@@ -433,6 +433,36 @@ a.ubin-tes:active {
 
   li {
     margin-bottom: 6px;
+    text-align: justify;
+  }
+
+  // Kotak gulir isi persetujuan (prototipe v54 layar 03): putih, maksimal 360 px, bisa difokus dan digulir keyboard.
+  .gulir-persetujuan {
+    max-height: 360px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+    padding: 16px 18px;
+    background: #fff;
+    border: 1px solid var(--garis-halus);
+    border-radius: 10px;
+
+    &:focus-visible {
+      outline: 2px solid var(--navy);
+      outline-offset: 2px;
+    }
+
+    > :last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .judul-bagian-persetujuan {
+    margin: 4px 0 8px;
+    color: var(--navy);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
   }
 
   .wajib {

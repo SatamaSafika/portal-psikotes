@@ -6,15 +6,25 @@ import type { DataLatihan, DataSoalPapi, DataSoalSjt, HasilPeriksa, IdentitasTes
 
 const DASAR = '/api/peserta';
 
-/** Teks persetujuan peserta dari server (config/persetujuan.json). */
+/** Satu bagian Informed Consent: judul, pembuka (opsional), butir bernomor, penutup (opsional). */
+export interface BagianPersetujuan {
+  judul: string;
+  pembuka?: string;
+  butir: string[];
+  penutup?: string;
+}
+
+/** Teks persetujuan peserta dari server (config/persetujuan.json, berbagian sejak B-16). */
 export interface Persetujuan {
   versi: string;
   judul: string;
-  pembuka: string;
-  butir: string[];
+  bagian: BagianPersetujuan[];
+  /** Kalimat di atas pilihan Saya Setuju / Saya Tidak Setuju, di luar kotak gulir. */
   penutup: string;
   label_setuju: string;
   label_tidak_setuju: string;
+  /** Pesan bila peserta memilih Saya Tidak Setuju. */
+  teks_tidak_setuju: string;
 }
 
 /** Server mewajibkan setuju = true dan versi teks yang ditampilkan. */
@@ -41,13 +51,13 @@ export class ApiPeserta {
     return firstValueFrom(this.http.post<{ mode: 'INDIVIDU' | 'KELOMPOK'; persetujuan: Persetujuan }>(`${DASAR}/token`, { token, tes }));
   }
 
-  /** Langkah 2 individu: token, email, nama, dan persetujuan. */
-  masuk(data: { email: string; token: string; tes: string; nama: string } & DataSetuju): Promise<IdentitasTes> {
+  /** Langkah 2 individu: token, email, nama, departemen (B-16), dan persetujuan. */
+  masuk(data: { email: string; token: string; tes: string; nama: string; departemen: string } & DataSetuju): Promise<IdentitasTes> {
     return firstValueFrom(this.http.post<IdentitasTes>(`${DASAR}/masuk`, data));
   }
 
   /** Langkah 2 kelompok: token, nama, email, dan persetujuan (klaim kuota di server). */
-  masukKelompok(data: { token: string; tes: string; nama: string; email: string } & DataSetuju): Promise<IdentitasTes> {
+  masukKelompok(data: { token: string; tes: string; nama: string; email: string; departemen: string } & DataSetuju): Promise<IdentitasTes> {
     return firstValueFrom(this.http.post<IdentitasTes>(`${DASAR}/masuk-kelompok`, data));
   }
 
