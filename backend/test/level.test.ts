@@ -23,8 +23,8 @@ import { tesTersedia } from '../src/modules/token/sesi.service.js';
 import { DAFTAR_TES, validasiSesi, validasiSesiKelompok } from '../src/modules/token/sesi.validasi.js';
 
 /** Tersedia bila bank aktif belum memuat Papikostik, dan bila sudah (B-07). Objek papi dummy, isinya tidak dipakai. */
-const TANPA_PAPI = tesTersedia({ papi: null });
-const DENGAN_PAPI = tesTersedia({ papi: { versi: 'v1', instruksi: 'x', soal: [] } });
+const TANPA_PAPI = tesTersedia({ papi: null, sjt: null });
+const DENGAN_PAPI = tesTersedia({ papi: { versi: 'v1', instruksi: 'x', soal: [] }, sjt: null });
 
 const K = muatTes();
 
@@ -97,11 +97,9 @@ test('validasi sesi: level bawaan Operator, level tak dikenal ditolak, SJT belum
   assert.equal(validasiSesi(dasar).sesi!.level, 'OPERATOR');
   assert.equal(validasiSesi({ ...dasar, level: 'FOREMAN' }).sesi!.level, 'FOREMAN');
   assert.match(validasiSesi({ ...dasar, level: 'DIREKTUR' }).galat.join(), /level harus salah satu/);
-  // PAPI didukung kode (B-07); ketersediaan menurut bank dan paket level dicek periksaPaketSesi.
+  // PAPI dan SJT didukung kode (B-07, B-09); ketersediaan menurut bank dan paket level dicek periksaPaketSesi.
   assert.deepEqual(validasiSesi({ ...dasar, jadwal: [{ ...dasar.jadwal[0], tes: 'PAPI' }] }).galat, []);
-  const sjt = validasiSesi({ ...dasar, jadwal: [{ ...dasar.jadwal[0], tes: 'SJT' }] });
-  assert.equal(sjt.sesi, null);
-  assert.match(sjt.galat.join(), /tes SJT belum tersedia/);
+  assert.deepEqual(validasiSesi({ ...dasar, jadwal: [{ ...dasar.jadwal[0], tes: 'SJT' }] }).galat, []);
 
   const kelompok = { nama_sesi: 'Uji', kuota: 10, email_penerima: 'pic@contoh.test', jadwal: dasar.jadwal };
   assert.equal(validasiSesiKelompok(kelompok).sesi!.level, 'OPERATOR');
@@ -114,7 +112,7 @@ test('tes yang tersedia di aplikasi mengikuti urutan baku tes.json', () => {
   assert.deepEqual(DAFTAR_TES, urutkanTes(K, DAFTAR_TES));
 });
 
-test('pilihan level form HC: enam level, paket urut baku, PAPI tersedia hanya bila bank memuatnya, SJT belum', () => {
+test('pilihan level form HC: enam level, paket urut baku, PAPI dan SJT tersedia hanya bila bank memuatnya', () => {
   const p = pilihanLevelAdmin(K, TANPA_PAPI);
   assert.deepEqual(p.urutan, ['KORAN', 'TIU5', 'TIU6', 'PAPI', 'SJT']);
   assert.deepEqual(p.tersedia, ['KORAN', 'TIU5', 'TIU6']);

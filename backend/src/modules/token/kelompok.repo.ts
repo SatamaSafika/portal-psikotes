@@ -289,7 +289,7 @@ export async function klaimKelompok(
        INSERT INTO dbo.HCIS_Psikotes_Ujian
          (NamaSesi, JenisTes, Tanggal, WaktuBuka, WaktuTutup, BankVersi, Email, Nama, TokenHash, Status,
           BerlakuSampai, SesiId, KelompokId, SesiPesertaHash, SesiPesertaAktif, PersetujuanPada, PersetujuanVersi, Level)
-       OUTPUT inserted.Id AS id, inserted.JenisTes AS jenis_tes
+       OUTPUT inserted.Id AS id, inserted.JenisTes AS jenis_tes, inserted.Level AS level
        SELECT s.NamaSesi, k.JenisTes, k.Tanggal, k.WaktuBuka, k.WaktuTutup, s.BankVersi, @email, @nama, NULL, 'BERJALAN',
               ${TUTUP_K}, s.Id, k.Id, @sesiHash, SYSDATETIME(), SYSDATETIME(), @versi, s.Level
          FROM dbo.HCIS_Psikotes_Kelompok k

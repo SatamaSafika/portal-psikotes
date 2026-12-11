@@ -27,7 +27,7 @@ export async function buatSesiKelompok(
 ): Promise<{ sesi_id: number; token: TokenKelompokBaru[]; email: Undangan }> {
   periksaPaketSesi(sesi.level, sesi.jadwal);
   const bankVersi = muatTes().bank_aktif;
-  periksaPaketSesi(sesi.level, sesi.jadwal, tesTersedia(await muatBank(bankVersi)));
+  periksaPaketSesi(sesi.level, sesi.jadwal, tesTersedia(await muatBank(bankVersi), sesi.level));
   const tpl = template ?? templateBawaan('KELOMPOK');
   const token = sesi.jadwal.map((jadwal) => ({ jadwal, token: buatTokenKelompok() }));
 

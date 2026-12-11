@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FOLDER_CONFIG } from './jalur.js';
-import { validasiKonfigurasiLevel, type KodeTes, type KonfigurasiLevel, type Level } from '../modules/level/level.js';
+import { adalahLevel, validasiKonfigurasiLevel, type KodeTes, type KonfigurasiLevel, type Level } from '../modules/level/level.js';
 
 export interface KonfigurasiTes {
   versi: string;
@@ -26,10 +26,70 @@ export interface KonfigurasiTes {
       /** B-07 lanjutan (D-27): detik tanpa jawaban baru sebelum ujian dihentikan sebagai TIDAK_SELESAI. */
       batas_pengaman_detik: number;
     };
+    /**
+     * SJT (B-09, D-32): susunan saja. Bobot pilihan tidak di sini (aturan keras 1), hanya di bank/<versi>/sjt.json.
+     * kompetensi = urutan baku kode kompetensi; distribusi = jumlah soal per kompetensi per level.
+     */
+    SJT: {
+      jumlah_pilihan: number;
+      kompetensi: string[];
+      distribusi: Partial<Record<Level, Record<string, number>>>;
+    };
   };
 }
 
-const KOLOM: { [T in keyof KonfigurasiTes['tes']]: (keyof KonfigurasiTes['tes'][T])[] } = {
+const POLA_KOMPETENSI = /^[A-Z]{2,4}$/;
+
+/** SJT: kompetensi unik, dan setiap level yang paketnya memuat SJT punya distribusi lengkap dengan total >= 1. */
+function validasiSjt(d: Partial<KonfigurasiTes> | null, galat: string[]): void {
+  const s = d?.tes?.SJT as Partial<KonfigurasiTes['tes']['SJT']> | undefined;
+  if (!s || typeof s !== 'object') {
+    galat.push('tes.json: tes.SJT wajib diisi');
+    return;
+  }
+  if (!Number.isInteger(s.jumlah_pilihan) || (s.jumlah_pilihan as number) < 2 || (s.jumlah_pilihan as number) > 26) {
+    galat.push('tes.json: SJT.jumlah_pilihan harus bilangan bulat 2 sampai 26');
+  }
+  const kp = s.kompetensi as unknown;
+  if (!Array.isArray(kp) || kp.length === 0 || !kp.every((x) => typeof x === 'string' && POLA_KOMPETENSI.test(x)) || new Set(kp).size !== kp.length) {
+    galat.push('tes.json: SJT.kompetensi harus daftar kode huruf besar tanpa ganda');
+    return;
+  }
+  const dist = (s.distribusi ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  if (typeof dist !== 'object') {
+    galat.push('tes.json: SJT.distribusi harus berupa objek');
+    return;
+  }
+  for (const level of Object.keys(dist)) {
+    if (!level.startsWith('_') && !adalahLevel(level)) galat.push(`tes.json: SJT.distribusi.${level} tidak dikenal`);
+  }
+  for (const [level, l] of Object.entries(d?.level ?? {}) as [Level, KonfigurasiLevel | undefined][]) {
+    if (!l?.tes?.includes('SJT')) continue;
+    const x = dist[level];
+    if (!x || typeof x !== 'object') {
+      galat.push(`tes.json: SJT.distribusi.${level} wajib diisi`);
+      continue;
+    }
+    const asing = Object.keys(x).filter((k) => !k.startsWith('_') && !kp.includes(k));
+    if (asing.length > 0) galat.push(`tes.json: SJT.distribusi.${level} memuat kompetensi tidak dikenal`);
+    let total = 0;
+    for (const k of kp as string[]) {
+      const n = x[k];
+      if (!Number.isInteger(n) || (n as number) < 0) galat.push(`tes.json: SJT.distribusi.${level}.${k} harus bilangan bulat >= 0`);
+      else total += n as number;
+    }
+    if (total < 1) galat.push(`tes.json: SJT.distribusi.${level} harus berisi minimal satu soal`);
+  }
+}
+
+/** Jumlah soal SJT satu level menurut distribusi (0 bila level itu tidak punya distribusi). */
+export function jumlahSoalSjt(k: KonfigurasiTes, level: Level): number {
+  const x = k.tes.SJT.distribusi[level];
+  return x ? k.tes.SJT.kompetensi.reduce((a, kode) => a + (x[kode] ?? 0), 0) : 0;
+}
+
+/** Kolom bilangan bulat positif per tes. SJT berbentuk lain, diperiksa validasiSjt. */
+const KOLOM: { [T in Exclude<keyof KonfigurasiTes['tes'], 'SJT'>]: (keyof KonfigurasiTes['tes'][T])[] } = {
   TIU5: ['jumlah_soal', 'jumlah_latihan', 'jumlah_pilihan'],
   TIU6: ['jumlah_soal', 'butir_per_soal', 'jumlah_latihan'],
   KORAN: ['halaman', 'lajur_per_halaman', 'angka_per_lajur', 'jumlah_latihan'],
@@ -63,6 +123,7 @@ export function validasiTes(data: unknown): string[] {
   if (p && Number.isInteger(p.jumlah_nomor) && p.jumlah_nomor * 2 !== p.jumlah_dimensi * p.muncul_per_dimensi) {
     galat.push('tes.json: PAPI.jumlah_dimensi x PAPI.muncul_per_dimensi harus sama dengan 2 x PAPI.jumlah_nomor');
   }
+  validasiSjt(d, galat);
   return galat;
 }
 

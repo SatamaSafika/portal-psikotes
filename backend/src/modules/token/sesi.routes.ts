@@ -53,7 +53,7 @@ export function ruteSesiAdmin(konfig: KonfigurasiAplikasi): Router {
   });
 
   // Pilihan Level jabatan dan baris tes di form Buat sesi tes (B-05), dari tes.json.
-  // Tes "tersedia" mengikuti bank aktif (PAPI hanya bila papikostik.json sah, B-07).
+  // Tes "tersedia" mengikuti bank aktif (PAPI hanya bila papikostik.json sah, B-07; SJT bila sjt.json sah, B-09).
   rute.get('/level', wajibAdmin, async (_req, res) => {
     const konfig = muatTes();
     let tersedia;

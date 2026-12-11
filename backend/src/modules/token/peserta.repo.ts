@@ -14,6 +14,8 @@ export const TOLERANSI_SESI_MENIT = 5;
 export interface UjianPeserta {
   id: number;
   jenis_tes: JenisTes;
+  /** Kolom Level (db/14), NULL pada baris lama. SJT memakainya untuk soal dan durasi per level (B-09). */
+  level: string | null;
 }
 
 /**
@@ -44,7 +46,7 @@ export async function masuk(
           SET Status = 'BERJALAN', SesiPesertaHash = @sesiHash, SesiPesertaAktif = SYSDATETIME(),
               PersetujuanPada = SYSDATETIME(), PersetujuanVersi = @versi,
               Nama = CASE WHEN (u.Nama IS NULL OR u.Nama = '') AND @nama IS NOT NULL THEN @nama ELSE u.Nama END
-       OUTPUT inserted.Id AS id, inserted.JenisTes AS jenis_tes
+       OUTPUT inserted.Id AS id, inserted.JenisTes AS jenis_tes, inserted.Level AS level
          FROM dbo.HCIS_Psikotes_Ujian u
         WHERE u.TokenHash = @hash
           AND u.Email = @email
@@ -69,7 +71,7 @@ export async function pakaiSesiPeserta(sesiHash: Buffer, b: BatasWaktu): Promise
     .query<UjianPeserta>(
       `UPDATE u
           SET SesiPesertaAktif = SYSDATETIME()
-       OUTPUT inserted.Id AS id, inserted.JenisTes AS jenis_tes
+       OUTPUT inserted.Id AS id, inserted.JenisTes AS jenis_tes, inserted.Level AS level
          FROM dbo.HCIS_Psikotes_Ujian u
         WHERE u.SesiPesertaHash = @sesiHash
           AND u.Status = 'BERJALAN'

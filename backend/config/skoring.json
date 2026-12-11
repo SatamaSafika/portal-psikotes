@@ -6,8 +6,10 @@
     "TIU5": 600,
     "TIU6": 600,
     "KORAN": 572,
-    "PAPI": 900
+    "PAPI": 900,
+    "SJT": { "FOREMAN": 600, "SUPERVISOR": 900, "KOORDINATOR": 1200, "MANAGER": 1500, "SENIOR_MANAGER": 1800 }
   },
+  "_catatan_durasi_sjt": "SJT per level, batas keras seperti TIU (waktu habis = terkirim otomatis): Foreman 10, Supervisor 15, Koordinator 20, Manager 25, Senior Manager 30 menit. Panduan Bridging v1.11 Lampiran G dan docs/tes/sjt.md; keputusan pemilik proyek 11 Desember 2026 (D-32, B-09).",
   "_catatan_durasi_papi": "Papikostik 15 menit (900 detik) dari Panduan Bridging v1.5 dan docs/tes/papikostik.md; prototipe v54 menulis [sesuai HC]. Keputusan pemilik proyek 8 Desember 2026 (D-23, B-07).",
   "TIU5": {
     "masukan": "total_benar",

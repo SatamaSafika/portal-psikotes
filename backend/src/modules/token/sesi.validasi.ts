@@ -3,14 +3,11 @@ import { adalahKodeTes, adalahLevel, LEVEL, LEVEL_BAWAAN, POLA_SLUG_TES, type Le
 import type { JenisTes } from './undangan.js';
 
 /**
- * Tes yang sudah tersedia di aplikasi, dalam urutan baku (sama dengan urutan di tes.json; dicek tes level.test).
- * Dipakai juga untuk mengurutkan jadwal sesi. PAPI dan SJT menyusul (B-07, B-09).
+ * Tes yang sudah didukung kode, dalam urutan baku (sama dengan urutan di tes.json; dicek tes level.test).
+ * Dipakai juga untuk mengurutkan jadwal sesi. PAPI dan SJT hanya benar-benar tersedia bila bank aktif memuatnya
+ * (lihat tesTersedia), dan levelnya hanya bisa dipakai bila aktif di tes.json.
  */
-/**
- * Tes yang sudah didukung kode, dalam urutan baku. PAPI hanya benar-benar tersedia bila bank aktif
- * memuat papikostik.json (lihat tesTersedia), dan levelnya hanya bisa dipakai bila aktif di tes.json.
- */
-export const DAFTAR_TES: JenisTes[] = ['KORAN', 'TIU5', 'TIU6', 'PAPI'];
+export const DAFTAR_TES: JenisTes[] = ['KORAN', 'TIU5', 'TIU6', 'PAPI', 'SJT'];
 
 /** Level sesi dari masukan admin. Tidak dikirim = level bawaan (form HC lama tetap jalan). */
 function validasiLevel(x: unknown): { level: Level | null; galat: string[] } {

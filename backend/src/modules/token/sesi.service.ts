@@ -4,7 +4,7 @@ import type { KonfigurasiAplikasi } from '../../config/env.js';
 import { bukaToken, sandiToken } from '../../lib/sandi-token.js';
 import { muatTes } from '../../config/tes.js';
 import { periksaPaket, type Level } from '../level/level.js';
-import { muatBank, type BankTermuat } from '../tes/bank.js';
+import { bankMemuat, muatBank, type BankTermuat } from '../tes/bank.js';
 import { daftarKelompokSesi } from './kelompok.repo.js';
 import * as repo from './sesi.repo.js';
 import { DAFTAR_TES, ringkasJadwal, type JadwalTes, type PesertaMasukan, type SesiMasukan } from './sesi.validasi.js';
@@ -21,9 +21,17 @@ export class GalatPermintaan extends Error {
   }
 }
 
-/** Tes yang benar-benar tersedia untuk satu bank: PAPI hanya bila bank memuat papikostik.json yang sah. */
-export function tesTersedia(bank: Pick<BankTermuat, 'papi'>): JenisTes[] {
-  return DAFTAR_TES.filter((t) => t !== 'PAPI' || bank.papi !== null);
+/**
+ * Tes yang benar-benar tersedia untuk satu bank: PAPI hanya bila bank memuat papikostik.json yang sah;
+ * SJT hanya bila sjt.json sah dan memuat level itu (B-09). Tanpa level (form HC): SJT tersedia bila ada level mana pun,
+ * dan pemeriksaan per level dilakukan lagi saat sesi dibuat.
+ */
+export function tesTersedia(bank: Pick<BankTermuat, 'papi' | 'sjt'>, level: Level | null = null): JenisTes[] {
+  return DAFTAR_TES.filter((t) => {
+    if (t === 'PAPI') return bank.papi !== null;
+    if (t === 'SJT') return level ? bankMemuat(bank, 'SJT', level) : bank.sjt !== null;
+    return true;
+  });
 }
 
 /**
@@ -99,7 +107,7 @@ export async function buatSesi(
   periksaPaketSesi(sesi.level, sesi.jadwal);
   const bankVersi = muatTes().bank_aktif;
   // Bank harus valid sebelum sesi dibuat, supaya peserta tidak mendapat token untuk bank rusak.
-  periksaPaketSesi(sesi.level, sesi.jadwal, tesTersedia(await muatBank(bankVersi)));
+  periksaPaketSesi(sesi.level, sesi.jadwal, tesTersedia(await muatBank(bankVersi), sesi.level));
   const tpl = template ?? templateBawaan();
   const siap = siapkanToken(sesi.peserta, sesi.jadwal);
 

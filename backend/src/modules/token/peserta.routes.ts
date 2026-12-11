@@ -8,11 +8,11 @@ import { durasiDetik } from '../../config/durasi.js';
 import { buatTokenSesi, hashTokenSesi, tulisCookieSesi } from '../../lib/cookie.js';
 import { infoUjian, masuk, mulai } from './peserta.repo.js';
 import { muatTes } from '../../config/tes.js';
-import { muatBank } from '../tes/bank.js';
+import { bankMemuat, muatBank } from '../tes/bank.js';
 import { batasWaktu, TES_WAKTU_ANJURAN } from '../tes/batas-waktu.js';
 import { keadaanUjian } from '../tes/pengerjaan.repo.js';
 import { jumlahNomor } from '../tes/pengerjaan.validasi.js';
-import { cocokSlug, identitasPeserta, infoNetral, landingLevel } from '../level/level.js';
+import { cocokSlug, identitasPeserta, infoNetral, landingLevel, levelDari, type Level } from '../level/level.js';
 import { cekTokenIndividu, cekTokenKelompok, klaimKelompok, tesToken } from './kelompok.repo.js';
 import { cekPersetujuan, muatPersetujuan } from './persetujuan.js';
 import { DAFTAR_TES, validasiCekToken, validasiEmailPeserta, validasiMasuk, validasiMasukKelompok } from './sesi.validasi.js';
@@ -67,14 +67,14 @@ function persetujuanDari(req: Request, res: Response): string | null {
 }
 
 /**
- * Jumlah soal untuk layar instruksi: TIU 5 = 30 soal, TIU 6 = 8 Soal (40 butir), Koran = 988 kotak dalam 13 halaman.
- * Semua dari tes.json, jadi susunan yang berubah cukup diubah di konfigurasi dan bank.
+ * Jumlah soal untuk layar instruksi: TIU 5 = 30 soal, TIU 6 = 8 Soal (40 butir), Koran = 988 kotak dalam 13 halaman,
+ * SJT menurut level (B-09). Semua dari tes.json, jadi susunan yang berubah cukup diubah di konfigurasi dan bank.
  */
-function jumlahSoal(jenis: JenisTes): { jumlah_soal: number; jumlah_nomor: number; jumlah_halaman: number | null } {
+function jumlahSoal(jenis: JenisTes, level: Level): { jumlah_soal: number; jumlah_nomor: number; jumlah_halaman: number | null } {
   const k = muatTes();
   return {
-    jumlah_soal: jenis === 'TIU6' ? k.tes.TIU6.jumlah_soal : jumlahNomor(jenis, k),
-    jumlah_nomor: jumlahNomor(jenis, k),
+    jumlah_soal: jenis === 'TIU6' ? k.tes.TIU6.jumlah_soal : jumlahNomor(jenis, k, level),
+    jumlah_nomor: jumlahNomor(jenis, k, level),
     jumlah_halaman: jenis === 'KORAN' ? k.tes.KORAN.halaman : null,
   };
 }
@@ -90,7 +90,7 @@ async function petakanTes(tokenHash: string, mode: 'INDIVIDU' | 'KELOMPOK', slug
 }
 
 /** Info ujian beserta durasi dan jumlah soal. sisa_detik tidak melebihi durasi (mulai_pada tersimpan dibulatkan ke detik). */
-async function infoDenganDurasi(id: number, jenis: JenisTes, durasi: number) {
+async function infoDenganDurasi(id: number, jenis: JenisTes, level: Level, durasi: number) {
   const info = await infoUjian(id);
   const sisa = info?.sisa_detik ?? null;
   return {
@@ -102,7 +102,7 @@ async function infoDenganDurasi(id: number, jenis: JenisTes, durasi: number) {
     durasi_detik: durasi,
     // B-07 lanjutan (5.4.2): durasi hanya anjuran, tanpa kirim otomatis; browser beralih ke hitung naik dari lewat_detik.
     waktu_anjuran: jenis === TES_WAKTU_ANJURAN,
-    ...jumlahSoal(jenis),
+    ...jumlahSoal(jenis, level),
   };
 }
 
@@ -190,23 +190,26 @@ export function rutePeserta(konfig: KonfigurasiAplikasi): Router {
 
   rute.get('/saya', wajibPeserta, async (_req, res) => {
     const ujian = ujianAktif(res);
-    res.json(await infoDenganDurasi(ujian.id, ujian.jenis_tes, durasiDetik(ujian.jenis_tes)));
+    const level = levelDari(ujian.level);
+    res.json(await infoDenganDurasi(ujian.id, ujian.jenis_tes, level, durasiDetik(ujian.jenis_tes, level)));
   });
 
   // Aman diulang: bila sudah mulai, mengembalikan waktu yang sudah tercatat.
   rute.post('/mulai', wajibPeserta, async (_req, res) => {
     const ujian = ujianAktif(res);
-    // Papikostik: pastikan bank ujian ini memuat soalnya SEBELUM timer berjalan, supaya waktu peserta tidak terbuang (B-07).
-    if (ujian.jenis_tes === 'PAPI') {
+    const level = levelDari(ujian.level);
+    // Papikostik dan SJT (bank opsional): pastikan bank ujian ini memuat soalnya SEBELUM timer berjalan, supaya waktu
+    // peserta tidak terbuang (B-07, B-09). SJT juga harus memuat soal level peserta.
+    if (ujian.jenis_tes === 'PAPI' || ujian.jenis_tes === 'SJT') {
       const keadaan = await keadaanUjian(ujian.id, batasWaktu());
-      if (keadaan && !(await muatBank(keadaan.bank_versi)).papi) {
+      if (keadaan && !bankMemuat(await muatBank(keadaan.bank_versi), ujian.jenis_tes, level)) {
         res.status(503).json({ pesan: 'Soal tes ini belum tersedia. Hubungi panitia.', kode: 'BANK_TIDAK_TERSEDIA' });
         return;
       }
     }
-    const durasi = durasiDetik(ujian.jenis_tes);
+    const durasi = durasiDetik(ujian.jenis_tes, level);
     await mulai(ujian.id, durasi);
-    const info = await infoDenganDurasi(ujian.id, ujian.jenis_tes, durasi);
+    const info = await infoDenganDurasi(ujian.id, ujian.jenis_tes, level, durasi);
     if (!info.mulai_pada) {
       res.status(409).json({ pesan: 'Ujian tidak bisa dimulai: jam sesi sudah lewat' });
       return;

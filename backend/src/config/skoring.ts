@@ -74,9 +74,13 @@ export interface AturanPapi {
   kecocokan: Partial<Record<Level, PenentuPapi[]>>;
 }
 
+/** Level yang memakai SJT: semua kecuali Operator. Durasi SJT berbeda per level (B-09, D-32). */
+export const LEVEL_SJT = LEVEL.filter((l) => l !== 'OPERATOR');
+
 export interface KonfigurasiSkoring {
   versi: string;
-  durasi_detik: Record<TesBerdurasi, number>;
+  /** Satu angka per tes, kecuali SJT: satu angka per level (batas keras). */
+  durasi_detik: Record<TesBerdurasi, number> & { SJT: Partial<Record<Level, number>> };
   TIU5: { masukan: 'total_benar'; kategori_dan_skor: KategoriSkor[] };
   TIU6: { masukan: 'total_benar'; kategori_dan_skor: KategoriSkor[] };
   KORAN: {
@@ -234,6 +238,17 @@ export function validasiSkoring(data: unknown): string[] {
 
   for (const tes of TES_BERDURASI) {
     if (!bulatPositif(d?.durasi_detik?.[tes])) galat.push(`durasi_detik.${tes} harus bilangan bulat positif`);
+  }
+  const sjt = d?.durasi_detik?.SJT as Record<string, unknown> | undefined;
+  if (!sjt || typeof sjt !== 'object') {
+    galat.push('durasi_detik.SJT wajib berisi durasi per level');
+  } else {
+    for (const level of LEVEL_SJT) {
+      if (!bulatPositif(sjt[level])) galat.push(`durasi_detik.SJT.${level} harus bilangan bulat positif`);
+    }
+    for (const k of Object.keys(sjt)) {
+      if (!(LEVEL_SJT as readonly string[]).includes(k)) galat.push(`durasi_detik.SJT.${k}: level tidak dikenal atau tidak memakai SJT`);
+    }
   }
   for (const tes of DAFTAR_TES) {
     const bagian = d?.[tes] as { masukan?: unknown; kategori_dan_skor?: unknown } | undefined;

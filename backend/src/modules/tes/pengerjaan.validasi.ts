@@ -1,6 +1,7 @@
 // Aturan simpan jawaban dan nomor datar. Fungsi murni, tanpa database.
 // Pesan galat tidak pernah memuat kunci.
-import type { KonfigurasiTes } from '../../config/tes.js';
+import { jumlahSoalSjt, type KonfigurasiTes } from '../../config/tes.js';
+import type { Level } from '../level/level.js';
 import type { JenisTes } from '../token/undangan.js';
 
 /** Satu kiriman simpan otomatis paling banyak sekian baris. */
@@ -19,9 +20,14 @@ export const jumlahKotakKoran = (k: KonfigurasiTes): number =>
 /** Koran: nomor datar (lajur - 1) x kotak_per_lajur + kotak, mulai 1. Lajur dihitung dari 1 sampai 52. */
 export const nomorDatarKoran = (lajur: number, kotak: number, k: KonfigurasiTes): number => (lajur - 1) * kotakPerLajur(k) + kotak;
 
-/** Jumlah nomor jawaban per tes (TIU 5: 30, TIU 6: 40 butir, Koran: 988 kotak, Papikostik: 90). */
-export function jumlahNomor(jenis: JenisTes, k: KonfigurasiTes): number {
+/**
+ * Jumlah nomor jawaban per tes (TIU 5: 30, TIU 6: 40 butir, Koran: 988 kotak, Papikostik: 90,
+ * SJT: menurut distribusi level, 0 bila level tidak diberikan atau tidak memakai SJT).
+ */
+export function jumlahNomor(jenis: JenisTes, k: KonfigurasiTes, level: Level | null = null): number {
   switch (jenis) {
+    case 'SJT':
+      return level ? jumlahSoalSjt(k, level) : 0;
     case 'TIU5':
       return k.tes.TIU5.jumlah_soal;
     case 'TIU6':
@@ -33,10 +39,10 @@ export function jumlahNomor(jenis: JenisTes, k: KonfigurasiTes): number {
   }
 }
 
-// ---------- TIU 5, TIU 6, dan Papikostik ----------
+// ---------- TIU 5, TIU 6, Papikostik, dan SJT ----------
 
 /** Tes yang jawabannya disimpan lewat PUT /jawaban (boleh diubah sebelum kirim). */
-export type TesPilihan = 'TIU5' | 'TIU6' | 'PAPI';
+export type TesPilihan = 'TIU5' | 'TIU6' | 'PAPI' | 'SJT';
 
 export interface JawabanTiu {
   nomor: number;
@@ -44,20 +50,36 @@ export interface JawabanTiu {
   jawaban: string | null;
 }
 
-/** Aturan isi jawaban per tes. Papikostik wajib memilih A atau B: tidak bisa dikosongkan (D-23). */
+/**
+ * Aturan isi jawaban per tes. Papikostik wajib memilih A atau B: tidak bisa dikosongkan (D-23).
+ * SJT: huruf pilihan (A sampai D untuk 4 pilihan) atau kosong; kosong bernilai 0 saat skoring (D-32).
+ */
 function aturanIsi(jenis: TesPilihan, k: KonfigurasiTes): { pola: RegExp; bolehKosong: boolean; uraian: string } {
   if (jenis === 'TIU5') return { pola: new RegExp(`^[1-${k.tes.TIU5.jumlah_pilihan}]$`), bolehKosong: true, uraian: `angka 1 sampai ${k.tes.TIU5.jumlah_pilihan}, atau kosong` };
   if (jenis === 'TIU6') return { pola: /^[BS]$/, bolehKosong: true, uraian: 'B atau S, atau kosong' };
+  if (jenis === 'SJT') {
+    const akhir = String.fromCharCode(64 + k.tes.SJT.jumlah_pilihan);
+    return { pola: new RegExp(`^[A-${akhir}]$`), bolehKosong: true, uraian: `huruf A sampai ${akhir}, atau kosong` };
+  }
   return { pola: /^[AB]$/, bolehKosong: false, uraian: 'A atau B' };
 }
 
-/** TIU boleh kosong dan boleh diubah; Papikostik boleh diubah tetapi tidak kosong. Nomor tidak boleh ganda dalam satu kiriman. */
-export function validasiJawabanTiu(jenis: TesPilihan, data: unknown, k: KonfigurasiTes): { jawaban: JawabanTiu[]; galat: string[] } {
+/**
+ * TIU dan SJT boleh kosong dan boleh diubah; Papikostik boleh diubah tetapi tidak kosong. Nomor tidak boleh ganda
+ * dalam satu kiriman. SJT memerlukan level (jumlah soal berbeda per level).
+ */
+export function validasiJawabanTiu(
+  jenis: TesPilihan,
+  data: unknown,
+  k: KonfigurasiTes,
+  level: Level | null = null,
+): { jawaban: JawabanTiu[]; galat: string[] } {
   const galat: string[] = [];
   if (!Array.isArray(data) || data.length === 0 || data.length > KIRIMAN_TIU_MAKS) {
     return { jawaban: [], galat: [`jawaban harus berisi 1 sampai ${KIRIMAN_TIU_MAKS} baris`] };
   }
-  const maks = jumlahNomor(jenis, k);
+  const maks = jumlahNomor(jenis, k, level);
+  if (maks < 1) return { jawaban: [], galat: ['tes ini tidak menerima jawaban untuk level ini'] };
   const { pola, bolehKosong, uraian } = aturanIsi(jenis, k);
   const jawaban: JawabanTiu[] = [];
   const terlihat = new Set<number>();

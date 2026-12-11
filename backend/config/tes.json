@@ -42,6 +42,18 @@
       "muncul_per_dimensi": 9,
       "_catatan_waktu": "B-07 lanjutan (Panduan Bridging v1.11 5.4.2, D-26 s.d. D-29): durasi_detik.PAPI di skoring.json hanya batas anjuran, tanpa kirim paksa. batas_pengaman_detik: bila tidak ada jawaban baru selama sekian detik sejak jawaban terakhir (atau sejak mulai bila belum ada jawaban), ujian menjadi TIDAK_SELESAI tanpa skor.",
       "batas_pengaman_detik": 1800
+    },
+    "SJT": {
+      "_catatan": "B-09 (D-32, Panduan Bridging v1.11 Lampiran G): 4 pilihan A-D per soal, urutan tetap, tanpa contoh soal. kompetensi = urutan baku kelompok soal. distribusi = jumlah soal per kompetensi per level. Durasi per level ada di skoring.json. Teks soal dan bobot pilihan hanya di bank/<versi>/sjt.json.",
+      "jumlah_pilihan": 4,
+      "kompetensi": ["DM", "LC", "PO", "CM", "QC"],
+      "distribusi": {
+        "FOREMAN": { "DM": 1, "LC": 1, "PO": 1, "CM": 1, "QC": 1 },
+        "SUPERVISOR": { "DM": 2, "LC": 2, "PO": 2, "CM": 1, "QC": 1 },
+        "KOORDINATOR": { "DM": 2, "LC": 3, "PO": 2, "CM": 2, "QC": 2 },
+        "MANAGER": { "DM": 3, "LC": 3, "PO": 3, "CM": 2, "QC": 2 },
+        "SENIOR_MANAGER": { "DM": 4, "LC": 4, "PO": 4, "CM": 3, "QC": 3 }
+      }
     }
   }
 }

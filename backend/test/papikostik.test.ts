@@ -99,9 +99,9 @@ test('tes.json: PAPI wajib ada dan konsisten (dimensi x kemunculan = 2 x nomor)'
 });
 
 test('ketersediaan: PAPI hanya tersedia bila bank memuat papikostik yang sah', () => {
-  assert.deepEqual(tesTersedia({ papi: null }), ['KORAN', 'TIU5', 'TIU6']);
+  assert.deepEqual(tesTersedia({ papi: null, sjt: null }), ['KORAN', 'TIU5', 'TIU6']);
   const papi = periksaPapi(bankDummy(), K).papi as BankPapi;
-  assert.deepEqual(tesTersedia({ papi }), ['KORAN', 'TIU5', 'TIU6', 'PAPI']);
+  assert.deepEqual(tesTersedia({ papi, sjt: null }), ['KORAN', 'TIU5', 'TIU6', 'PAPI']);
 });
 
 test('latihan Papikostik: tanpa contoh soal, instruksi dari bank (null bila bank belum ada)', () => {

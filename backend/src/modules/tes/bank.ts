@@ -8,6 +8,9 @@ import type { BankSoal, BerkasKoran, SoalPublik, TesGambar } from './bank.types.
 import { periksaKoran, petakanGambar, ratakanBank, susunTiu } from './bank.validasi.js';
 import { muatSkoring } from '../../config/skoring.js';
 import { periksaNorma, periksaPapi, type BankPapi, type NormaPapi } from './papikostik.js';
+import { periksaSjt, soalSjtLevel, type BankSjt } from './sjt.js';
+import type { Level } from '../level/level.js';
+import type { JenisTes } from '../token/undangan.js';
 
 export const POLA_VERSI_BANK = /^v[1-9]\d*$/;
 
@@ -28,6 +31,11 @@ export interface BankTermuat {
    * belum dipasang atau tidak valid; Papikostik tetap bisa dikerjakan, tetapi hasilnya belum dihitung.
    */
   norma: NormaPapi | null;
+  /**
+   * Bank SJT (B-09), null bila sjt.json belum dipasang atau tidak valid. Opsional seperti Papikostik;
+   * level yang tidak ada di berkas berarti SJT belum tersedia untuk level itu.
+   */
+  sjt: BankSjt | null;
 }
 
 const tersimpan = new Map<string, Promise<BankTermuat>>();
@@ -97,6 +105,29 @@ async function bacaNorma(folder: string, label: string, papi: BankPapi | null): 
   return hasil.norma;
 }
 
+/** sjt.json opsional, sama seperti papikostik.json: tidak ada = null tanpa catatan; rusak = null dan dicatat tanpa isi. */
+async function bacaSjt(folder: string, label: string): Promise<BankSjt | null> {
+  let teks: string;
+  try {
+    teks = await readFile(join(folder, 'sjt.json'), 'utf8');
+  } catch (galat) {
+    if ((galat as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    console.error(`${label}/sjt.json tidak dapat dibaca (${(galat as NodeJS.ErrnoException).code ?? 'galat tidak dikenal'}); SJT dianggap belum tersedia`);
+    return null;
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(teks);
+  } catch {
+    console.error(`${label}/sjt.json bukan JSON yang valid; SJT dianggap belum tersedia`);
+    return null;
+  }
+  const hasil = periksaSjt(data, muatTes());
+  // Galat periksaSjt hanya menyebut level dan nomor, tanpa teks, bobot, atau kompetensi, jadi aman dicatat.
+  if (!hasil.sjt) console.error(`${label}/sjt.json tidak valid; SJT dianggap belum tersedia:\n- ${hasil.galat.join('\n- ')}`);
+  return hasil.sjt;
+}
+
 async function bacaBank(versi: string): Promise<BankTermuat> {
   if (!POLA_VERSI_BANK.test(versi)) throw new Error('Versi bank tidak valid');
   const folder = join(FOLDER_BANK, versi);
@@ -140,6 +171,7 @@ async function bacaBank(versi: string): Promise<BankTermuat> {
     gambar: new Set(tiu.gambarDipakai),
     papi,
     norma: await bacaNorma(folder, label, papi),
+    sjt: await bacaSjt(folder, label),
   };
 }
 
@@ -153,6 +185,16 @@ export function muatBank(versi: string): Promise<BankTermuat> {
     tersimpan.set(versi, janji);
   }
   return janji;
+}
+
+/**
+ * true bila bank memuat soal tes itu untuk level tersebut. TIU dan Koran selalu ada (bank tanpa keduanya tidak termuat);
+ * Papikostik dan SJT opsional; SJT juga harus memuat level peserta (B-09).
+ */
+export function bankMemuat(bank: Pick<BankTermuat, 'papi' | 'sjt'>, jenis: JenisTes, level: Level): boolean {
+  if (jenis === 'PAPI') return bank.papi !== null;
+  if (jenis === 'SJT') return soalSjtLevel(bank.sjt, level) !== null;
+  return true;
 }
 
 /** Daftar soal untuk peserta, tanpa kunci. */

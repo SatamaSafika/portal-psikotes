@@ -15,7 +15,7 @@ import {
 
 // Susunan kecil supaya tes mudah dibaca.
 // Bagian level (B-03) tidak dipakai tes bank; ambil dari tes.json supaya tipenya lengkap.
-const { urutan, nomor_peserta, level } = muatTes();
+const { urutan, nomor_peserta, level, tes: tesAsli } = muatTes();
 const KONFIG: KonfigurasiTes = {
   versi: 'uji',
   bank_aktif: 'v1',
@@ -28,6 +28,7 @@ const KONFIG: KonfigurasiTes = {
     TIU6: { jumlah_soal: 2, butir_per_soal: 5, jumlah_latihan: 2 },
     KORAN: { halaman: 2, lajur_per_halaman: 2, angka_per_lajur: 4, jumlah_latihan: 2 },
     PAPI: { jumlah_nomor: 6, jumlah_dimensi: 4, muncul_per_dimensi: 3, batas_pengaman_detik: 1800 },
+    SJT: tesAsli.SJT,
   },
 };
 const PENANDA = 'PENJELASAN-DUMMY-JANGAN-BOCOR';
@@ -220,6 +221,7 @@ function bankTermuat(): BankTermuat {
     gambar: new Set(h.gambarDipakai),
     papi: null,
     norma: null,
+    sjt: null,
   };
 }
 
