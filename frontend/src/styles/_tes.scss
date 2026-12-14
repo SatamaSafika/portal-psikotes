@@ -39,7 +39,7 @@ app-kerjakan {
   background: var(--navy);
   color: #fff;
   border-radius: 0 0 22px 22px;
-  box-shadow: 0 10px 30px rgba(25, 63, 105, 0.18);
+  box-shadow: 0 10px 30px rgba(var(--bayangan-rgb), 0.18);
 
   .merek {
     color: #fff;
@@ -109,7 +109,7 @@ app-kerjakan {
   background: var(--oranye-muda);
   color: var(--oranye-muda-teks);
   border-radius: var(--radius-field);
-  box-shadow: 0 10px 30px rgba(25, 63, 105, 0.18);
+  box-shadow: 0 10px 30px rgba(var(--bayangan-rgb), 0.18);
   padding: 12px 14px;
   font-size: 0.9rem;
   font-weight: 600;

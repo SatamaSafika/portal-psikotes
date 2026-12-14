@@ -177,7 +177,7 @@
   &:hover:not(:disabled) {
     background: var(--biru-muda);
     transform: translateY(-1px);
-    box-shadow: 0 4px 10px rgba(25, 63, 105, 0.12);
+    box-shadow: 0 4px 10px rgba(var(--bayangan-rgb), 0.12);
   }
 
   &:disabled {
@@ -504,7 +504,7 @@ ol.langkah {
     border: 1px solid var(--garis-halus);
     border-radius: var(--radius-field);
     background: #fff;
-    box-shadow: 0 12px 32px rgba(25, 63, 105, 0.18);
+    box-shadow: 0 12px 32px rgba(var(--bayangan-rgb), 0.18);
     color: var(--teks);
     font-size: 0.82rem;
     font-weight: 400;
