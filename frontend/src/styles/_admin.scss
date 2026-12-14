@@ -200,34 +200,107 @@
   }
 }
 
-// Header dashboard navy (permintaan pemilik proyek 11 November 2026): terpisah jelas dari isi halaman yang terang.
-.kepala-admin {
-  background: var(--navy);
+// Bar dashboard HC (prototipe v54, B-19b H-1): satu bar bergradien navy, tetap gelap dan terpisah dari isi
+// (permintaan pemilik proyek 11 November 2026). Ujung gradien #2C6CA6, bukan #397DB6 prototipe, supaya teks putih
+// di kanan (username, Keluar) tetap 5,5:1. Teks menu tidak aktif putih penuh (putih 85% hanya 3,6:1 di ujung).
+.bar-hc {
+  background: linear-gradient(100deg, var(--navy), #0b4a85 35%, #1c5c97 75%, #2c6ca6);
   color: #fff;
-  box-shadow: 0 6px 18px rgba(var(--bayangan-rgb), 0.16);
+  box-shadow: 0 8px 22px -16px rgba(11, 74, 133, 0.6);
 
-  strong {
-    font-family: var(--font-judul);
-    font-size: 1.15rem;
-    letter-spacing: -0.01em;
+  :focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
 }
 
-.kepala-admin-isi {
+.bar-hc-isi {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-height: 56px;
+  gap: 10px 24px;
+  min-height: 64px;
+}
+
+.merek-hc {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-judul);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+
+  // Lencana "HC": #F6B88C di latar lencana 5,6:1 (oranye prototipe #E07A35 hanya 3,2:1).
+  small {
+    padding: 2px 8px;
+    border: 1px solid rgba(240, 137, 74, 0.45);
+    border-radius: var(--pil);
+    background: rgba(240, 137, 74, 0.14);
+    color: #f6b88c;
+    font-family: var(--font);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+}
+
+.menu-hc {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--pil);
+  background: rgba(255, 255, 255, 0.1);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: var(--pil);
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.2s, color 0.2s;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    &.aktif {
+      background: #fff;
+      color: var(--navy);
+      box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.45);
+    }
+  }
 }
 
 .akun-admin {
-  font-size: 0.9rem;
-  color: rgba(255, 255, 255, 0.85);
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
+  margin-left: auto;
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+// Avatar inisial: putih di #B5540F 4,95:1.
+.avatar-admin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--oranye-aksi);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
 }
 
 .tombol-keluar {
@@ -238,49 +311,43 @@
   font: inherit;
   font-weight: 700;
   text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.5);
   cursor: pointer;
 
   &:hover {
-    color: #c9d8e8; // v54 blue-200 di atas bar navy
-  }
-
-  &:focus-visible {
-    outline-color: #f6a26b;
+    text-decoration-color: #fff;
   }
 }
 
-.tab-admin {
-  padding-top: 10px;
+// Merek + menu + akun butuh sekitar 920 px dalam satu baris (diukur B-19b). Di bawah 960 px menu pindah ke baris
+// kedua selebar layar dan bisa digulir; di bawah 760 px username disembunyikan (tetap terbaca pembaca layar lewat
+// label tombol Keluar).
+@media (max-width: 960px) {
+  .bar-hc-isi {
+    flex-wrap: wrap;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
 
-  .wadah {
-    display: flex;
-    gap: 6px;
+  .menu-hc {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
     overflow-x: auto;
   }
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 9px 16px;
-    border-radius: var(--pil);
-    color: var(--teks-redup);
-    font-weight: 600;
-    text-decoration: none;
-    white-space: nowrap;
-
-    &:hover {
-      color: var(--navy);
-    }
-
-    &.aktif {
-      background: #fff;
-      color: var(--navy);
-      box-shadow: 0 4px 12px rgba(var(--bayangan-rgb), 0.1);
-    }
-  }
 }
 
+@media (max-width: 760px) {
+  .menu-hc a {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 0.82rem;
+  }
+
+  .nama-admin {
+    display: none;
+  }
+}
 // Judul halaman dengan keterangan kecil di kanan (tanggal, jumlah).
 .kepala-halaman {
   display: flex;

@@ -15,7 +15,7 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
   imports: [RouterLink, KepalaPortal, KakiPortal, Ilustrasi],
   template: `
     <div class="halaman">
-      <app-kepala-portal />
+      <app-kepala-portal [langkah]="6" />
       <main class="isi-halaman">
         <div class="wadah wadah-sempit tengah selesai">
           <app-ilustrasi [varian]="berhenti() ? 'berhenti' : 'selesai'" />

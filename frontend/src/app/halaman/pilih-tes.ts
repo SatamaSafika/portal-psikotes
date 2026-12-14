@@ -46,7 +46,7 @@ export const muatLanding: ResolveFn<LandingLevel | null> = async (route) => {
       <app-belum-tersedia />
     } @else {
       <div class="halaman">
-        <app-kepala-portal />
+        <app-kepala-portal [langkah]="1" />
         <main class="isi-halaman">
           <div class="wadah">
             <section class="hero">

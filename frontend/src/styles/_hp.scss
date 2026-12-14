@@ -19,18 +19,6 @@
     padding-bottom: 10px;
   }
 
-  // Stepper: hanya langkah aktif, dengan keterangan "dari 6"; langkah lain disembunyikan agar tidak dua baris.
-  .stepper {
-    li:not(.aktif) {
-      display: none;
-    }
-
-    li.aktif::after {
-      content: ' dari 6';
-      font-weight: 400;
-    }
-  }
-
   .kaki-isi {
     flex-direction: column;
     gap: 2px;
@@ -188,28 +176,7 @@
 
   // ---------- dashboard HC ----------
 
-  .kepala-admin-isi {
-    padding-top: 10px;
-    padding-bottom: 10px;
-    gap: 4px 12px;
-
-    strong {
-      font-size: 1rem;
-    }
-  }
-
-  .tab-admin {
-    padding-top: 8px;
-
-    .wadah {
-      gap: 2px;
-    }
-
-    a {
-      padding: 8px 12px;
-      font-size: 0.88rem;
-    }
-  }
+  // Bar HC di layar sempit: lihat _admin.scss (@media 760px).
 
   .kepala-halaman h1.judul {
     font-size: 1.5rem;
