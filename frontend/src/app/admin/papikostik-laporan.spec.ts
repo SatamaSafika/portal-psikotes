@@ -141,6 +141,15 @@ describe('Papikostik: Ekspor Excel', () => {
     expect([a[kol('Penentu level')], a[kol('Ketentuan')], a[kol('Proporsi (%)')], a[kol('Kecocokan')]]).toEqual(['Ya', 'skor ≥ 5', 100, 'Sesuai']);
     const c = papi.baris.find((b) => b[kol('Kode')] === 'C')!;
     expect([c[kol('Ekstrem')], c[kol('Penentu level')], c[kol('Kecocokan')]]).toEqual(['', '', '']);
+    // Highlight (B-14, D-35): Skor dan Kategori hanya untuk dimensi Rendah; Tinggi/Sedang tanpa warna.
+    const disorot = (v: unknown): boolean => typeof v === 'object' && v !== null;
+    const valid = papi.baris.filter((b) => b[kol('Keadaan hasil')] === 'Valid');
+    const kategori = (b: (typeof valid)[number]): unknown => (disorot(b[kol('Kategori')]) ? (b[kol('Kategori')] as { nilai: unknown }).nilai : b[kol('Kategori')]);
+    expect(valid.some((b) => kategori(b) === 'Rendah')).toBe(true);
+    for (const b of valid) {
+      const rendah = kategori(b) === 'Rendah';
+      expect([disorot(b[kol('Skor')]), disorot(b[kol('Kategori')]), disorot(b[kol('Kecocokan')])]).toEqual([rendah, rendah, false]);
+    }
     const t = papi.baris.find((b) => b[kol('Kode')] === 'T')!;
     expect([t[kol('Dimensi')], t[kol('Interpretasi')]]).toEqual(['Teks norma tidak tersedia', 'Teks norma tidak tersedia']);
     const henti = papi.baris.find((b) => b[1] === 'henti@contoh.test')!;

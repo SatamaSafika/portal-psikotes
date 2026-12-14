@@ -2,7 +2,11 @@
 // Data sama dengan yang tampil di halaman Hasil dan laporan (sudah mengikuti filter aktif). Tanpa kunci jawaban.
 import { DAFTAR_TES, LABEL_TES, type JenisTes } from '../core/model';
 import {
+  NAMA_ASPEK,
   TEKS_NORMA_HILANG,
+  aspekKraepelin,
+  aspekKraepelinDitandai,
+  catatanPerhatian,
   deskripsiKeputusanSjt,
   dimensiPapiLaporan,
   kecocokanPapiLaporan,
@@ -15,9 +19,12 @@ import {
   teksKeadaanSjt,
   teksDepartemen,
   teksKetentuanPapi,
+  kalimatKewajaran,
+  rinciKoran,
+  tiuDitandai,
 } from './admin-alat';
 import { LABEL_STATUS, type BarisHasil, type KetentuanTes, type NormaPapi, type NormaSjt, type PesertaHasil } from './admin-model';
-import type { Kolom, Lembar, Nilai } from './xlsx';
+import { sorot, type Kolom, type Lembar, type Nilai } from './xlsx';
 
 /**
  * Bahan lembar Papikostik (B-08 commit 3) dan SJT (B-10 commit 3). Norma wajib dimuat halaman Hasil bila ada hasil
@@ -42,6 +49,42 @@ export interface KeteranganEkspor {
 
 const mode = (p: { mode: string }): string => (p.mode === 'KELOMPOK' ? 'Serentak' : 'Individu');
 const tes = (p: PesertaHasil, j: JenisTes): BarisHasil | undefined => p.tes.find((t) => t.jenis_tes === j);
+
+/**
+ * Aspek Kraepelin selain Ketahanan (B-14, D-35). Ketahanan sudah ada sebagai kolom lama "Kategori" dan "Skor akhir"
+ * Koran (nama dan posisi dipertahankan, keputusan pemilik proyek 14 Des), jadi tidak diulang.
+ */
+const ASPEK_TAMBAHAN = NAMA_ASPEK.filter((n) => n !== 'Ketahanan');
+
+/** Kolom Skor dan Kategori per aspek tambahan, lalu Cek kewajaran. */
+const kolomAspek = (awalan: string): Kolom[] => [
+  ...ASPEK_TAMBAHAN.flatMap((n): Kolom[] => [{ judul: `${awalan}${n} Skor`, jenis: 'angka' }, { judul: `${awalan}${n} Kategori` }]),
+  { judul: `${awalan}Cek kewajaran` },
+];
+
+/**
+ * Isi kolom aspek satu baris Koran; kosong semua bila peserta tidak mengikuti Koran. Skor 1-2 di-highlight.
+ * Koran lama tanpa hasil rinci: kategori bertuliskan "Belum dihitung ulang", tidak dianggap lolos atau 0.
+ */
+function nilaiAspek(k: BarisHasil | undefined, ketentuan: KetentuanTes | null): Nilai[] {
+  if (!k) return kolomAspek('').map(() => undefined);
+  const aspek = aspekKraepelin(k).filter((a) => a.nama !== 'Ketahanan');
+  const w = kalimatKewajaran(rinciKoran(k), ketentuan);
+  return [
+    ...aspek.flatMap((a) => {
+      const tanda = aspekKraepelinDitandai(a.skor);
+      return [sorot(a.skor, tanda), sorot(a.kategori ?? a.ket, tanda)];
+    }),
+    w ? sorot(w.teks, !w.lolos) : 'Belum dihitung ulang',
+  ];
+}
+
+/** Kategori dan Skor akhir satu tes TIU atau Koran, di-highlight menurut aturan tanda (admin-alat). */
+function nilaiSkor(t: BarisHasil | undefined, kosong?: string): [Nilai, Nilai] {
+  if (!t) return [undefined, undefined];
+  const tanda = t.jenis_tes === 'KORAN' ? aspekKraepelinDitandai(t.skor_akhir) : tiuDitandai(t.skor_akhir);
+  return [sorot(t.kategori ?? kosong, tanda), sorot(t.skor_akhir, tanda)];
+}
 
 /** Catatan per baris rekap: hal yang perlu diperhatikan HC. */
 function catatan(p: PesertaHasil): string {
@@ -71,10 +114,12 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
     { judul: 'Koran N', jenis: 'angka' },
     { judul: 'Koran Kategori' },
     { judul: 'Koran Skor akhir', jenis: 'angka' },
+    ...kolomAspek('Koran '),
     { judul: 'Papikostik Kecocokan' },
     { judul: 'SJT Nilai akhir (%)', jenis: 'angka' },
     { judul: 'SJT Keputusan akhir' },
     { judul: 'Persetujuan', jenis: 'tanggal-jam' },
+    { judul: 'Perlu perhatian' },
     { judul: 'Catatan' },
   ];
   const baris = peserta.map((p): Nilai[] => {
@@ -94,26 +139,25 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
       p.tanggal[0] ?? null,
       p.tes.map((t) => LABEL_TES[t.jenis_tes]).join(', '),
       t5?.jumlah_benar,
-      t5?.kategori,
-      t5?.skor_akhir,
+      ...nilaiSkor(t5),
       t6?.jumlah_benar,
-      t6?.kategori,
-      t6?.skor_akhir,
+      ...nilaiSkor(t6),
       k?.jumlah_benar,
       k?.n_koran,
-      k?.kategori,
-      k?.skor_akhir,
+      ...nilaiSkor(k),
+      ...nilaiAspek(k, papi.ketentuan),
       pp ? teksKeadaanPapi(keadaanPapi(pp, papi.ketentuan)) : undefined,
       sjt?.jenis === 'valid' ? sjt.rinci.nilai_akhir : undefined,
       sjt ? (sjt.jenis === 'valid' ? sjt.rinci.keputusan : teksKeadaanSjt(sjt)) : undefined,
       setuju,
+      catatanPerhatian(p, papi.ketentuan).map((c) => c.teks).join('; '),
       catatan(p),
     ];
   });
   return { nama: 'Rekap Peserta', kolom, baris };
 }
 
-function lembarTes(jenis: JenisTes, peserta: PesertaHasil[]): Lembar {
+function lembarTes(jenis: JenisTes, peserta: PesertaHasil[], ketentuan: KetentuanTes | null): Lembar {
   const koran = jenis === 'KORAN';
   const kolom: Kolom[] = [
     { judul: 'Nama' },
@@ -130,6 +174,7 @@ function lembarTes(jenis: JenisTes, peserta: PesertaHasil[]): Lembar {
     ...(koran ? [{ judul: 'N (benar / 22)', jenis: 'angka' as const }] : []),
     { judul: 'Kategori' },
     { judul: 'Skor akhir', jenis: 'angka' },
+    ...(koran ? kolomAspek('') : []),
     { judul: 'Persetujuan', jenis: 'tanggal-jam' },
     { judul: 'Versi persetujuan' },
   ];
@@ -149,8 +194,8 @@ function lembarTes(jenis: JenisTes, peserta: PesertaHasil[]): Lembar {
         t.jumlah_benar,
         t.jumlah_salah,
         ...(koran ? [t.n_koran] : []),
-        t.kategori ?? 'Belum dihitung',
-        t.skor_akhir,
+        ...nilaiSkor(t, 'Belum dihitung'),
+        ...(koran ? nilaiAspek(t, ketentuan) : []),
         t.persetujuan_pada,
         t.persetujuan_versi,
       ]),
@@ -218,8 +263,8 @@ function lembarPapi(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
             ...durasi,
             d.kode,
             d.nama ?? TEKS_NORMA_HILANG,
-            d.skor,
-            d.kategori,
+            sorot(d.skor, d.kategori === 'Rendah'),
+            sorot(d.kategori, d.kategori === 'Rendah'),
             d.ekstrem ? 'Ya' : '',
             d.interpretasi ?? TEKS_NORMA_HILANG,
             d.kesimpulan ?? TEKS_NORMA_HILANG,
@@ -287,8 +332,8 @@ function lembarSjt(peserta: PesertaHasil[], bahan: BahanPapi): Lembar {
           r.jumlah_dijawab,
           r.jumlah_soal,
           c.nama,
-          c.persen,
-          c.kategori,
+          sorot(c.persen, c.kategori === 'Rendah'),
+          sorot(c.kategori, c.kategori === 'Rendah'),
           c.definisi ?? TEKS_NORMA_HILANG,
           r.nilai_akhir,
           r.keputusan,
@@ -315,7 +360,17 @@ function lembarKeterangan(peserta: PesertaHasil[], k: KeteranganEkspor): Lembar 
         'Departemen',
         'Isian peserta saat verifikasi, per tes. Rekap menggabungkan isian yang berbeda dengan " / "; "—" = tidak ada isian (tes sebelum fitur ini).',
       ],
-      ['Skoring','Kategori dan skor akhir mengikuti aturan skoring yang dikonfirmasi HC. Koran: N = benar / 22, dibulatkan.'],
+      [
+        'Kraepelin',
+        'Koran Kategori dan Skor akhir = aspek Ketahanan (N). Kualitas, Ketelitian, Kestabilan, dan Cek kewajaran mengikuti ' +
+          'aturan Kraepelin 4 aspek; "Belum dihitung ulang" = tes lama yang belum dihitung dengan aturan ini.',
+      ],
+      [
+        'Highlight dan Perlu perhatian',
+        'Sel merah: aspek Kraepelin Kurang/Kurang Sekali, cek kewajaran tidak lolos, TIU Kurang Sekali, dimensi Papikostik ' +
+          'Rendah, kompetensi SJT Rendah. Kolom Perlu perhatian di Rekap sama dengan halaman Hasil (Papikostik tidak termasuk).',
+      ],
+      ['Skoring', 'Kategori dan skor akhir mengikuti aturan skoring yang dikonfirmasi HC. Koran: N = benar / 22, dibulatkan.'],
       [
         'Papikostik',
         'Satu baris per dimensi. Kecocokan dinilai per dimensi penentu level peserta; tidak ada kesimpulan keseluruhan. ' +
@@ -343,7 +398,7 @@ export function lembarLaporan(
   const jenis = DAFTAR_TES.filter((j) => (k.jenis ? j === k.jenis : peserta.some((p) => tes(p, j))));
   return [
     lembarRekap(peserta, papi),
-    ...jenis.map((j) => (j === 'PAPI' ? lembarPapi(peserta, papi) : j === 'SJT' ? lembarSjt(peserta, papi) : lembarTes(j, peserta))),
+    ...jenis.map((j) => (j === 'PAPI' ? lembarPapi(peserta, papi) : j === 'SJT' ? lembarSjt(peserta, papi) : lembarTes(j, peserta, papi.ketentuan))),
     lembarKeterangan(peserta, k),
   ];
 }

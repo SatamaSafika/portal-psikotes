@@ -186,6 +186,9 @@ describe('SJT: Ekspor Excel', () => {
       'Nama Norma A', 100, 'Tinggi', 'Definisi A tinggi',
     ]);
     expect([x[kol('Kompetensi')], x[kol('Definisi')]]).toEqual(['KX', 'Teks norma tidak tersedia']);
+    // Highlight (B-14, D-35): hanya Persentase dan Kategori kompetensi Rendah; keputusan tidak disorot.
+    expect([x[kol('Persentase kompetensi (%)')], x[kol('Kategori')]]).toEqual([{ nilai: 37.5, sorot: true }, { nilai: 'Rendah', sorot: true }]);
+    expect(typeof x[kol('Keputusan akhir')]).toBe('string');
     expect([a[kol('Nilai akhir (%)')], a[kol('Keputusan akhir')], a[kol('Deskripsi hasil asesmen')], a[kol('Level')]]).toEqual([
       73.61, 'Keputusan Tengah', 'Deskripsi tengah', 'Supervisor',
     ]);

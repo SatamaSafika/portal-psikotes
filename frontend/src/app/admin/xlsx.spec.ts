@@ -1,8 +1,8 @@
 // Data DUMMY (domain contoh.test).
-import type { BarisHasil } from './admin-model';
+import type { BarisHasil, HasilRinciKoran, NilaiAspek } from './admin-model';
 import { kelompokkanPeserta } from './admin-alat';
 import { lembarLaporan } from './laporan-excel';
-import { buatXlsx, buatZip, crc32, escXml, lebarKolom, namaKolom, namaLembar, seriTanggal, sorot, type Lembar } from './xlsx';
+import { buatXlsx, buatZip, crc32, escXml, lebarKolom, namaKolom, namaLembar, seriTanggal, sorot, type Lembar, type Nilai } from './xlsx';
 
 const teks = (b: Uint8Array): string => new TextDecoder().decode(b);
 
@@ -82,6 +82,105 @@ describe('xlsx: workbook', () => {
   it('lebar kolom mengikuti isi terpanjang, dibatasi', () => {
     // "Peserta <Dua>" 13 + 2; tanggal 12 + 2; minimal 10.
     expect(lebarKolom(lembar[0])).toEqual([15, 14, 10]);
+  });
+});
+
+describe('isi laporan Excel: Kraepelin 4 aspek, Perlu perhatian, highlight (B-14, D-35)', () => {
+  const merah = (v: Nilai): boolean => typeof v === 'object' && v !== null;
+  const isi = (v: Nilai): unknown => (typeof v === 'object' && v !== null ? v.nilai : v);
+  const aspek = (skor: number | null, kategori: string | null): NilaiAspek => ({ nilai: skor, skor, kategori });
+  const rinci = (ubah: Partial<HasilRinciKoran> = {}): HasilRinciKoran => ({
+    versi_skema: 1, ketahanan: aspek(2, 'Kurang'), kualitas: aspek(4, 'Baik'), ketelitian: aspek(1, 'Kurang Sekali'),
+    kestabilan: aspek(null, null), rata_rata_benar: 10, interval_dihitung: 22, lolos_kewajaran: true, alasan_kewajaran: [], ...ubah,
+  });
+  const baris = (ujian_id: number, ubah: Partial<BarisHasil>): BarisHasil => ({
+    ujian_id, sesi_id: 1, nama_sesi: 'Sesi Uji', tanggal: '2026-12-14', jenis_tes: 'KORAN', mode: 'INDIVIDU', email: 'satu@contoh.test',
+    nama: 'Peserta Satu', status: 'DIKIRIM', selesai_pada: '2026-12-14 09:00:00', jumlah_benar: 240, jumlah_salah: 10,
+    jumlah_dijawab: 250, n_koran: 11, kategori: 'Kurang', skor_akhir: 2, ringkasan_interval: null,
+    persetujuan_pada: null, persetujuan_versi: null, catatan_hc: null, catatan_hc_pada: null, catatan_hc_oleh: null, ...ubah,
+  });
+  const ket = { waktu: '2026-12-14 10:00:00', jenis: '' as const, sesi: '', tanggal: '' };
+  const tidakLolos = rinci({ lolos_kewajaran: false, alasan_kewajaran: ['interval_kosong'] });
+  const satu = kelompokkanPeserta([
+    baris(1, { hasil_rinci: tidakLolos }),
+    baris(2, { jenis_tes: 'TIU5', kategori: 'Kurang Sekali', skor_akhir: 1, n_koran: null }),
+    baris(3, { jenis_tes: 'TIU6', kategori: 'Kurang', skor_akhir: 2, n_koran: null }),
+  ]);
+  const AKHIRAN = ['Kualitas Skor', 'Kualitas Kategori', 'Ketelitian Skor', 'Ketelitian Kategori', 'Kestabilan Skor', 'Kestabilan Kategori', 'Cek kewajaran'];
+
+  it('rekap: kolom Koran lama tetap, aspek dan Cek kewajaran sesudahnya, Perlu perhatian sebelum Catatan', () => {
+    const [rekap] = lembarLaporan(satu, ket);
+    const judul = rekap.kolom.map((k) => k.judul);
+    const i = judul.indexOf('Koran Skor akhir');
+    expect(judul.slice(i - 3, i + 1)).toEqual(['Koran Benar', 'Koran N', 'Koran Kategori', 'Koran Skor akhir']);
+    expect(judul.slice(i + 1, i + 8)).toEqual(AKHIRAN.map((x) => `Koran ${x}`));
+    expect(judul[i + 8]).toBe('Papikostik Kecocokan');
+    expect(judul.slice(-2)).toEqual(['Perlu perhatian', 'Catatan']);
+  });
+
+  it('rekap: nilai aspek, kewajaran jujur, highlight sesuai aturan tanda; Perlu perhatian sama dengan halaman Hasil', () => {
+    const [rekap] = lembarLaporan(satu, ket);
+    const b = rekap.baris[0];
+    const v = (judul: string): Nilai => b[rekap.kolom.findIndex((k) => k.judul === judul)];
+    // Ketahanan (kolom lama) skor 2: disorot. Kualitas 4: tidak. Ketelitian 1: disorot. Kestabilan tidak dapat dihitung.
+    expect([isi(v('Koran Kategori')), merah(v('Koran Kategori')), merah(v('Koran Skor akhir'))]).toEqual(['Kurang', true, true]);
+    expect([isi(v('Koran Kualitas Skor')), merah(v('Koran Kualitas Skor')), isi(v('Koran Kualitas Kategori'))]).toEqual([4, false, 'Baik']);
+    expect([isi(v('Koran Ketelitian Skor')), merah(v('Koran Ketelitian Kategori'))]).toEqual([1, true]);
+    expect([isi(v('Koran Kestabilan Skor')), isi(v('Koran Kestabilan Kategori')), merah(v('Koran Kestabilan Kategori'))]).toEqual([
+      null, 'Tidak dapat dihitung', false,
+    ]);
+    expect(merah(v('Koran Cek kewajaran'))).toBe(true);
+    expect(isi(v('Koran Cek kewajaran'))).toBe('Cek kewajaran tidak lolos: ada interval kosong sebelum jawaban terakhir.');
+    // TIU: hanya Kurang Sekali yang disorot (D-27 no. 5).
+    expect([merah(v('TIU 5 Kategori')), merah(v('TIU 5 Skor akhir')), merah(v('TIU 6 Kategori')), merah(v('TIU 6 Skor akhir'))]).toEqual([
+      true, true, false, false,
+    ]);
+    expect(v('Perlu perhatian')).toBe(
+      'Kinerja: Ketahanan 2 (Kurang); Kinerja: Ketelitian 1 (Kurang Sekali); ' +
+        'Kinerja: tidak lolos cek kewajaran (ada interval kosong); TIU 5: 1 (Kurang Sekali)',
+    );
+  });
+
+  it('Koran lama tanpa hasil rinci: "Belum dihitung ulang", tidak dianggap lolos dan tidak disorot', () => {
+    const [rekap] = lembarLaporan(kelompokkanPeserta([baris(1, { kategori: 'Baik', skor_akhir: 4, hasil_rinci: null })]), ket);
+    const v = (judul: string): Nilai => rekap.baris[0][rekap.kolom.findIndex((k) => k.judul === judul)];
+    expect([v('Koran Kualitas Skor'), v('Koran Kualitas Kategori'), v('Koran Cek kewajaran')]).toEqual([null, 'Belum dihitung ulang', 'Belum dihitung ulang']);
+    expect(v('Perlu perhatian')).toBe('');
+  });
+
+  it('peserta tanpa Koran: kolom aspek kosong, panjang baris tetap', () => {
+    const [rekap] = lembarLaporan(kelompokkanPeserta([baris(2, { jenis_tes: 'TIU5', kategori: 'Baik', skor_akhir: 4, n_koran: null })]), ket);
+    const i = rekap.kolom.findIndex((k) => k.judul === 'Koran Kualitas Skor');
+    expect(rekap.baris[0].slice(i, i + 7)).toEqual(Array(7).fill(undefined));
+    expect(rekap.baris[0].length).toBe(rekap.kolom.length);
+  });
+
+  it('lembar Koran: aspek sesudah Skor akhir, sebelum Persetujuan; lembar TIU tanpa kolom aspek', () => {
+    const l = lembarLaporan(satu, ket);
+    const koran = l.find((x) => x.nama === 'Tes Koran - Kraepelin')!;
+    const judul = koran.kolom.map((k) => k.judul);
+    const i = judul.indexOf('Skor akhir');
+    expect(judul.slice(i - 1, i + 9)).toEqual(['Kategori', 'Skor akhir', ...AKHIRAN, 'Persetujuan']);
+    expect(koran.baris[0].length).toBe(judul.length);
+    expect(merah(koran.baris[0][i])).toBe(true);
+    const tiu6 = l.find((x) => x.nama === 'TIU 6')!;
+    expect(tiu6.kolom.some((k) => k.judul.includes('Kualitas'))).toBe(false);
+    expect(merah(tiu6.baris[0][tiu6.kolom.findIndex((k) => k.judul === 'Kategori')])).toBe(false);
+    const tiu5 = l.find((x) => x.nama === 'TIU 5')!;
+    expect(merah(tiu5.baris[0][tiu5.kolom.findIndex((k) => k.judul === 'Kategori')])).toBe(true);
+  });
+
+  it('Keterangan menjelaskan Kraepelin dan highlight', () => {
+    const k = lembarLaporan(satu, ket).at(-1)!;
+    const label = k.baris.map((b) => b[0]);
+    expect(label).toContain('Kraepelin');
+    expect(label).toContain('Highlight dan Perlu perhatian');
+  });
+
+  it('workbook lengkap tetap bisa dibuat dan sel merah memakai gaya sorot', () => {
+    const sheet = bacaZip(buatXlsx(lembarLaporan(satu, ket))).get('xl/worksheets/sheet1.xml')!;
+    expect(sheet).toMatch(/s="5"><is><t xml:space="preserve">Kurang Sekali<\/t>/);
+    expect(sheet).toMatch(/s="8"><v>1<\/v>/);
   });
 });
 
