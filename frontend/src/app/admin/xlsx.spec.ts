@@ -2,7 +2,7 @@
 import type { BarisHasil } from './admin-model';
 import { kelompokkanPeserta } from './admin-alat';
 import { lembarLaporan } from './laporan-excel';
-import { buatXlsx, buatZip, crc32, escXml, lebarKolom, namaKolom, namaLembar, seriTanggal } from './xlsx';
+import { buatXlsx, buatZip, crc32, escXml, lebarKolom, namaKolom, namaLembar, seriTanggal, sorot, type Lembar } from './xlsx';
 
 const teks = (b: Uint8Array): string => new TextDecoder().decode(b);
 
@@ -82,6 +82,58 @@ describe('xlsx: workbook', () => {
   it('lebar kolom mengikuti isi terpanjang, dibatasi', () => {
     // "Peserta <Dua>" 13 + 2; tanggal 12 + 2; minimal 10.
     expect(lebarKolom(lembar[0])).toEqual([15, 14, 10]);
+  });
+});
+
+describe('xlsx: sel ber-highlight (B-14, D-35)', () => {
+  const lembar: Lembar[] = [
+    {
+      nama: 'Sorot',
+      kolom: [
+        { judul: 'Kategori' },
+        { judul: 'Skor', jenis: 'angka' },
+        { judul: 'Tanggal', jenis: 'tanggal' },
+        { judul: 'Waktu', jenis: 'tanggal-jam' },
+      ],
+      baris: [
+        [sorot('Kurang Sekali'), sorot(1), sorot('2026-11-10'), sorot('2026-11-10 12:00:00')],
+        [sorot('Baik', false), 4, sorot(null), sorot('=1+1')],
+      ],
+    },
+  ];
+  const isi = bacaZip(buatXlsx(lembar));
+  const sheet = isi.get('xl/worksheets/sheet1.xml')!;
+  const gaya = isi.get('xl/styles.xml')!;
+
+  it('teks, angka, tanggal, tanggal-jam memakai gaya sorot 5-8 dengan format tetap', () => {
+    expect(sheet).toContain('<c r="A2" t="inlineStr" s="5"><is><t xml:space="preserve">Kurang Sekali</t></is></c>');
+    expect(sheet).toContain('<c r="B2" s="8"><v>1</v></c>');
+    expect(sheet).toContain('<c r="C2" s="6"><v>46336</v></c>');
+    expect(sheet).toContain('<c r="D2" s="7"><v>46336.5</v></c>');
+  });
+
+  it('sorot(x, false) = sel biasa; sel kosong tetap kosong; teks tersorot tetap bukan rumus', () => {
+    expect(sheet).toContain('<c r="A3" t="inlineStr"><is><t xml:space="preserve">Baik</t></is></c>');
+    expect(sheet).toContain('<c r="B3" s="4"><v>4</v></c>');
+    expect(sheet).not.toContain('r="C3"');
+    expect(sheet).toContain('<c r="D3" t="inlineStr" s="5"><is><t xml:space="preserve">=1+1</t></is></c>');
+    expect(sheet).not.toContain('<f>');
+  });
+
+  it('styles.xml: jumlah gaya cocok, warna sama dengan highlight PDF', () => {
+    const jumlah = (tag: string) => Number(new RegExp(`<${tag} count="([0-9]+)"`).exec(gaya)![1]);
+    const xf = gaya.slice(gaya.indexOf('<cellXfs'), gaya.indexOf('</cellXfs>'));
+    expect((xf.match(/<xf /g) ?? []).length).toBe(jumlah('cellXfs'));
+    expect(jumlah('cellXfs')).toBe(9);
+    expect((gaya.match(/<font>/g) ?? []).length).toBe(jumlah('fonts'));
+    expect((gaya.match(/<fill>/g) ?? []).length).toBe(jumlah('fills'));
+    expect(gaya).toContain('<b/><sz val="11"/><color rgb="FFA9443A"/>');
+    expect(gaya).toContain('<fgColor rgb="FFFDE2E1"/>');
+  });
+
+  it('lebar kolom membaca isi sel tersorot', () => {
+    // "Kurang Sekali" 13 + 2.
+    expect(lebarKolom(lembar[0])[0]).toBe(15);
   });
 });
 

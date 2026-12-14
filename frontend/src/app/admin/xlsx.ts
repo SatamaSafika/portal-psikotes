@@ -1,6 +1,6 @@
 // Pembuat berkas Excel (.xlsx) kecil tanpa dependensi: SpreadsheetML di dalam ZIP tanpa kompresi.
 // Mendukung: beberapa lembar, baris judul bergaya, AutoFilter, freeze baris judul, lebar kolom otomatis,
-// format tanggal dan tanggal-jam, angka. Teks disimpan sebagai inline string (aman dari formula: tidak ada '=' yang dievaluasi).
+// format tanggal dan tanggal-jam, angka, sel ber-highlight (sorot). Teks disimpan sebagai inline string (aman dari formula: tidak ada '=' yang dievaluasi).
 
 export type JenisKolom = 'teks' | 'angka' | 'tanggal' | 'tanggal-jam';
 
@@ -9,7 +9,26 @@ export interface Kolom {
   jenis?: JenisKolom;
 }
 
-export type Nilai = string | number | null | undefined;
+export type NilaiDasar = string | number | null | undefined;
+
+/**
+ * Sel ber-highlight (B-14, D-35): latar #FDE2E1 dan teks merah tebal #A9443A, sama dengan highlight Cetak PDF.
+ * Format kolom (tanggal, angka) tetap berlaku. Buat lewat sorot(), jangan langsung.
+ */
+export interface SelSorot {
+  readonly nilai: NilaiDasar;
+  readonly sorot: true;
+}
+
+export type Nilai = NilaiDasar | SelSorot;
+
+/** Tandai sel untuk di-highlight bila `aktif`; bila tidak, nilai dikembalikan apa adanya. */
+export function sorot(nilai: NilaiDasar, aktif = true): Nilai {
+  return aktif ? { nilai, sorot: true } : nilai;
+}
+
+const isiSel = (v: Nilai): NilaiDasar => (typeof v === 'object' && v !== null ? v.nilai : v);
+const disorot = (v: Nilai): boolean => typeof v === 'object' && v !== null && v.sorot === true;
 
 export interface Lembar {
   nama: string;
@@ -127,17 +146,21 @@ export function namaLembar(nama: string): string {
   return nama.replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, 31) || 'Lembar';
 }
 
-// Indeks gaya di styles.xml: 0 biasa, 1 judul, 2 tanggal, 3 tanggal-jam, 4 angka.
+// Indeks gaya di styles.xml: 0 biasa, 1 judul, 2 tanggal, 3 tanggal-jam, 4 angka; 5-8 versi ber-highlight (sorot).
 const GAYA: Record<JenisKolom | 'judul', number> = { teks: 0, judul: 1, tanggal: 2, 'tanggal-jam': 3, angka: 4 };
+const GAYA_SOROT: Record<JenisKolom, number> = { teks: 5, tanggal: 6, 'tanggal-jam': 7, angka: 8 };
 
-function sel(ref: string, nilai: Nilai, jenis: JenisKolom): string {
+function sel(ref: string, v: Nilai, jenisKolom: JenisKolom): string {
+  const nilai = isiSel(v);
   if (nilai === null || nilai === undefined || nilai === '') return '';
-  if (jenis === 'tanggal' || jenis === 'tanggal-jam') {
+  const gaya = disorot(v) ? GAYA_SOROT : GAYA;
+  if (jenisKolom === 'tanggal' || jenisKolom === 'tanggal-jam') {
     const seri = typeof nilai === 'number' ? nilai : seriTanggal(nilai);
-    if (seri !== null) return `<c r="${ref}" s="${GAYA[jenis]}"><v>${seri}</v></c>`;
+    if (seri !== null) return `<c r="${ref}" s="${gaya[jenisKolom]}"><v>${seri}</v></c>`;
   }
-  if (typeof nilai === 'number' && Number.isFinite(nilai)) return `<c r="${ref}" s="${GAYA.angka}"><v>${nilai}</v></c>`;
-  return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escXml(String(nilai))}</t></is></c>`;
+  if (typeof nilai === 'number' && Number.isFinite(nilai)) return `<c r="${ref}" s="${gaya.angka}"><v>${nilai}</v></c>`;
+  const s = gaya.teks === 0 ? '' : ` s="${gaya.teks}"`;
+  return `<c r="${ref}" t="inlineStr"${s}><is><t xml:space="preserve">${escXml(String(nilai))}</t></is></c>`;
 }
 
 /** Lebar kolom dari isi terpanjang (karakter), dibatasi 10 sampai 50. */
@@ -145,7 +168,7 @@ export function lebarKolom(l: Lembar): number[] {
   return l.kolom.map((k, i) => {
     const jenis = k.jenis ?? 'teks';
     const isi = l.baris.map((b) => {
-      const v = b[i];
+      const v = isiSel(b[i]);
       if (v === null || v === undefined) return 0;
       if (jenis === 'tanggal') return 12;
       if (jenis === 'tanggal-jam') return 17;
@@ -182,20 +205,27 @@ const GAYA_XML =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
   '<numFmts count="2"><numFmt numFmtId="164" formatCode="dd mmm yyyy"/><numFmt numFmtId="165" formatCode="dd mmm yyyy hh:mm"/></numFmts>' +
-  '<fonts count="2"><font><sz val="11"/><color rgb="FF25364A"/><name val="Calibri"/><family val="2"/></font>' +
-  '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font></fonts>' +
-  '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
-  '<fill><patternFill patternType="solid"><fgColor rgb="FF193F69"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+  '<fonts count="3"><font><sz val="11"/><color rgb="FF25364A"/><name val="Calibri"/><family val="2"/></font>' +
+  '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>' +
+  '<font><b/><sz val="11"/><color rgb="FFA9443A"/><name val="Calibri"/><family val="2"/></font></fonts>' +
+  '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+  '<fill><patternFill patternType="solid"><fgColor rgb="FF193F69"/><bgColor indexed="64"/></patternFill></fill>' +
+  '<fill><patternFill patternType="solid"><fgColor rgb="FFFDE2E1"/><bgColor indexed="64"/></patternFill></fill></fills>' +
   '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
   '<border><left/><right/><top/><bottom style="medium"><color rgb="FFCB642B"/></bottom><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="5">' +
+  '<cellXfs count="9">' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
   '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">' +
   '<alignment vertical="center" wrapText="1"/></xf>' +
   '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf>' +
   '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf>' +
   '<xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+  // 5-8: sorot (teks, tanggal, tanggal-jam, angka), font merah tebal di latar merah muda.
+  '<xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+  '<xf numFmtId="164" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left"/></xf>' +
+  '<xf numFmtId="165" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left"/></xf>' +
+  '<xf numFmtId="1" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>' +
   '</cellXfs>' +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   '</styleSheet>';
