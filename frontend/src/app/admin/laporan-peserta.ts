@@ -52,6 +52,7 @@ import { GrafikInterval } from './grafik-interval';
         <tbody>
           <tr><th scope="row">Nama Kandidat</th><td>: {{ p.nama }}</td></tr>
           <tr><th scope="row">Level</th><td>: {{ level() }}</td></tr>
+          <tr><th scope="row">Departemen</th><td>: {{ p.departemen }}</td></tr>
           <tr><th scope="row">Sesi</th><td>: {{ p.nama_sesi }} · {{ p.mode === 'KELOMPOK' ? 'Serentak' : 'Individu' }}</td></tr>
           <tr><th scope="row">Tanggal</th><td>: {{ tanggal() }}</td></tr>
         </tbody>

@@ -13,6 +13,7 @@ import {
   labelLevel,
   teksKeadaanPapi,
   teksKeadaanSjt,
+  teksDepartemen,
   teksKetentuanPapi,
 } from './admin-alat';
 import { LABEL_STATUS, type BarisHasil, type KetentuanTes, type NormaPapi, type NormaSjt, type PesertaHasil } from './admin-model';
@@ -55,6 +56,7 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
   const kolom: Kolom[] = [
     { judul: 'Nama' },
     { judul: 'Email' },
+    { judul: 'Departemen' },
     { judul: 'Sesi' },
     { judul: 'Mode' },
     { judul: 'Tanggal tes', jenis: 'tanggal' },
@@ -86,6 +88,7 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
     return [
       p.nama,
       p.email,
+      p.departemen,
       p.nama_sesi,
       mode(p),
       p.tanggal[0] ?? null,
@@ -115,6 +118,7 @@ function lembarTes(jenis: JenisTes, peserta: PesertaHasil[]): Lembar {
   const kolom: Kolom[] = [
     { judul: 'Nama' },
     { judul: 'Email' },
+    { judul: 'Departemen' },
     { judul: 'Sesi' },
     { judul: 'Mode' },
     { judul: 'Tanggal tes', jenis: 'tanggal' },
@@ -135,6 +139,7 @@ function lembarTes(jenis: JenisTes, peserta: PesertaHasil[]): Lembar {
       .map((t): Nilai[] => [
         p.nama,
         t.email,
+        teksDepartemen(t.departemen),
         t.nama_sesi,
         mode(t),
         t.tanggal,
@@ -162,6 +167,7 @@ function lembarPapi(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
   const kolom: Kolom[] = [
     { judul: 'Nama' },
     { judul: 'Email' },
+    { judul: 'Departemen' },
     { judul: 'Sesi' },
     { judul: 'Mode' },
     { judul: 'Tanggal tes', jenis: 'tanggal' },
@@ -192,6 +198,7 @@ function lembarPapi(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
         const awal: Nilai[] = [
           p.nama,
           t.email,
+          teksDepartemen(t.departemen),
           t.nama_sesi,
           mode(t),
           t.tanggal,
@@ -230,12 +237,13 @@ function lembarPapi(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
 /**
  * Lembar SJT (B-10, Format Rekapitulasi Norma SJT, D-26 no. 9): satu baris per kompetensi untuk hasil valid supaya mudah
  * difilter; Nilai akhir, Keputusan akhir, dan Deskripsi diulang di tiap baris peserta. Satu baris keadaan untuk Belum
- * dihitung atau Hasil tidak valid. Definisi dan deskripsi hanya di sini dan di PDF. Departemen menyusul di B-16.
+ * dihitung atau Hasil tidak valid. Definisi dan deskripsi hanya di sini dan di PDF.
  */
 function lembarSjt(peserta: PesertaHasil[], bahan: BahanPapi): Lembar {
   const kolom: Kolom[] = [
     { judul: 'Nama' },
     { judul: 'Email' },
+    { judul: 'Departemen' },
     { judul: 'Sesi' },
     { judul: 'Mode' },
     { judul: 'Tanggal tes', jenis: 'tanggal' },
@@ -262,6 +270,7 @@ function lembarSjt(peserta: PesertaHasil[], bahan: BahanPapi): Lembar {
         const awal: Nilai[] = [
           p.nama,
           t.email,
+          teksDepartemen(t.departemen),
           t.nama_sesi,
           mode(t),
           t.tanggal,
@@ -302,7 +311,11 @@ function lembarKeterangan(peserta: PesertaHasil[], k: KeteranganEkspor): Lembar 
       ['Filter nama', k.cari?.trim() || 'Semua nama'],
       ['Jumlah peserta', peserta.length],
       ['Isi', 'Tes yang sudah selesai, ditambah Papikostik yang dihentikan (Tidak selesai, tanpa skor). Satu baris rekap per peserta per sesi.'],
-      ['Skoring', 'Kategori dan skor akhir mengikuti aturan skoring yang dikonfirmasi HC. Koran: N = benar / 22, dibulatkan.'],
+      [
+        'Departemen',
+        'Isian peserta saat verifikasi, per tes. Rekap menggabungkan isian yang berbeda dengan " / "; "—" = tidak ada isian (tes sebelum fitur ini).',
+      ],
+      ['Skoring','Kategori dan skor akhir mengikuti aturan skoring yang dikonfirmasi HC. Koran: N = benar / 22, dibulatkan.'],
       [
         'Papikostik',
         'Satu baris per dimensi. Kecocokan dinilai per dimensi penentu level peserta; tidak ada kesimpulan keseluruhan. ' +

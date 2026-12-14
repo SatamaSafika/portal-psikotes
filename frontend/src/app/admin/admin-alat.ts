@@ -81,19 +81,37 @@ const normalNama = (nama: string | null): string => (nama ?? '').trim().replace(
 
 function buatPeserta(kunci: string, tes: BarisHasil[], namaSama: boolean): PesertaHasil {
   const a = tes[0];
+  const urut = [...tes].sort((x, y) => DAFTAR_TES.indexOf(x.jenis_tes) - DAFTAR_TES.indexOf(y.jenis_tes));
   return {
     kunci,
     nama: a.nama ?? a.email ?? '—',
     email: a.email,
     level: a.level ?? 'OPERATOR',
+    departemen: gabungDepartemen(urut),
     sesi_id: a.sesi_id,
     nama_sesi: a.nama_sesi,
     mode: a.mode,
     tanggal: [...new Set(tes.map((t) => t.tanggal))].sort(),
-    tes: [...tes].sort((x, y) => DAFTAR_TES.indexOf(x.jenis_tes) - DAFTAR_TES.indexOf(y.jenis_tes)),
+    tes: urut,
     nama_sama: namaSama,
     catatan: catatanTerbaru(tes),
   };
+}
+
+/** Isian Departemen satu baris ujian untuk tampilan; "—" bila kosong (baris sebelum B-16). */
+export const teksDepartemen = (d: string | null | undefined): string => d?.trim().replace(/\s+/g, ' ') || '—';
+
+/**
+ * Departemen diisi peserta per tes (B-16), jadi bisa berbeda antartes. Nilai unik (tanpa membedakan huruf besar/kecil,
+ * ejaan pertama menurut urutan baku tes) digabung " / " supaya HC melihat semuanya; "—" bila tidak ada isian.
+ */
+export function gabungDepartemen(tes: BarisHasil[]): string {
+  const unik = new Map<string, string>();
+  for (const t of tes) {
+    const d = teksDepartemen(t.departemen);
+    if (d !== '—' && !unik.has(d.toLowerCase())) unik.set(d.toLowerCase(), d);
+  }
+  return unik.size > 0 ? [...unik.values()].join(' / ') : '—';
 }
 
 /** Catatan HC disimpan ke semua tes satu laporan; ambil yang paling akhir disimpan (format waktu YYYY-MM-DD HH:MM:SS). */

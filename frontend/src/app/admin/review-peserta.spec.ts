@@ -51,11 +51,19 @@ describe('Review peserta (B-12)', () => {
       baris(1, {}),
     ])[0];
 
-  it('identitas: nama, level, sesi dengan mode, tanggal', () => {
+  it('identitas: nama, level, departemen, sesi dengan mode, tanggal; baris lama tanpa departemen = —', () => {
     buka(peserta());
     expect([...akar().querySelectorAll('.identitas-review > div')].map(teks)).toEqual([
-      'Nama Peserta Satu', 'Level Operator', 'Sesi Sesi Uji · Serentak', 'Tanggal 7 Desember 2026',
+      'Nama Peserta Satu', 'Level Operator', 'Departemen —', 'Sesi Sesi Uji · Serentak', 'Tanggal 7 Desember 2026',
     ]);
+  });
+
+  it('departemen berbeda antartes ditampilkan semua, digabung " / " (B-16)', () => {
+    buka(kelompokkanPeserta([
+      baris(2, { jenis_tes: 'TIU5', departemen: 'Gudang', hasil_rinci: null }),
+      baris(1, { departemen: 'Produksi' }),
+    ])[0]);
+    expect(teks(akar().querySelectorAll('.identitas-review > div')[2])).toBe('Departemen Produksi / Gudang');
   });
 
   it('Hasil per tes urut baku, keterangan dari server, skor Koran berupa empat angka', () => {

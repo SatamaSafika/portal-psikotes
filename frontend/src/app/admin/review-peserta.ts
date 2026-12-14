@@ -53,6 +53,7 @@ import { GrafikInterval } from './grafik-interval';
       <section class="identitas-review" aria-label="Identitas peserta">
         <div><span>Nama</span>&ngsp;<strong>{{ p.nama }}</strong></div>
         <div><span>Level</span>&ngsp;<b>{{ level() }}</b></div>
+        <div><span>Departemen</span>&ngsp;<b>{{ p.departemen }}</b></div>
         <div><span>Sesi</span>&ngsp;<b>{{ p.nama_sesi }} · {{ p.mode === 'KELOMPOK' ? 'Serentak' : 'Individu' }}</b></div>
         <div><span>Tanggal</span>&ngsp;<b>{{ tanggal() }}</b></div>
       </section>

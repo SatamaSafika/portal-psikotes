@@ -25,7 +25,7 @@ const tes = (ujian_id: number, ubah: Partial<BarisHasil>): BarisHasil => ({
 });
 
 const PESERTA: PesertaHasil = {
-  kunci: 'k1', nama: 'Peserta Satu', email: 'satu@contoh.test', level: 'OPERATOR', sesi_id: 1, nama_sesi: 'Sesi Contoh',
+  kunci: 'k1', nama: 'Peserta Satu', email: 'satu@contoh.test', level: 'OPERATOR', departemen: 'Produksi', sesi_id: 1, nama_sesi: 'Sesi Contoh',
   mode: 'KELOMPOK', tanggal: ['2026-12-07'], nama_sama: false,
   catatan: { catatan_hc: null, catatan_hc_pada: null, catatan_hc_oleh: null },
   tes: [
@@ -60,6 +60,7 @@ describe('Cetak PDF Operator: template prototipe v54 (B-13)', () => {
     expect([...akar.querySelectorAll('.laporan-identitas tr')].map((tr) => [...tr.children].map(teks).join(' '))).toEqual([
       'Nama Kandidat : Peserta Satu',
       'Level : Operator',
+      'Departemen : Produksi',
       'Sesi : Sesi Contoh · Serentak',
       'Tanggal : 7 Desember 2026',
     ]);

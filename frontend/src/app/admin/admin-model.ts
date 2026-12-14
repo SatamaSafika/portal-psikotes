@@ -217,6 +217,8 @@ export interface BarisHasil {
   mode: ModeSesi;
   email: string | null;
   nama: string | null;
+  /** Departemen Asal atau Yang Dilamar (db/16, B-16); null untuk baris sebelum fitur ini. Tampilkan lewat PesertaHasil. */
+  departemen?: string | null;
   status: string;
   selesai_pada: string | null;
   jumlah_benar: number | null;
@@ -398,6 +400,8 @@ export interface PesertaHasil {
   email: string | null;
   /** Kode level jabatan peserta (dari tes pertamanya), contoh OPERATOR. */
   level: string;
+  /** Departemen dari semua tes peserta: nilai unik digabung " / ", "—" bila tidak ada (baris sebelum B-16). */
+  departemen: string;
   sesi_id: number | null;
   nama_sesi: string;
   mode: ModeSesi;

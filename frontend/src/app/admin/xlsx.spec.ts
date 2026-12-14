@@ -116,6 +116,23 @@ describe('isi laporan Excel', () => {
     const l = lembarLaporan(peserta, { ...ket, jenis: 'KORAN' });
     expect(l.map((x) => x.nama)).toEqual(['Rekap Peserta', 'Tes Koran - Kraepelin', 'Keterangan']);
     expect(l[1].kolom.some((k) => k.judul.startsWith('N'))).toBe(true);
-    expect(l[1].baris[0][5]).toBe('Selesai (waktu habis)');
+    const kol = (judul: string) => l[1].kolom.findIndex((k) => k.judul === judul);
+    expect(l[1].baris[0][kol('Status')]).toBe('Selesai (waktu habis)');
+  });
+
+  it('Departemen setelah Email di rekap dan lembar tes (B-16): unik digabung, per tes, "—" untuk baris lama', () => {
+    const p = kelompokkanPeserta([
+      baris(1, 'TIU5', { departemen: '  Produksi ' }),
+      baris(2, 'KORAN', { departemen: 'produksi' }),
+      baris(3, 'TIU6', { departemen: 'Gudang' }),
+    ]);
+    const l = lembarLaporan(p, ket);
+    for (const x of l.slice(0, -1)) expect(x.kolom.map((k) => k.judul).slice(0, 3)).toEqual(['Nama', 'Email', 'Departemen']);
+    // Koran dulu menurut urutan baku, jadi ejaan Koran yang dipakai; TIU 5 sama tanpa beda huruf besar/kecil.
+    expect(l[0].baris[0][2]).toBe('produksi / Gudang');
+    expect(l.find((x) => x.nama === 'TIU 5')!.baris[0][2]).toBe('Produksi');
+    const lama = lembarLaporan(kelompokkanPeserta([baris(1, 'TIU5', {})]), ket);
+    expect(lama[0].baris[0][2]).toBe('—');
+    expect(lama[1].baris[0][2]).toBe('—');
   });
 });
