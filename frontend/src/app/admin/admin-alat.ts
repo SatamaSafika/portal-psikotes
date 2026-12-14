@@ -238,6 +238,15 @@ const ALASAN_KEWAJARAN: Readonly<Record<string, string>> = {
   kualitas_rendah: 'Kualitas 30% atau kurang',
 };
 
+/**
+ * Aturan tanda (Perlu perhatian, highlight Cetak PDF dan Ekspor Excel), satu tempat untuk semua keluaran:
+ * - aspek Kraepelin: skor 1-2 (Kurang Sekali/Kurang), D-26 no. 3;
+ * - TIU 5 dan TIU 6: hanya skor 1 (Kurang Sekali), D-27 no. 5 (temuan D-29, diperbaiki di B-14).
+ * Warna chip skor di layar (nadaSkor) tidak memakai aturan ini.
+ */
+export const aspekKraepelinDitandai = (skor: number | null | undefined): boolean => skor != null && skor <= 2;
+export const tiuDitandai = (skor: number | null | undefined): boolean => skor != null && skor <= 1;
+
 /** Satu catatan perhatian: kelompok untuk chip di kartu ringkasan, teks untuk daftar di baris detail. */
 export interface CatatanPerhatian {
   kelompok: string;
@@ -247,7 +256,7 @@ export interface CatatanPerhatian {
 /**
  * Catatan "Perlu perhatian" satu peserta, urut tes baku (K-30; D-18 diubah HC 8 Des, D-20, B-11a):
  * - setiap aspek Kraepelin skor 1-2 (Kurang Sekali/Kurang) dan Kraepelin tidak lolos cek kewajaran;
- * - TIU 5 dan TIU 6 skor 1-2 (Kurang Sekali/Kurang).
+ * - TIU 5 dan TIU 6 skor 1 (Kurang Sekali) saja, D-27 no. 5.
  * Papikostik tidak masuk (D-26 no. 3, D-31): "Belum sesuai" tidak ditandai, dan dimensi Rendah hanya diwarnai di
  * Cetak PDF; pill di layar dibahas lagi di B-13.
  * - setiap kompetensi SJT kategori Rendah (K-45, B-10). Keputusan "Tidak Direkomendasikan" tidak menjadi catatan tersendiri.
@@ -272,14 +281,14 @@ export function catatanPerhatian(p: PesertaHasil, k: KetentuanTes | null = null)
       continue;
     }
     if (t.jenis_tes !== 'KORAN') {
-      if (t.skor_akhir !== null && t.skor_akhir <= 2) {
+      if (tiuDitandai(t.skor_akhir)) {
         const nama = LABEL_TES_SINGKAT[t.jenis_tes];
-        catatan.push({ kelompok: `${nama} Kurang`, teks: `${nama}: ${t.skor_akhir} (${t.kategori ?? '-'})` });
+        catatan.push({ kelompok: `${nama} Kurang Sekali`, teks: `${nama}: ${t.skor_akhir} (${t.kategori ?? '-'})` });
       }
       continue;
     }
     for (const a of aspekKraepelin(t)) {
-      if (a.skor !== null && a.skor <= 2) {
+      if (aspekKraepelinDitandai(a.skor)) {
         catatan.push({ kelompok: `${a.nama} Kurang`, teks: `Kinerja: ${a.nama} ${a.skor} (${a.kategori ?? '-'})` });
       }
     }

@@ -101,7 +101,7 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     // Email tidak tampil di tabel (prototipe v54).
     expect(teks(akar().querySelector('.tabel-hasil'))).not.toContain('@contoh.test');
     expect([...kartu.querySelectorAll('.chip-perhatian li')].map(teks)).toEqual([
-      'Ketahanan Kurang 1', 'Tidak lolos cek kewajaran 1', 'TIU 6 Kurang 1',
+      'Ketahanan Kurang 1', 'Tidak lolos cek kewajaran 1', 'TIU 6 Kurang Sekali 1',
     ]);
     expect(barisHasil().map((b) => teks(sel(b, 'Perhatian')))).toEqual(['2 catatan', '1 catatan', '—']);
 

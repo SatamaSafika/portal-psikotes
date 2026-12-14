@@ -97,6 +97,17 @@ describe('Cetak PDF Operator: template prototipe v54 (B-13)', () => {
     expect([...tiu.querySelectorAll('tbody tr')].map((r) => r.classList.contains('flag'))).toEqual([false, true]);
   });
 
+  it('highlight TIU hanya Kurang Sekali (D-27 no. 5): TIU skor 2 Kurang tidak ditandai', () => {
+    const akar = render({
+      ...PESERTA,
+      tes: [tes(3, { jenis_tes: 'TIU6', kategori: 'Kurang', skor_akhir: 2, ringkasan_interval: null, hasil_rinci: null, n_koran: null })],
+    });
+    const tiu = akar.querySelector('.laporan-bagian')!;
+    expect(teks(tiu.querySelector('h3'))).toBe('Analisa Tes TIU');
+    expect(tiu.querySelector('tbody tr')!.classList).not.toContain('flag');
+    expect(tiu.querySelector('.flagc')).toBeNull();
+  });
+
   it('Catatan HC tercetak; kosong menjadi kotak kosong tanpa teks contoh', () => {
     let akar = render(PESERTA, 'Perlu pendampingan.\nCek ulang.');
     expect(teks(akar.querySelector('.laporan-catatan b'))).toBe('Catatan HC/Area Pengembangan');

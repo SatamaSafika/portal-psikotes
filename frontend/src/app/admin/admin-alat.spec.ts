@@ -3,6 +3,7 @@ import { tampilToken } from '../halaman/verifikasi';
 import type { JenisTes } from '../core/model';
 import {
   aspekKraepelin,
+  aspekKraepelinDitandai,
   batasAtas,
   buatCsv,
   catatanPerhatian,
@@ -19,6 +20,7 @@ import {
   persenKuota,
   ringkasHasil,
   ringkasPerhatian,
+  tiuDitandai,
   skalaGantt,
   skalaGrafik,
   statusPerSesi,
@@ -49,7 +51,9 @@ describe('tabel hasil v54 (B-11)', () => {
     jumlah_dijawab: 130, n_koran: 5, kategori: 'Kurang Sekali', skor_akhir: 1, ringkasan_interval: null, persetujuan_pada: null,
     persetujuan_versi: null, catatan_hc: null, catatan_hc_pada: null, catatan_hc_oleh: null, ...ubah,
   });
-  const tiu = (jenis_tes: JenisTes, skor_akhir: number): BarisHasil => ({ ...koran({}), ujian_id: 2, jenis_tes, skor_akhir, kategori: 'Kurang', n_koran: null });
+  const KATEGORI_TIU = ['', 'Kurang Sekali', 'Kurang', 'Cukup', 'Baik', 'Baik Sekali'];
+  const tiu = (jenis_tes: JenisTes, skor_akhir: number): BarisHasil =>
+    ({ ...koran({}), ujian_id: 2, jenis_tes, skor_akhir, kategori: KATEGORI_TIU[skor_akhir], n_koran: null });
 
   it('nada skor tanpa merah: 1-2 rendah, 3 tengah, 4 baik, 5 baik sekali, kosong', () => {
     expect([1, 2, 3, 4, 5, null].map(nadaSkor)).toEqual(['rendah', 'rendah', 'tengah', 'baik', 'baik-sekali', 'kosong']);
@@ -75,7 +79,7 @@ describe('tabel hasil v54 (B-11)', () => {
     ]);
   });
 
-  it('catatan perhatian: aspek Kraepelin skor 1-2, tidak lolos kewajaran, lalu TIU skor 1-2 (urut baku; D-20)', () => {
+  it('catatan perhatian: aspek Kraepelin skor 1-2, tidak lolos kewajaran, lalu TIU Kurang Sekali (urut baku; D-27 no. 5)', () => {
     const [p] = kelompokkanPeserta([
       koran({ hasil_rinci: rinci({ lolos_kewajaran: false, alasan_kewajaran: ['kualitas_rendah'] }) }),
       tiu('TIU5', 1),
@@ -84,15 +88,21 @@ describe('tabel hasil v54 (B-11)', () => {
       { kelompok: 'Ketahanan Kurang', teks: 'Kinerja: Ketahanan 2 (Kurang)' },
       { kelompok: 'Ketelitian Kurang', teks: 'Kinerja: Ketelitian 1 (Kurang Sekali)' },
       { kelompok: 'Tidak lolos cek kewajaran', teks: 'Kinerja: tidak lolos cek kewajaran (Kualitas 30% atau kurang)' },
-      { kelompok: 'TIU 5 Kurang', teks: 'TIU 5: 1 (Kurang)' },
+      { kelompok: 'TIU 5 Kurang Sekali', teks: 'TIU 5: 1 (Kurang Sekali)' },
     ]);
   });
 
-  it('catatan perhatian TIU (B-11a): skor 1-2 dihitung, skor 3 ke atas dan belum dihitung tidak', () => {
-    const [kurang] = kelompokkanPeserta([tiu('TIU5', 1), tiu('TIU6', 2)]);
-    expect(catatanPerhatian(kurang).map((c) => c.kelompok)).toEqual(['TIU 5 Kurang', 'TIU 6 Kurang']);
-    const [baik] = kelompokkanPeserta([tiu('TIU5', 3), { ...tiu('TIU6', 4), skor_akhir: null }]);
-    expect(catatanPerhatian(baik)).toEqual([]);
+  it('catatan perhatian TIU (D-27 no. 5, temuan D-29): hanya Kurang Sekali; Kurang, 3 ke atas, dan belum dihitung tidak', () => {
+    const [kurangSekali] = kelompokkanPeserta([tiu('TIU5', 1), tiu('TIU6', 1)]);
+    expect(catatanPerhatian(kurangSekali).map((c) => c.kelompok)).toEqual(['TIU 5 Kurang Sekali', 'TIU 6 Kurang Sekali']);
+    const [lain] = kelompokkanPeserta([tiu('TIU5', 2), { ...tiu('TIU6', 4), skor_akhir: null }]);
+    expect(catatanPerhatian(lain)).toEqual([]);
+    expect(catatanPerhatian(kelompokkanPeserta([tiu('TIU6', 3)])[0])).toEqual([]);
+  });
+
+  it('aturan tanda: aspek Kraepelin skor 1-2, TIU hanya skor 1; null tidak ditandai', () => {
+    expect([1, 2, 3, null].map(aspekKraepelinDitandai)).toEqual([true, true, false, false]);
+    expect([1, 2, 3, null].map(tiuDitandai)).toEqual([true, false, false, false]);
   });
 
   it('ringkasan Perlu perhatian: jumlah peserta, jumlah catatan, chip per kelompok', () => {

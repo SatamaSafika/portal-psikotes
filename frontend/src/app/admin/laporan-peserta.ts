@@ -3,6 +3,7 @@ import {
   LABEL_TES_SINGKAT,
   TEKS_NORMA_HILANG,
   aspekKraepelin,
+  aspekKraepelinDitandai,
   deskripsiKeputusanSjt,
   dimensiPapiLaporan,
   formatDurasi,
@@ -17,6 +18,7 @@ import {
   teksKeadaanPapi,
   teksKeadaanSjt,
   teksKetentuanPapi,
+  tiuDitandai,
   type AspekTampil,
   type BarisDimensiPapi,
   type BarisKecocokanPapi,
@@ -65,10 +67,10 @@ import { GrafikInterval } from './grafik-interval';
             <thead><tr><th>Aspek Penilaian</th><th class="kol-skor">Skor</th><th>Kategori</th></tr></thead>
             <tbody>
               @for (a of aspek(); track a.nama) {
-                <tr [class.flag]="rendah(a.skor)">
+                <tr [class.flag]="aspekDitandai(a.skor)">
                   <td><b>{{ a.nama }} Kerja</b></td>
                   <td>{{ a.skor ?? '—' }}</td>
-                  <td [class.flagc]="rendah(a.skor)">{{ a.kategori ?? a.ket ?? '—' }}</td>
+                  <td [class.flagc]="aspekDitandai(a.skor)">{{ a.kategori ?? a.ket ?? '—' }}</td>
                 </tr>
               }
             </tbody>
@@ -86,10 +88,10 @@ import { GrafikInterval } from './grafik-interval';
             <thead><tr><th>Tes</th><th class="kol-skor">Skor</th><th>Kategori</th></tr></thead>
             <tbody>
               @for (t of tiu(); track t.ujian_id) {
-                <tr [class.flag]="rendah(t.skor_akhir)">
+                <tr [class.flag]="tiuDitandai(t.skor_akhir)">
                   <td><b>{{ labelTes[t.jenis_tes] }}</b></td>
                   <td>{{ t.skor_akhir ?? '—' }}</td>
-                  <td [class.flagc]="rendah(t.skor_akhir)">{{ t.kategori ?? 'Belum dihitung' }}</td>
+                  <td [class.flagc]="tiuDitandai(t.skor_akhir)">{{ t.kategori ?? 'Belum dihitung' }}</td>
                 </tr>
               }
             </tbody>
@@ -277,8 +279,7 @@ export class LaporanPeserta {
   protected readonly ketentuanPapi = teksKetentuanPapi;
   protected readonly labelKecocokan = labelKecocokan;
 
-  /** Kurang / Kurang Sekali (skor 1-2) diberi highlight di PDF. */
-  protected rendah(skor: number | null): boolean {
-    return skor !== null && skor <= 2;
-  }
+  /** Highlight PDF: aspek Kraepelin skor 1-2, TIU hanya skor 1 (aturan di admin-alat). */
+  protected readonly aspekDitandai = aspekKraepelinDitandai;
+  protected readonly tiuDitandai = tiuDitandai;
 }
