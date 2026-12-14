@@ -126,7 +126,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (p of peserta(); track p.kunci; let i = $index) {
+            @for (p of pesertaHalaman(); track p.kunci; let i = $index) {
               @let catatanP = catatanUntukPerhatian(p);
               @let koran = tesUntuk(p, 'KORAN');
               @let papi = tesUntuk(p, 'PAPI');
@@ -331,12 +331,13 @@
                           }
                         </section>
                       }
+                      <!-- H-8, D-37: cukup jumlah; rincian butir ditandai di Cetak PDF dan Ekspor Excel. -->
                       <section class="catatan-perhatian">
-                        <h4>Catatan perhatian <span class="jumlah-catatan">{{ catatanP.length }}</span><small>rincian ditandai di Cetak PDF</small></h4>
+                        <h4>Catatan perhatian</h4>
                         @if (catatanP.length > 0) {
-                          <ul>
-                            @for (c of catatanP; track $index) { <li>{{ c.teks }}</li> }
-                          </ul>
+                          <p class="ringkas-catatan">
+                            <span class="jumlah-catatan">{{ catatanP.length }}</span>&ngsp;catatan perhatian. Skornya ada di review lengkap; rinciannya ditandai di Cetak PDF dan Ekspor Excel.
+                          </p>
                         } @else {
                           <p class="teks-redup teks-kecil">Tidak ada catatan.</p>
                         }
@@ -351,6 +352,16 @@
             }
           </tbody>
         </table>
+        @if (jumlahHalaman() > 1) {
+          <!-- Paging 50 baris (B-4, D-38): hanya tabel; ringkasan, pill, Excel, dan Cetak PDF tetap semua baris terfilter. -->
+          <nav class="paging-hasil" aria-label="Halaman tabel hasil">
+            <button type="button" class="tombol tombol-garis-navy" [disabled]="halamanTampil() === 1"
+                    (click)="keHalaman(halamanTampil() - 1)">Sebelumnya</button>
+            <span class="teks-redup" aria-live="polite">Halaman {{ halamanTampil() }} dari {{ jumlahHalaman() }} · baris {{ rentangHalaman() }}</span>
+            <button type="button" class="tombol tombol-garis-navy" [disabled]="halamanTampil() === jumlahHalaman()"
+                    (click)="keHalaman(halamanTampil() + 1)">Berikutnya</button>
+          </nav>
+        }
         <app-catatan class="catatan-bawah">
           Satu baris per peserta per sesi, hanya tes yang selesai (Papikostik yang dihentikan batas pengaman tampil "Tidak selesai", tanpa skor).
           Kraepelin = skor Ketahanan · Kualitas · Ketelitian · Kestabilan (1 sampai 5);
@@ -359,7 +370,8 @@
           "–" berarti belum dihitung ulang atau tidak dapat dihitung, "—" berarti tidak diujikan. Kategori lengkap, interpretasi, dan
           highlight ada di Review, Cetak PDF, dan Ekspor Excel.
           Peserta serentak digabung menurut nama dalam sesi yang sama; nama sama untuk tes yang sama tidak digabung dan ditandai.
-          Filter, pill, Cari nama, Ekspor Excel, dan Cetak PDF memakai baris yang sedang tampil.
+          Tabel menampilkan 50 baris per halaman; ringkasan, Ekspor Excel, dan Cetak PDF memakai semua baris hasil filter, pill, dan Cari nama
+          (bukan hanya halaman yang tampil).
         </app-catatan>
       </div>
     </div>

@@ -1454,11 +1454,12 @@ details.templat {
   font-size: 0.875rem;
 
   // Lebar kolom (prototipe v54): Peserta dan Sesi lega, sub-kolom skor ramping, tanpa scroll horizontal.
+  // B-7: kolom TIU dilebarkan (skor + chip "Kurang Sekali" bertumpuk di 1280), diambil dari Peserta, Sesi, Kraepelin.
   .k-buka { width: 44px; }
-  .k-peserta { width: 18%; }
-  .k-sesi { width: 12%; }
-  .k-kraepelin { width: 13%; }
-  .k-tiu { width: 9%; }
+  .k-peserta { width: 16.5%; }
+  .k-sesi { width: 11%; }
+  .k-kraepelin { width: 12.5%; }
+  .k-tiu { width: 10.5%; }
   .k-papi { width: 9.5%; }
   .k-sjt { width: 6.5%; }
   .k-perhatian { width: 10%; }
@@ -1482,9 +1483,21 @@ details.templat {
     }
   }
 
-  // Header Hasil tes #EDF2F8 di kedua baris kepala, judul grup rata kiri bergaris bawah navy.
+  // Header Hasil tes biru muda di kedua baris kepala, judul grup rata kiri bergaris bawah navy (H-5).
   th.g-hasil {
-    background: #edf2f8;
+    background: var(--biru-muda);
+  }
+
+  // B-7: skor dan chip kategori turun baris di dalam sel bila kolom sempit, chip boleh dua baris; tidak keluar sel.
+  .skor-tiu {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  td .kategori-chip {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.25;
   }
 
   .grup-kepala th.g-hasil {
@@ -1550,12 +1563,17 @@ details.templat {
     overflow-wrap: anywhere;
   }
 
+  // Tanggal boleh turun baris di dalam kolom Sesi (tidak melewati garis kolom), ikon tetap di baris pertama.
   .tanggal-sesi {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 4px;
     margin-top: 2px;
-    white-space: nowrap;
+
+    app-ikon {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
   }
 
   // Aksi: Review navy berlabel, Cetak dan Jawaban kotak ikon 34px (label lewat aria-label dan title).
@@ -1842,6 +1860,40 @@ details.templat {
   background: #ffe9d1;
   color: #9a4d07;
   font-size: 0.7rem;
+}
+
+// H-8 (D-37): Catatan perhatian di baris terbuka cukup jumlah.
+.ringkas-catatan {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+
+  .jumlah-catatan {
+    margin-left: 0;
+  }
+}
+
+// Paging tabel Hasil (B-4, D-38).
+.paging-hasil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 16px;
+  padding: 16px 0 4px;
+  border-top: 1px solid var(--garis-halus);
+
+  .tombol {
+    min-height: 38px;
+  }
+
+  // Ponsel: keterangan halaman di atas, dua tombol sebaris di bawahnya.
+  @media (max-width: 480px) {
+    span {
+      order: -1;
+      width: 100%;
+      text-align: center;
+    }
+  }
 }
 
 // Kartu bertumpuk: layar <= 1100 px, dan saat panel Review terbuka (tabel menyempit).

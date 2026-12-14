@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { Avatar } from '../bersama/avatar';
 import { Catatan } from '../bersama/catatan';
 import { kodeGalat, pesanGalat } from '../core/api.service';
@@ -38,6 +38,9 @@ import { lembarLaporan } from './laporan-excel';
 import { LaporanPeserta } from './laporan-peserta';
 import { ReviewPeserta } from './review-peserta';
 import { buatXlsx, unduhXlsx } from './xlsx';
+
+/** Baris tabel Hasil per halaman (D-38). */
+export const BARIS_PER_HALAMAN = 50;
 
 /** Norma satu tes gagal dimuat; `asal` = galat dari ApiAdmin (kode dan pesan server). */
 class GalatNorma extends Error {
@@ -108,6 +111,43 @@ export class AdminHasil implements OnInit {
     const k = this.ketentuan();
     return this.tampilan() === 'perhatian' ? daftar.filter((p) => catatanPerhatian(p, k).length > 0) : daftar;
   });
+
+  // ----- Paging tabel (B-4, D-38) -----
+  /**
+   * Halaman tabel (mulai 1). Kembali ke 1 setiap filter, sesi, kata cari, atau pill berubah; tidak berubah saat data
+   * diperbarui di tempat (mis. catatan HC disimpan), supaya HC tetap di halaman yang sama.
+   */
+  protected readonly halaman = linkedSignal({
+    source: () => [this.jenis(), this.sesi(), this.tanggal(), this.cari(), this.tampilan()],
+    computation: () => 1,
+  });
+
+  protected readonly jumlahHalaman = computed(() => Math.max(1, Math.ceil(this.peserta().length / BARIS_PER_HALAMAN)));
+
+  /** Halaman yang ditampilkan: dijepit ke jangkauan, supaya data yang menyusut tidak menghasilkan tabel kosong. */
+  protected readonly halamanTampil = computed(() => Math.min(Math.max(1, this.halaman()), this.jumlahHalaman()));
+
+  /**
+   * Hanya baris halaman ini yang dirender. Ringkasan, pill, Ekspor Excel, Cetak PDF, Review, Detail jawaban, dan
+   * Pratinjau tetap memakai semua baris terfilter (`peserta`), bukan halaman ini.
+   */
+  protected readonly pesertaHalaman = computed(() => {
+    const awal = (this.halamanTampil() - 1) * BARIS_PER_HALAMAN;
+    return this.peserta().slice(awal, awal + BARIS_PER_HALAMAN);
+  });
+
+  /** "51-100 dari 312"; kosong bila tidak ada baris. */
+  protected readonly rentangHalaman = computed(() => {
+    const total = this.peserta().length;
+    if (total === 0) return '';
+    const awal = (this.halamanTampil() - 1) * BARIS_PER_HALAMAN + 1;
+    return `${awal}-${Math.min(total, awal + BARIS_PER_HALAMAN - 1)} dari ${total}`;
+  });
+
+  protected keHalaman(n: number): void {
+    this.halaman.set(Math.min(Math.max(1, n), this.jumlahHalaman()));
+    this.keAtas();
+  }
 
   /**
    * Kartu ringkasan (prototipe v54): Peserta + level, Hasil tes + jenis, Perlu perhatian + chip per kelompok catatan.

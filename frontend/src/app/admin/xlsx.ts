@@ -2,7 +2,11 @@
 // Mendukung: beberapa lembar, baris judul bergaya, AutoFilter, freeze baris judul, lebar kolom otomatis,
 // format tanggal dan tanggal-jam, angka, sel ber-highlight (sorot). Teks disimpan sebagai inline string (aman dari formula: tidak ada '=' yang dievaluasi).
 
-export type JenisKolom = 'teks' | 'angka' | 'tanggal' | 'tanggal-jam';
+/**
+ * 'persen' = persentase kompetensi (37.5) dengan format satu desimal "0.0" (D-36 no. 4); 'persen-2' = nilai akhir SJT
+ * dengan dua desimal "0.00", sama dengan layar dan PDF (73,61%). Nilai sel tetap angka asli, hanya tampilannya.
+ */
+export type JenisKolom = 'teks' | 'angka' | 'persen' | 'persen-2' | 'tanggal' | 'tanggal-jam';
 
 export interface Kolom {
   judul: string;
@@ -146,9 +150,11 @@ export function namaLembar(nama: string): string {
   return nama.replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, 31) || 'Lembar';
 }
 
-// Indeks gaya di styles.xml: 0 biasa, 1 judul, 2 tanggal, 3 tanggal-jam, 4 angka; 5-8 versi ber-highlight (sorot).
-const GAYA: Record<JenisKolom | 'judul', number> = { teks: 0, judul: 1, tanggal: 2, 'tanggal-jam': 3, angka: 4 };
-const GAYA_SOROT: Record<JenisKolom, number> = { teks: 5, tanggal: 6, 'tanggal-jam': 7, angka: 8 };
+// Indeks gaya di styles.xml: 0 biasa, 1 judul, 2 tanggal, 3 tanggal-jam, 4 angka; 5-8 versi ber-highlight (sorot);
+// 9-10 persen (biasa, sorot), 11-12 persen-2 (ditambah di akhir supaya indeks lama tidak bergeser).
+const GAYA: Record<JenisKolom | 'judul', number> = { teks: 0, judul: 1, tanggal: 2, 'tanggal-jam': 3, angka: 4, persen: 9, 'persen-2': 11 };
+const GAYA_SOROT: Record<JenisKolom, number> = { teks: 5, tanggal: 6, 'tanggal-jam': 7, angka: 8, persen: 10, 'persen-2': 12 };
+const JENIS_ANGKA = new Set<JenisKolom>(['persen', 'persen-2']);
 
 function sel(ref: string, v: Nilai, jenisKolom: JenisKolom): string {
   const nilai = isiSel(v);
@@ -158,7 +164,9 @@ function sel(ref: string, v: Nilai, jenisKolom: JenisKolom): string {
     const seri = typeof nilai === 'number' ? nilai : seriTanggal(nilai);
     if (seri !== null) return `<c r="${ref}" s="${gaya[jenisKolom]}"><v>${seri}</v></c>`;
   }
-  if (typeof nilai === 'number' && Number.isFinite(nilai)) return `<c r="${ref}" s="${gaya.angka}"><v>${nilai}</v></c>`;
+  if (typeof nilai === 'number' && Number.isFinite(nilai)) {
+    return `<c r="${ref}" s="${JENIS_ANGKA.has(jenisKolom) ? gaya[jenisKolom] : gaya.angka}"><v>${nilai}</v></c>`;
+  }
   const s = gaya.teks === 0 ? '' : ` s="${gaya.teks}"`;
   return `<c r="${ref}" t="inlineStr"${s}><is><t xml:space="preserve">${escXml(String(nilai))}</t></is></c>`;
 }
@@ -204,7 +212,8 @@ function xmlLembar(l: Lembar): string {
 const GAYA_XML =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-  '<numFmts count="2"><numFmt numFmtId="164" formatCode="dd mmm yyyy"/><numFmt numFmtId="165" formatCode="dd mmm yyyy hh:mm"/></numFmts>' +
+  '<numFmts count="4"><numFmt numFmtId="164" formatCode="dd mmm yyyy"/><numFmt numFmtId="165" formatCode="dd mmm yyyy hh:mm"/>' +
+  '<numFmt numFmtId="166" formatCode="0.0"/><numFmt numFmtId="167" formatCode="0.00"/></numFmts>' +
   '<fonts count="3"><font><sz val="11"/><color rgb="FF25364A"/><name val="Calibri"/><family val="2"/></font>' +
   '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>' +
   '<font><b/><sz val="11"/><color rgb="FFA9443A"/><name val="Calibri"/><family val="2"/></font></fonts>' +
@@ -214,7 +223,7 @@ const GAYA_XML =
   '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
   '<border><left/><right/><top/><bottom style="medium"><color rgb="FFCB642B"/></bottom><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="9">' +
+  '<cellXfs count="13">' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
   '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">' +
   '<alignment vertical="center" wrapText="1"/></xf>' +
@@ -226,6 +235,12 @@ const GAYA_XML =
   '<xf numFmtId="164" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left"/></xf>' +
   '<xf numFmtId="165" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left"/></xf>' +
   '<xf numFmtId="1" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>' +
+  // 9-10: persen satu desimal (biasa, sorot).
+  '<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+  '<xf numFmtId="166" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>' +
+  // 11-12: persen dua desimal (biasa, sorot).
+  '<xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+  '<xf numFmtId="167" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>' +
   '</cellXfs>' +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   '</styleSheet>';

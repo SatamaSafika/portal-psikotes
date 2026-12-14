@@ -223,7 +223,10 @@ describe('xlsx: sel ber-highlight (B-14, D-35)', () => {
     const jumlah = (tag: string) => Number(new RegExp(`<${tag} count="([0-9]+)"`).exec(gaya)![1]);
     const xf = gaya.slice(gaya.indexOf('<cellXfs'), gaya.indexOf('</cellXfs>'));
     expect((xf.match(/<xf /g) ?? []).length).toBe(jumlah('cellXfs'));
-    expect(jumlah('cellXfs')).toBe(9);
+    expect(jumlah('cellXfs')).toBe(13);
+    expect((gaya.match(/<numFmt /g) ?? []).length).toBe(jumlah('numFmts'));
+    expect(gaya).toContain('<numFmt numFmtId="166" formatCode="0.0"/>');
+    expect(gaya).toContain('<numFmt numFmtId="167" formatCode="0.00"/>');
     expect((gaya.match(/<font>/g) ?? []).length).toBe(jumlah('fonts'));
     expect((gaya.match(/<fill>/g) ?? []).length).toBe(jumlah('fills'));
     expect(gaya).toContain('<b/><sz val="11"/><color rgb="FFA9443A"/>');
@@ -285,5 +288,29 @@ describe('isi laporan Excel', () => {
     const lama = lembarLaporan(kelompokkanPeserta([baris(1, 'TIU5', {})]), ket);
     expect(lama[0].baris[0][2]).toBe('—');
     expect(lama[1].baris[0][2]).toBe('—');
+  });
+});
+
+// X-1 (D-36 no. 4): kolom persen satu desimal; nilai sel tetap angka asli, teks tetap teks.
+describe('xlsx: kolom persen', () => {
+  const lembar: Lembar[] = [
+    {
+      nama: 'Persen',
+      kolom: [{ judul: 'Persentase (%)', jenis: 'persen' }, { judul: 'Skor', jenis: 'angka' }, { judul: 'Nilai akhir (%)', jenis: 'persen-2' }],
+      baris: [[37.5, 4, 73.61], [sorot(12.25), 1, sorot(50)], ['Hasil tidak valid', null, null]],
+    },
+  ];
+  const sheet = bacaZip(buatXlsx(lembar)).get('xl/worksheets/sheet1.xml')!;
+
+  it('angka di kolom persen memakai gaya 9 (sorot 10), kolom angka tetap gaya 4', () => {
+    expect(sheet).toContain('<c r="A2" s="9"><v>37.5</v></c>');
+    expect(sheet).toContain('<c r="B2" s="4"><v>4</v></c>');
+    expect(sheet).toContain('<c r="A3" s="10"><v>12.25</v></c>');
+    expect(sheet).toContain('<c r="A4" t="inlineStr"><is><t xml:space="preserve">Hasil tidak valid</t></is></c>');
+  });
+
+  it('kolom persen-2 memakai gaya 11 (sorot 12)', () => {
+    expect(sheet).toContain('<c r="C2" s="11"><v>73.61</v></c>');
+    expect(sheet).toContain('<c r="C3" s="12"><v>50</v></c>');
   });
 });

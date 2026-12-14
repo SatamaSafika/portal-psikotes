@@ -188,6 +188,9 @@ describe('SJT: Ekspor Excel', () => {
     expect([x[kol('Kompetensi')], x[kol('Definisi')]]).toEqual(['KX', 'Teks norma tidak tersedia']);
     // Highlight (B-14, D-35): hanya Persentase dan Kategori kompetensi Rendah; keputusan tidak disorot.
     expect([x[kol('Persentase kompetensi (%)')], x[kol('Kategori')]]).toEqual([{ nilai: 37.5, sorot: true }, { nilai: 'Rendah', sorot: true }]);
+    // X-1 (D-36 no. 4): persentase kompetensi satu desimal, nilai akhir dua desimal.
+    expect(sjt.kolom[kol('Persentase kompetensi (%)')].jenis).toBe('persen');
+    expect(sjt.kolom[kol('Nilai akhir (%)')].jenis).toBe('persen-2');
     expect(typeof x[kol('Keputusan akhir')]).toBe('string');
     expect([a[kol('Nilai akhir (%)')], a[kol('Keputusan akhir')], a[kol('Deskripsi hasil asesmen')], a[kol('Level')]]).toEqual([
       73.61, 'Keputusan Tengah', 'Deskripsi tengah', 'Supervisor',
@@ -200,7 +203,8 @@ describe('SJT: Ekspor Excel', () => {
   it('rekap: nilai akhir angka dan keputusan; keadaan lain ditulis jujur', () => {
     const [rekap] = lembarLaporan(kelompokkanPeserta([VALID, BELUM]), KET, { norma: null, normaSjt: NORMA, ketentuan: KETENTUAN });
     const n = rekap.kolom.findIndex((k) => k.judul === 'SJT Nilai akhir (%)');
-    expect(rekap.kolom[n].jenis).toBe('angka');
+    // X-1: nilai akhir dua desimal di Excel, sama dengan layar dan PDF (73,61%).
+    expect(rekap.kolom[n].jenis).toBe('persen-2');
     expect(rekap.kolom[n + 1].judul).toBe('SJT Keputusan akhir');
     expect(rekap.baris.map((b) => [b[n], b[n + 1]])).toEqual([
       [73.61, 'Keputusan Tengah'],
@@ -360,7 +364,10 @@ describe('SJT: tabel Hasil dan Detail jawaban', () => {
       ['Kompetensi B', '83,3% · Tinggi'],
       ['KX', '37,5% · Rendah'],
     ]);
-    expect(teks(panel.querySelector('.catatan-perhatian ul'))).toBe('SJT: KX 37,5% (Rendah)');
+    // H-8 (D-37): cukup jumlah, rincian "SJT: KX 37,5% (Rendah)" hanya di Cetak PDF dan Excel.
+    expect(teks(panel.querySelector('.catatan-perhatian .jumlah-catatan'))).toBe('1');
+    expect(panel.querySelector('.catatan-perhatian ul')).toBeNull();
+    expect(teks(panel.querySelector('.catatan-perhatian'))).not.toContain('KX');
   });
 
   it('Detail jawaban SJT: tab "SJT Supervisor", tabel nomor, kompetensi, jawaban, skor; tanpa benar/salah', async () => {

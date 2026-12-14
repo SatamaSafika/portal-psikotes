@@ -209,13 +209,128 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     expect(detail.id).toBe(tombol.getAttribute('aria-controls'));
     expect(teks(detail)).toContain('Kinerja (Kraepelin)');
     expect(teks(detail)).toContain('Cek kewajaran: tidak lolos');
-    expect([...detail.querySelectorAll('.catatan-perhatian li')].map(teks)).toEqual([
-      'Kinerja: Ketahanan 2 (Kurang)',
-      'Kinerja: tidak lolos cek kewajaran (ada interval kosong)',
-    ]);
+    // H-8 (D-37): cukup jumlah, tanpa daftar butir; rincian ditandai di Cetak PDF dan Excel.
+    expect(detail.querySelector('.catatan-perhatian li')).toBeNull();
+    expect(teks(detail.querySelector('.catatan-perhatian .ringkas-catatan'))).toBe(
+      '2 catatan perhatian. Skornya ada di review lengkap; rinciannya ditandai di Cetak PDF dan Ekspor Excel.',
+    );
     expect(teks(detail.querySelector('.catatan-perhatian .tombol-tautan'))).toContain('Buka review lengkap');
     tombol.click();
     await segarkan();
     expect(akar().querySelector('tr.baris-detail')).toBeNull();
+  });
+
+  it('baris tanpa catatan: "Tidak ada catatan." dan tetap ada tautan review', async () => {
+    await buka();
+    barisHasil()[2].querySelector<HTMLButtonElement>('.tombol-buka')!.click();
+    await segarkan();
+    const bagian = akar().querySelector('tr.baris-detail .catatan-perhatian')!;
+    expect(teks(bagian)).toContain('Tidak ada catatan.');
+    expect(bagian.querySelector('.jumlah-catatan')).toBeNull();
+  });
+});
+
+// B-4 (D-38): paging 50 baris; ringkasan, pill, Excel, dan Cetak PDF tetap atas semua baris terfilter.
+describe('Hasil dan laporan: paging 50 baris (B-4)', () => {
+  let fixture: ComponentFixture<AdminHasil>;
+  // 120 peserta dummy: TIU 6, nomor genap Kurang Sekali (60 perlu perhatian).
+  const BANYAK: BarisHasil[] = Array.from({ length: 120 }, (_, i) => {
+    const n = String(i + 1).padStart(3, '0');
+    const kurang = (i + 1) % 2 === 0;
+    return baris(100 + i, `p${n}@contoh.test`, `Peserta ${n}`, {
+      jenis_tes: 'TIU6', n_koran: null, kategori: kurang ? 'Kurang Sekali' : 'Baik', skor_akhir: kurang ? 1 : 4,
+    });
+  });
+
+  async function buka(): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AdminHasil);
+    fixture.detectChanges();
+    http.expectOne('/api/admin/sesi').flush({ sesi: [] });
+    (await vi.waitFor(() => http.expectOne('/api/admin/hasil'))).flush({ hasil: BANYAK, interval_detik: 26, terpotong: false });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(barisHasil().length).toBe(50);
+    });
+  }
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  const akar = (): HTMLElement => fixture.nativeElement;
+  const barisHasil = (): HTMLElement[] => [...akar().querySelectorAll<HTMLElement>('tr.baris-hasil')];
+  const teks = (el: Element | null): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const nama = (): string[] => barisHasil().map((b) => teks(b.querySelector('.sel-peserta strong')));
+  const tombolPaging = (label: string): HTMLButtonElement =>
+    [...akar().querySelectorAll<HTMLButtonElement>('.paging-hasil button')].find((b) => teks(b) === label)!;
+  async function segarkan(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('50 baris per halaman, Sebelumnya/Berikutnya, halaman terakhir 20 baris', async () => {
+    await buka();
+    const status = (): string => teks(akar().querySelector('.paging-hasil span'));
+    expect(status()).toBe('Halaman 1 dari 3 · baris 1-50 dari 120');
+    expect(nama()[0]).toBe('Peserta 001');
+    expect(tombolPaging('Sebelumnya').disabled).toBe(true);
+
+    tombolPaging('Berikutnya').click();
+    await segarkan();
+    expect(status()).toBe('Halaman 2 dari 3 · baris 51-100 dari 120');
+    expect(nama()[0]).toBe('Peserta 051');
+
+    tombolPaging('Berikutnya').click();
+    await segarkan();
+    expect(barisHasil().length).toBe(20);
+    expect(status()).toBe('Halaman 3 dari 3 · baris 101-120 dari 120');
+    expect(tombolPaging('Berikutnya').disabled).toBe(true);
+  });
+
+  it('ringkasan dan pill tetap atas semua baris; pill dan Cari nama kembali ke halaman 1', async () => {
+    await buka();
+    expect(teks(akar().querySelector('.ringkasan-perhatian .perhatian-angka'))).toBe('Perlu perhatian 60 dari 120 peserta, 60 catatan');
+    tombolPaging('Berikutnya').click();
+    tombolPaging('Berikutnya').click();
+    await segarkan();
+    expect(nama()[0]).toBe('Peserta 101');
+
+    // Pill Perlu perhatian: 60 baris, kembali ke halaman 1.
+    akar().querySelectorAll<HTMLButtonElement>('.pill-tampilan .pill')[1].click();
+    await segarkan();
+    expect(nama()[0]).toBe('Peserta 002');
+    expect(teks(akar().querySelector('.paging-hasil span'))).toBe('Halaman 1 dari 2 · baris 1-50 dari 60');
+
+    // Cari nama yang hanya cocok sedikit baris: paging hilang.
+    tombolPaging('Berikutnya').click();
+    await segarkan();
+    const cari = akar().querySelector<HTMLInputElement>('.isian-cari input')!;
+    cari.value = 'Peserta 11';
+    cari.dispatchEvent(new Event('input'));
+    await segarkan();
+    expect(nama()).toEqual(['Peserta 110', 'Peserta 112', 'Peserta 114', 'Peserta 116', 'Peserta 118']);
+    expect(akar().querySelector('.paging-hasil')).toBeNull();
+  });
+
+  it('Cetak PDF di toolbar mencetak semua 120 baris, bukan hanya halaman yang tampil', async () => {
+    await buka();
+    const cetak = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    [...akar().querySelectorAll<HTMLButtonElement>('.aksi-ekspor button')].find((b) => teks(b) === 'Cetak PDF')!.click();
+    await segarkan();
+    expect(akar().querySelectorAll('.area-cetak app-laporan-peserta').length).toBe(120);
+    expect(cetak).toHaveBeenCalledTimes(1);
+    cetak.mockRestore();
+  });
+
+  it('Review peserta di halaman 2 tetap terbuka dan Kembali pulang ke halaman 2', async () => {
+    await buka();
+    tombolPaging('Berikutnya').click();
+    await segarkan();
+    barisHasil()[0].querySelector<HTMLButtonElement>('.tombol-aksi-utama')!.click();
+    await segarkan();
+    expect(teks(akar().querySelector('.identitas-review'))).toContain('Peserta 051');
+    [...akar().querySelectorAll<HTMLButtonElement>('.kepala-review button')].find((b) => teks(b) === 'Kembali')!.click();
+    await segarkan();
+    expect(nama()[0]).toBe('Peserta 051');
   });
 });
