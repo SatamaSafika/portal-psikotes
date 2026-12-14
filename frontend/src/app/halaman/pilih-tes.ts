@@ -53,6 +53,12 @@ export const muatLanding: ResolveFn<LandingLevel | null> = async (route) => {
               <div class="hero-teks">
                 <h1 class="judul-hero">Pilih tes<br />yang akan<br /><span class="judul-gradien">Anda ikuti</span></h1>
                 <p>Siapkan token dari pengawas atau tim HC. Setiap tes memiliki token dan jadwalnya sendiri.</p>
+                <!-- Chip info prototipe v54 (B-19b O-2): sesuai perilaku nyata (token per tes, timer server, simpan otomatis). -->
+                <ul class="chip-info" aria-label="Ketentuan tes">
+                  <li><span class="chip-ikon"><app-ikon nama="lock" [ukuran]="14" /></span>Satu token per tes</li>
+                  <li><span class="chip-ikon"><app-ikon nama="clock" [ukuran]="14" /></span>Waktu terukur</li>
+                  <li><span class="chip-ikon"><app-ikon nama="circle-check" [ukuran]="14" /></span>Jawaban tersimpan otomatis</li>
+                </ul>
               </div>
               <app-ilustrasi varian="main" class="hero-ilustrasi" />
             </section>

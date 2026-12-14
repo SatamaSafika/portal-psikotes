@@ -447,22 +447,24 @@ ol.langkah {
   flex-direction: column;
   gap: 12px;
 
+  // Prototipe v54: tiap butir dalam kotak bergaris, lencana bernomor dua digit ("01") persegi membulat.
   > li {
     counter-increment: langkah;
     position: relative;
     padding: 14px 18px 14px 58px;
-    background: var(--biru-pucat);
+    background: var(--kartu);
+    border: 1px solid var(--garis-halus);
     border-radius: var(--radius-sedang);
     line-height: 1.6;
 
     &::before {
-      content: counter(langkah);
+      content: counter(langkah, decimal-leading-zero);
       position: absolute;
-      left: 16px;
+      left: 14px;
       top: 13px;
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
       background: linear-gradient(145deg, var(--biru), var(--navy));
       color: #fff;
       font-weight: 700;

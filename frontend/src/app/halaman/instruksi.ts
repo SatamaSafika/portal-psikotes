@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { Ilustrasi } from '../bersama/ilustrasi';
 import { pesanGalat } from '../core/api.service';
 import { LEVEL_BAWAAN } from '../core/level-peserta';
 import { CATATAN_ALAS_TIU6, TEKS_WAKTU_ANJURAN, labelTesPeserta } from '../core/model';
@@ -11,17 +12,23 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
 /** Instruksi: durasi dan jumlah soal dari server, teks instruksi dari bank soal (tidak ditulis di front-end). */
 @Component({
   selector: 'app-instruksi',
-  imports: [RouterLink, KepalaPortal, KakiPortal],
+  imports: [RouterLink, KepalaPortal, KakiPortal, Ilustrasi],
   template: `
     <div class="halaman">
       <app-kepala-portal [langkah]="3" />
       <main class="isi-halaman">
         <div class="wadah wadah-sedang">
-          <span class="label-tes">{{ labelTes() }}</span>
-          <h1 class="judul">Instruksi pengerjaan</h1>
+          <!-- Banner prototipe v54 (B-19b O-5): pil "Tes n", judul putih, ilustrasi kecil dekoratif. -->
+          <section class="banner-instruksi">
+            <div>
+              <span class="label-tes">{{ labelTes() }}</span>
+              <h1 class="judul">Instruksi pengerjaan</h1>
+            </div>
+            <app-ilustrasi varian="instruksi" class="ilustrasi-banner" />
+          </section>
           <div class="kartu">
             @if (info(); as i) {
-              <div class="statistik">
+              <div class="statistik statistik-instruksi">
                 <div><span class="teks-kecil">Durasi</span>&ngsp;<span class="nilai">{{ durasi() }}</span></div>
                 @if (i.bentuk === 'lajur-angka') {
                   <div><span class="teks-kecil">Jumlah halaman</span>&ngsp;<span class="nilai">{{ i.jumlah_halaman }} halaman</span></div>
@@ -92,7 +99,7 @@ import { KepalaPortal } from '../tata-letak/kepala-portal';
             } @else {
             <ol class="langkah">
               <li>Anda akan mengerjakan 2 soal latihan lebih dulu. Kunci jawaban langsung ditampilkan setelah Anda menjawab.</li>
-              <li>Pada tes, Anda boleh melewati soal, tidak mengisi, dan mengubah jawaban sebelum mengirim.</li>
+              <li>Klik kembali jawaban yang dipilih untuk membatalkan pilihan. Anda juga dapat melewati soal dan menjawabnya kembali nanti.</li>
               <li>Waktu mulai berjalan saat tes dimulai dan tidak dapat dihentikan.</li>
               <li>Jawaban dikirim otomatis saat waktu habis.</li>
             </ol>

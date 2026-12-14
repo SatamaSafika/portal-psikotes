@@ -36,7 +36,8 @@ app-kerjakan {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--navy);
+  // Prototipe v54 --grad-testbar; ujung #2C6CA6 (bukan #397DB6) supaya pil waktu di kanan tetap kontras.
+  background: linear-gradient(100deg, var(--navy), #1c5c97 55%, #2c6ca6);
   color: #fff;
   border-radius: 0 0 22px 22px;
   box-shadow: 0 10px 30px rgba(var(--bayangan-rgb), 0.18);
@@ -60,29 +61,101 @@ app-kerjakan {
   padding-bottom: 4px;
 }
 
+.merek-tes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+// Pil waktu prototipe v54: kaca di atas bar biru, ikon jam dalam bulatan oranye, label kapital kecil, angka monospace.
+// Latar kaca dibuat cukup pekat (navy 55%) supaya teks putih tetap >= 4,5:1 di ujung terang gradien.
 .pil-waktu {
   display: inline-flex;
-  align-items: baseline;
-  background: var(--oranye-aksi);
-  color: #fff;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px 6px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: var(--pil);
-  padding: 6px 16px;
-  font-size: 0.82rem;
-  font-weight: 700;
+  background: rgba(0, 43, 82, 0.55);
+  color: #fff;
+  white-space: nowrap;
 
-  strong {
-    font-size: 1.25rem;
-    margin-left: 10px;
-    font-variant-numeric: tabular-nums;
+  .ikon-waktu {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--oranye-aksi);
   }
 
+  .label-waktu {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+    font-size: 1.35rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  // Satu menit terakhir: pil merah penuh (perilaku lama tetap).
   &.genting {
+    border-color: transparent;
     background: #b42318;
+
+    .ikon-waktu {
+      background: rgba(255, 255, 255, 0.2);
+    }
   }
 
   // Waktu tambahan setelah batas anjuran (B-07 lanjutan, 5.4.2): merah semantik sistem warna (keputusan HC).
   &.tambahan {
+    border-color: transparent;
     background: #a9443a;
+
+    .ikon-waktu {
+      background: rgba(255, 255, 255, 0.2);
+    }
+  }
+}
+
+// Layar ponsel: label "Sisa waktu" disembunyikan secara visual saja (tetap dibaca pembaca layar).
+@media (max-width: 480px) {
+  .pil-waktu {
+    gap: 8px;
+    padding-right: 12px;
+
+    .label-waktu {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+}
+
+// Progress posisi soal di kartu soal TIU (dekoratif, aria-hidden).
+.bilah-progres {
+  height: 6px;
+  margin: 4px 0 16px;
+  overflow: hidden;
+  border-radius: var(--pil);
+  background: var(--garis-tipis);
+
+  > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--navy), var(--biru));
+    transition: width 0.3s;
   }
 }
 
@@ -113,6 +186,15 @@ app-kerjakan {
   padding: 12px 14px;
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+// Layar ponsel (B-19b B-5): pemberitahuan masuk ke alur halaman tepat di bawah kepala tes, tidak menutupi kartu soal.
+@media (max-width: 760px) {
+  .pemberitahuan-waktu {
+    position: static;
+    max-width: none;
+    margin: 12px 16px 0;
+  }
 }
 
 .tutup-pemberitahuan {
@@ -443,21 +525,29 @@ app-kerjakan {
   font-size: 0.9rem;
 }
 
-// Banner aturan: satu baris navy.
+// Aturan: kotak info biru bergaris kiri (prototipe v54 layar 13), tetap satu baris dengan posisi halaman supaya satu
+// lajur muat di layar 1366 x 768. Teks navy di #EAF0F7 9,7:1; ikon gembok oranye tua.
 .peringatan-koran {
   display: flex;
   flex: 1 1 520px;
   align-items: center;
   gap: 10px;
-  padding: 6px 14px;
-  border-radius: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--garis-halus);
+  border-left: 4px solid var(--biru);
+  border-radius: 8px;
   font-size: 0.88rem;
-  background: var(--navy);
-  color: #fff;
+  background: var(--biru-muda);
+  color: var(--navy);
 
   .ikon {
-    color: #f6a26b;
+    color: var(--oranye-teks);
   }
+}
+
+// Progress terjawab Koran (dekoratif, aria-hidden; angka "Terjawab n dari N" tetap teks).
+.area-koran .bilah-progres {
+  margin: 0 0 10px;
 }
 
 .kertas-koran {
@@ -679,11 +769,17 @@ app-kerjakan-koran .lajur {
 }
 
 // 90 nomor: grid bergulir di dalam kartu navigasi.
+// Scrollbar tetap terlihat dan bayangan di tepi bawah sebagai tanda masih ada nomor di bawah (B-19b B-5).
 .grid-nomor.papi-grid {
   max-height: 396px;
   overflow-y: auto;
   padding: 3px 6px 3px 3px;
-  scrollbar-width: thin;
+  scrollbar-width: auto;
+  scrollbar-gutter: stable;
+  background:
+    linear-gradient(var(--kartu) 30%, rgba(255, 255, 255, 0)) top / 100% 24px no-repeat local,
+    linear-gradient(rgba(255, 255, 255, 0), var(--kartu) 70%) bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 100%, rgba(var(--bayangan-rgb), 0.22), transparent) bottom / 100% 12px no-repeat scroll;
 }
 
 .papi-petunjuk {

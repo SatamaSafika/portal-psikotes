@@ -42,7 +42,7 @@ export function tampilToken(masukan: string): string {
         <div class="wadah" [class.wadah-token]="mode() === null" [class.wadah-identitas]="mode() !== null">
           <span class="ubin-ikon besar"><app-ikon class="ikon-cermin" nama="key" [ukuran]="28" /></span>
           <span class="label-tes label-verifikasi">{{ labelTes() }}</span>
-          <h1 class="judul judul-verifikasi">Verifikasi token dan identitas</h1>
+          <h1 class="judul judul-verifikasi">Verifikasi <span class="aksen-judul">token</span> dan identitas</h1>
           <p class="teks-redup">
             @switch (mode()) {
               @case ('KELOMPOK') { Token ini dipakai bersama satu kelompok. Tulis nama lengkap dan email Anda dengan benar, karena hasil tes dicatat atas nama dan email ini. }

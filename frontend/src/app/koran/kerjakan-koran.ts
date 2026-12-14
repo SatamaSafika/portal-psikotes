@@ -27,6 +27,8 @@ import { LajurKoran } from './lajur-koran';
             <span class="teks-redup">Terjawab {{ terakhir() }} dari {{ s.total }} soal</span>
           </div>
         </div>
+        <!-- Progress terjawab (prototipe v54, B-19b O-8): dekoratif; logika input Koran tidak berubah. -->
+        <div class="bilah-progres" aria-hidden="true"><span [style.width.%]="(terakhir() / s.total) * 100"></span></div>
         <div class="kertas-koran">
           @for (l of lajurTampil(); track l.lajur) {
             <app-lajur-koran [judul]="'Lajur ' + l.posisi" [angka]="l.angka" [isi]="l.isi" [aktif]="l.aktif" (ketik)="ketik($event)" />

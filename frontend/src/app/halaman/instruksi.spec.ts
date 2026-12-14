@@ -93,4 +93,31 @@ describe('Instruksi dua-pernyataan (B-07)', () => {
     expect(teks(akar().querySelector('.kartu'))).not.toMatch(/latihan/i);
     expect(teks(akar())).not.toMatch(/sjt|judgement/i);
   });
+
+  it('banner prototipe v54 (B-19b O-5): pil "Tes n" dan judul di banner, ilustrasi dekoratif aria-hidden', async () => {
+    api = { latihan: vi.fn(async () => ({ instruksi: 'Paragraf.', latihan: [] })) };
+    await buka();
+    const banner = akar().querySelector('section.banner-instruksi');
+    expect(teks(banner?.querySelector('.label-tes') ?? null)).toBe('Tes 2');
+    expect(teks(banner?.querySelector('h1') ?? null)).toBe('Instruksi pengerjaan');
+    expect(banner?.querySelector('app-ilustrasi')?.getAttribute('aria-hidden')).toBe('true');
+    expect(akar().querySelector('.statistik.statistik-instruksi')).not.toBeNull();
+  });
+
+  it('bentuk pilihan-gambar (TIU): butir 2 memakai teks prototipe (D-36 no. 2), mulai menuju latihan', async () => {
+    api = { latihan: vi.fn(async () => ({ instruksi: 'Instruksi TIU dummy.', latihan: [] })) };
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: ApiPeserta, useValue: api }] });
+    TestBed.inject(PengerjaanService).info.set({ ...INFO, bentuk: 'pilihan-gambar', tes: 'tes-2', level: 'operator', durasi_detik: 600, jumlah_soal: 30, jumlah_nomor: 30 });
+    fixture = TestBed.createComponent(Instruksi);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect([...akar().querySelectorAll('ol.langkah li')].map(teks)).toEqual([
+      'Anda akan mengerjakan 2 soal latihan lebih dulu. Kunci jawaban langsung ditampilkan setelah Anda menjawab.',
+      'Klik kembali jawaban yang dipilih untuk membatalkan pilihan. Anda juga dapat melewati soal dan menjawabnya kembali nanti.',
+      'Waktu mulai berjalan saat tes dimulai dan tidak dapat dihentikan.',
+      'Jawaban dikirim otomatis saat waktu habis.',
+    ]);
+    expect(akar().querySelector<HTMLAnchorElement>('a.tombol-utama')?.getAttribute('href')).toBe('/tes/latihan');
+  });
 });

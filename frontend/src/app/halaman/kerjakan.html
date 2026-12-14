@@ -1,17 +1,23 @@
 <header class="kepala-tes">
   <div class="wadah kepala-tes-isi">
-    <div>
-      <strong class="merek">{{ labelTes() }}</strong>
-      <div class="teks-redup teks-kecil">Peserta: {{ info()?.nama }}</div>
+    <!-- Prototipe v54 (B-19b O-7): tanda produk putih di depan "Tes n". -->
+    <div class="merek-tes">
+      <app-tanda-produk [putih]="true" [ukuran]="26" />
+      <div>
+        <strong class="merek">{{ labelTes() }}</strong>
+        <div class="teks-redup teks-kecil">Peserta: {{ info()?.nama }}</div>
+      </div>
     </div>
     @if (waktuTambahan()) {
       <!-- B-07 lanjutan (5.4.2): lewat 00:00 pada waktu anjuran, hitung naik berwarna merah, tanpa kirim otomatis. -->
       <div class="pil-waktu tambahan" role="timer" aria-live="off">
-        Waktu tambahan <strong>{{ tambahan() }}</strong>
+        <span class="ikon-waktu" aria-hidden="true"><app-ikon nama="clock" [ukuran]="14" /></span>
+        <span class="label-waktu">Waktu tambahan</span>&ngsp;<strong>{{ tambahan() }}</strong>
       </div>
     } @else {
       <div class="pil-waktu" [class.genting]="hampirHabis()" role="timer" aria-live="off">
-        Sisa waktu <strong>{{ sisa() }}</strong>
+        <span class="ikon-waktu" aria-hidden="true"><app-ikon nama="clock" [ukuran]="14" /></span>
+        <span class="label-waktu">Sisa waktu</span>&ngsp;<strong>{{ sisa() }}</strong>
       </div>
     }
   </div>
@@ -74,6 +80,8 @@
             }
           </span>
         </div>
+        <!-- Progress posisi soal (prototipe v54, B-19b O-7): dekoratif, angka "Soal n dari N" di atas tetap teks. -->
+        <div class="bilah-progres" aria-hidden="true"><span [style.width.%]="((indeks() + 1) / soal().length) * 100"></span></div>
         @if (instruksi()) {
           <!-- Satu baris: .instruksi memakai pre-wrap, spasi template akan ikut tampil. -->
           <p class="instruksi" [class.instruksi-tiu6]="bentuk() === 'benar-salah-gambar'">{{ instruksi() }}@if (bentuk() === 'benar-salah-gambar') {<strong> {{ catatanAlasTiu6 }}</strong>}</p>

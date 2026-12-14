@@ -13,6 +13,8 @@ import { statusNomor, type StatusNomor } from '../core/navigasi';
 import { PemuatGambar } from '../core/pemuat-gambar';
 import { PengerjaanService } from '../core/pengerjaan.service';
 import { formatSisa } from '../core/waktu';
+import { TandaProduk } from '../bersama/tanda-produk';
+import { Ikon } from '../core/ikon';
 import { KerjakanKoran } from '../koran/kerjakan-koran';
 import { KerjakanPapi } from '../papi/kerjakan-papi';
 import { KerjakanSjt } from '../sjt/kerjakan-sjt';
@@ -25,7 +27,7 @@ import { KerjakanSjt } from '../sjt/kerjakan-sjt';
  */
 @Component({
   selector: 'app-kerjakan',
-  imports: [KerjakanKoran, KerjakanPapi, KerjakanSjt],
+  imports: [KerjakanKoran, KerjakanPapi, KerjakanSjt, TandaProduk, Ikon],
   templateUrl: './kerjakan.html',
 })
 export class Kerjakan implements OnInit, OnDestroy {

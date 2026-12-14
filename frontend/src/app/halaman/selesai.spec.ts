@@ -24,20 +24,20 @@ describe('halaman Selesai: lencana', () => {
     akar.querySelector('app-ilustrasi circle[r="32"]')?.getAttribute('fill') ?? null;
 
   it('tes selesai biasa dan waktu habis: lencana centang hijau', () => {
-    expect(warnaLencana(buka())).toBe('#1E8A4E');
-    expect(warnaLencana(buka('waktu'))).toBe('#1E8A4E');
+    expect(warnaLencana(buka())).toBe('#3E8A63');
+    expect(warnaLencana(buka('waktu'))).toBe('#3E8A63');
   });
 
   it('tes dihentikan: lencana jeda oranye, bukan centang', () => {
     const akar = buka('dihentikan');
     expect(akar.querySelector('h1')?.textContent).toContain('Tes dihentikan');
-    expect(warnaLencana(akar)).toBe('#CB642B');
+    expect(warnaLencana(akar)).toBe('#CB6015');
     expect(akar.querySelectorAll('app-ilustrasi path').length).toBe(0);
   });
 
   it('tes ditutup: lencana jeda oranye', () => {
     const akar = buka('ditutup');
     expect(akar.querySelector('h1')?.textContent).toContain('Tes ditutup');
-    expect(warnaLencana(akar)).toBe('#CB642B');
+    expect(warnaLencana(akar)).toBe('#CB6015');
   });
 });

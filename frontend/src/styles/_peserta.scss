@@ -73,6 +73,41 @@ app-pilih-tes .isi-halaman .wadah {
   line-height: 1.65;
 }
 
+// Chip info di bawah paragraf hero (prototipe v54 .chips): pil putih kaca, ikon dalam bulatan biru muda.
+.chip-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px 6px 6px;
+    border: 1px solid var(--garis-halus);
+    border-radius: var(--pil);
+    background: rgba(255, 255, 255, 0.75);
+    box-shadow: 0 1px 2px rgba(var(--bayangan-rgb), 0.06);
+    color: var(--navy);
+    font-size: 0.85rem;
+    font-weight: 650;
+  }
+}
+
+.chip-ikon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--biru-muda);
+  color: var(--navy);
+}
+
 .hero-ilustrasi {
   justify-self: center;
   width: 100%;
@@ -92,7 +127,7 @@ app-pilih-tes .isi-halaman .wadah {
 }
 
 // Kartu tes: seluruh kartu satu tautan. Baris atas: ubin ikon dan judul (tanpa nomor, redundan dengan "Tes 1-3"). Baris bawah: tombol "Pilih tes"
-// selebar kartu (biru pucat; hover/fokus oranye penuh, satu-satunya oranye pada satu waktu).
+// selebar kartu (biru muda berteks navy seperti prototipe v54; hover/fokus oranye penuh, satu-satunya oranye pada satu waktu).
 .ubin-tes {
   display: flex;
   flex-direction: column;
@@ -116,9 +151,9 @@ app-pilih-tes .isi-halaman .wadah {
   }
 
   .ubin-ikon {
-    width: 56px;
-    height: 56px;
-    border-radius: 16px;
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
   }
 
   &:focus-visible {
@@ -143,8 +178,8 @@ app-pilih-tes .isi-halaman .wadah {
   margin-top: auto;
   padding: 10px 20px;
   border-radius: var(--pil);
-  background: #eef3fb;
-  color: var(--oranye-teks-aksi);
+  background: var(--biru-muda);
+  color: var(--navy);
   font-size: 1rem;
   font-weight: 700;
   transition:
@@ -350,8 +385,23 @@ a.ubin-tes:active {
   }
 }
 
+// Kata "token" di judul berwarna biru (prototipe v54 layar 03); #336FA3 di latar terang 5,3:1.
+.aksen-judul {
+  color: var(--biru-teks);
+}
+
+// Isian token (prototipe v54): monospace, tengah, tampil huruf besar. Nilai tetap seperti diketik;
+// server yang menyeragamkan huruf dan tanda hubung.
 .isian-token {
   margin-bottom: 6px;
+
+  input {
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+    font-size: 1.15rem;
+    letter-spacing: 0.08em;
+    text-align: center;
+    text-transform: uppercase;
+  }
 }
 
 .petunjuk-isian {
@@ -490,6 +540,54 @@ a.ubin-tes:active {
 
 // ---------- Instruksi ----------
 
+// Banner Instruksi (prototipe v54 layar 04): biru bergradien, pil "Tes n", judul putih, ilustrasi kecil.
+// Teks putih di ujung terang gradien #2C6CA6 5,5:1.
+.banner-instruksi {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding: 30px 32px;
+  border-radius: var(--radius-besar);
+  background: linear-gradient(110deg, var(--navy), #1c5c97 55%, #2c6ca6);
+  box-shadow: 0 18px 40px -22px rgba(var(--bayangan-rgb), 0.7);
+  color: #fff;
+  overflow: hidden;
+
+  .label-tes {
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+
+  h1.judul {
+    margin: 12px 0 0;
+    color: #fff;
+  }
+}
+
+.ilustrasi-banner {
+  flex: none;
+}
+
+// Ubin Durasi / Jumlah di Instruksi: putih bergaris, label huruf kapital kecil (prototipe v54).
+.statistik.statistik-instruksi {
+  > div {
+    border: 1px solid var(--garis-halus);
+    background: var(--kartu);
+  }
+
+  .teks-kecil {
+    color: var(--teks-redup);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
 .kartu .statistik {
   margin-bottom: 18px;
 }
@@ -577,5 +675,13 @@ a.ubin-tes:active {
 
   .selesai h1.judul {
     font-size: 2rem;
+  }
+
+  .banner-instruksi {
+    padding: 22px 20px;
+  }
+
+  .ilustrasi-banner {
+    display: none;
   }
 }
