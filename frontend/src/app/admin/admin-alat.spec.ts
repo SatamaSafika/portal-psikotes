@@ -339,6 +339,23 @@ describe('Overview: gantt dan status per sesi (B-15)', () => {
     expect(skalaGantt([])).toBeNull();
   });
 
+  it('rentang panjang: langkah jam membesar, paling banyak tujuh label, tetap di dalam 00.00-24.00 (B-6)', () => {
+    const tick = (buka: string, tutup: string): string[] => skalaGantt([j(1, 'TIU5', buka, tutup, 'BERJALAN')])!.tick;
+    expect(tick('07:00', '13:00')).toEqual(['07.00', '08.00', '09.00', '10.00', '11.00', '12.00', '13.00']);
+    expect(tick('07:00', '15:30')).toEqual(['06.00', '08.00', '10.00', '12.00', '14.00', '16.00']);
+    const sehari = skalaGantt([j(1, 'PAPI', '00:00', '23:59', 'BERJALAN'), j(2, 'TIU5', '06:00', '12:00', 'SELESAI')])!;
+    expect(sehari.tick).toEqual(['00.00', '04.00', '08.00', '12.00', '16.00', '20.00', '24.00']);
+    expect(sehari.bar[1]).toEqual({ kiri: 25, lebar: 25 });
+    for (let a = 0; a < 24; a++) for (let b = a + 1; b <= 24; b++) {
+      const t = tick(`${String(a).padStart(2, '0')}:00`, b === 24 ? '23:59' : `${String(b).padStart(2, '0')}:00`);
+      expect(t.length).toBeLessThanOrEqual(7);
+      expect(+t[0]).toBeGreaterThanOrEqual(0);
+      expect(+t[0]).toBeLessThanOrEqual(a);
+      expect(+t[t.length - 1]).toBeGreaterThanOrEqual(b);
+      expect(+t[t.length - 1]).toBeLessThanOrEqual(24);
+    }
+  });
+
   it('urutan: jam buka, nama sesi, lalu urut baku tes', () => {
     const urut = urutJadwal([
       j(2, 'TIU6', '08:00', '09:00', 'BERJALAN', 'B'),

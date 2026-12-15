@@ -80,7 +80,7 @@ const URUT_STATUS: StatusJadwal[] = ['BERJALAN', 'SELESAI', 'BELUM_MULAI'];
                     <div class="ov-g-bar" [attr.data-status]="j.status" [style.left.%]="g.bar[i].kiri" [style.width.%]="g.bar[i].lebar"
                          [attr.title]="j.nama_sesi + ': ' + waktu(j.waktu_buka, j.waktu_tutup) + ' · ' + labelStatus[j.status]"
                          [attr.aria-label]="j.nama_sesi + ', ' + label[j.jenis_tes] + ': ' + waktu(j.waktu_buka, j.waktu_tutup) + ', ' + labelStatus[j.status]">
-                      {{ waktu(j.waktu_buka, j.waktu_tutup) }}
+                      <span class="ov-g-jam">{{ waktu(j.waktu_buka, j.waktu_tutup) }}</span>
                     </div>
                   </div>
                 </div>
@@ -129,7 +129,7 @@ const URUT_STATUS: StatusJadwal[] = ['BERJALAN', 'SELESAI', 'BELUM_MULAI'];
               @for (j of jadwal(); track j.sesi_id + j.jenis_tes) {
                 <tr>
                   <td><span class="ov-nama-sesi">{{ j.nama_sesi }}</span></td>
-                  <td>{{ j.mode === 'KELOMPOK' ? 'Serentak' : 'Individu' }}</td>
+                  <td class="ov-mode">{{ j.mode === 'KELOMPOK' ? 'Serentak' : 'Individu' }}</td>
                   <td><span class="ov-tag">{{ label[j.jenis_tes] }}</span></td>
                   <td>
                     @if (j.mode === 'KELOMPOK' && j.kuota) {

@@ -639,24 +639,33 @@ export function urutJadwal(jadwal: JadwalHariIni[]): JadwalHariIni[] {
 }
 
 export interface SkalaGantt {
-  /** Label sumbu per jam, contoh ["07.00", "08.00"]. */
+  /** Label sumbu berjarak sama, contoh ["07.00", "08.00"]; paling banyak tujuh (B-6). */
   tick: string[];
   /** Posisi bar dalam persen lebar lintasan, urutan sama dengan jadwal masukan. */
   bar: { kiri: number; lebar: number }[];
 }
 
+const LANGKAH_JAM = [1, 2, 3, 4] as const;
+const RUAS_MAKS = 6;
+
 /**
- * Sumbu gantt per jam: dari jam bulat sebelum jam buka paling awal sampai jam bulat sesudah jam tutup paling akhir
- * (minimal satu jam). null bila tidak ada jadwal.
+ * Sumbu gantt: dari jam bulat sebelum jam buka paling awal sampai jam bulat sesudah jam tutup paling akhir (minimal satu
+ * jam). Rentang panjang memakai langkah 2, 3, atau 4 jam supaya label tidak bertumpuk (B-6); kedua ujung dibulatkan ke
+ * kelipatan langkah, jadi tetap di dalam 00.00-24.00. null bila tidak ada jadwal.
  */
 export function skalaGantt(jadwal: JadwalHariIni[]): SkalaGantt | null {
   if (jadwal.length === 0) return null;
-  const awal = Math.floor(Math.min(...jadwal.map((j) => menitDari(j.waktu_buka))) / 60);
-  const akhir = Math.max(awal + 1, Math.ceil(Math.max(...jadwal.map((j) => menitDari(j.waktu_tutup))) / 60));
+  const jamAwal = Math.floor(Math.min(...jadwal.map((j) => menitDari(j.waktu_buka))) / 60);
+  const jamAkhir = Math.max(jamAwal + 1, Math.ceil(Math.max(...jadwal.map((j) => menitDari(j.waktu_tutup))) / 60));
+  const turun = (l: number): number => Math.floor(jamAwal / l) * l;
+  const naik = (l: number): number => Math.ceil(jamAkhir / l) * l;
+  const langkah = LANGKAH_JAM.find((l) => (naik(l) - turun(l)) / l <= RUAS_MAKS) ?? 4;
+  const awal = turun(langkah);
+  const akhir = naik(langkah);
   const total = (akhir - awal) * 60;
   const persen = (menit: number): number => Math.round((menit / total) * 10000) / 100;
   return {
-    tick: Array.from({ length: akhir - awal + 1 }, (_, i) => `${String(awal + i).padStart(2, '0')}.00`),
+    tick: Array.from({ length: (akhir - awal) / langkah + 1 }, (_, i) => `${String(awal + i * langkah).padStart(2, '0')}.00`),
     bar: jadwal.map((j) => {
       const kiri = persen(menitDari(j.waktu_buka) - awal * 60);
       return { kiri, lebar: Math.max(0, persen(menitDari(j.waktu_tutup) - awal * 60) - kiri) };
