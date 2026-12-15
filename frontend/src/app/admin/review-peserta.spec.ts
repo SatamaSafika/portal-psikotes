@@ -2,6 +2,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { kelompokkanPeserta } from './admin-alat';
 import type { BarisHasil, HasilRinciKoran, KetentuanTes, NilaiAspek, PesertaHasil } from './admin-model';
+import { WARNA_GRAFIK } from './grafik-interval';
 import { ReviewPeserta } from './review-peserta';
 
 const aspek = (skor: number | null, kategori: string | null): NilaiAspek => ({ nilai: skor, skor, kategori });
@@ -94,6 +95,22 @@ describe('Review peserta (B-12)', () => {
     expect(akar().querySelector('.kalimat-kewajaran')).toBeNull();
     expect(teks(akar().querySelector('.analisa-kinerja'))).toContain('Analisa empat aspek belum tersedia');
     expect(barisTabel(0)[0][4]).toBe('');
+  });
+
+  it('B-1: semua tabel Review di dalam wadah bergulir', () => {
+    buka(peserta());
+    const tabel = [...akar().querySelectorAll('.tabel-review')];
+    expect(tabel.length).toBe(2);
+    expect(tabel.every((t) => t.parentElement!.classList.contains('tabel-gulir'))).toBe(true);
+  });
+
+  it('H-6: warna grafik di layar sama dengan Cetak PDF (D-36 no. 3), legenda dan garis sewarna', () => {
+    const iv = Array.from({ length: 22 }, () => ({ dikerjakan: 12, benar: 11, salah: 1 }));
+    buka(kelompokkanPeserta([baris(1, { ringkasan_interval: iv })])[0]);
+    const garis = [...akar().querySelectorAll('svg.grafik polyline')].map((g) => g.getAttribute('stroke'));
+    expect(garis).toEqual(['#003C71', '#3E8A63', '#B4493F']);
+    expect(Object.values(WARNA_GRAFIK)).toEqual(garis);
+    expect([...akar().querySelectorAll('.legenda-grafik li')].map(teks)).toEqual(['Dikerjakan', 'Benar', 'Salah']);
   });
 
   it('peserta tanpa Koran: tidak ada Analisa Tes Kinerja; tombol memancarkan aksi', () => {

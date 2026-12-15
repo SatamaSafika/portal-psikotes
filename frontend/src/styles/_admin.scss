@@ -1980,6 +1980,11 @@ details.templat {
   gap: 20px;
   max-width: 1060px;
   margin: 0 auto;
+
+  // Jarak antarkartu hanya dari gap di atas, tidak ditambah margin kartu.
+  > .kartu-review {
+    margin: 0;
+  }
 }
 
 .kepala-review {
@@ -2004,16 +2009,21 @@ details.templat {
   }
 }
 
-// Kartu identitas biru: Nama, Level, Sesi, Tanggal.
+// Pita identitas (H-6): Nama, Level, Departemen, Sesi, Tanggal. Gradien sama dengan banner instruksi; teks putih dan
+// label lulus 4,5:1 sampai ujung terang.
 .identitas-review {
   display: grid;
-  grid-template-columns: 1.3fr 0.8fr 1.6fr 1fr;
+  grid-template-columns: 1.4fr 0.8fr 1fr 1.5fr 1fr;
   gap: 12px 20px;
   padding: 22px 26px;
   border-radius: 20px;
-  background: linear-gradient(120deg, var(--navy) 0%, #2f6fb4 70%, #5b8fca 100%);
+  background: linear-gradient(110deg, var(--navy), #1c5c97 55%, #2c6ca6);
   color: #fff;
-  box-shadow: 0 16px 32px -20px rgba(0, 60, 113, 0.6);
+  box-shadow: 0 16px 32px -20px rgba(var(--bayangan-rgb), 0.6);
+
+  > div {
+    min-width: 0;
+  }
 
   span {
     display: block;
@@ -2022,12 +2032,13 @@ details.templat {
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    opacity: 0.75;
+    color: #e6eef7;
   }
 
   strong {
     font-family: var(--font-judul);
     font-size: 1.35rem;
+    overflow-wrap: anywhere;
   }
 
   b {
@@ -2059,11 +2070,23 @@ details.templat {
     color: var(--navy);
     font-size: 1rem;
   }
+
+  // Chip kategori bertitik (H-6).
+  .kategori-chip::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: middle;
+  }
 }
 
 .kalimat-kewajaran {
   margin: 12px 0 0;
-  color: #2f7d5b;
+  color: var(--benar);
   font-size: 0.85rem;
 
   // Tidak lolos: oranye lembut, bukan merah (K-21).
@@ -2138,9 +2161,13 @@ details.templat {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   .identitas-review {
     grid-template-columns: 1fr 1fr;
+
+    > div:first-child {
+      grid-column: 1 / -1;
+    }
   }
 }
 

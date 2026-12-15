@@ -26,6 +26,17 @@ app-laporan-peserta {
   }
 }
 
+// B-2: kertas pratinjau selalu 794 px (A4), digulir di dalam wadah ini. Area cetak tidak memakai wadah ini.
+.gulir-kertas {
+  overflow-x: auto;
+  padding-bottom: 32px; // ruang bayangan kertas
+
+  .laporan {
+    width: 794px;
+    max-width: none;
+  }
+}
+
 // Kotak info biru prototipe (uinote): garis kiri Steel Blue.
 .pratinjau-cetak .kotak-info {
   display: flex;
@@ -283,12 +294,6 @@ app-laporan-peserta {
 .area-cetak,
 .hanya-cetak {
   display: none;
-}
-
-@media (max-width: 600px) {
-  .laporan {
-    padding: 28px 18px;
-  }
 }
 
 // Cetak: hanya kertas laporan, A4. Margin halaman 0 supaya browser tidak menambah tanggal dan alamat di tepi

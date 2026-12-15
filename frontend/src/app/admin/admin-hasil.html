@@ -470,8 +470,11 @@
         <app-ikon nama="info" />
         <span>Pratinjau PDF mengikuti template laporan HC. Hanya PDF dan Excel yang memuat interpretasi, kesimpulan, dan deskripsi. Ekspor Excel memuat kolom yang sama dalam satu baris per peserta.</span>
       </p>
-      <app-laporan-peserta class="kertas" [peserta]="p" [intervalDetik]="intervalDetik()" [catatan]="catatanUntuk(p)"
-                         [norma]="normaPapi()" [normaSjt]="normaSjt()" [ketentuan]="ketentuan()" />
+      <!-- B-2: kertas tetap selebar A4 seperti hasil cetak; di layar sempit wadahnya yang digulir, bukan halamannya. -->
+      <div class="gulir-kertas" role="region" aria-label="Pratinjau laporan" tabindex="0">
+        <app-laporan-peserta class="kertas" [peserta]="p" [intervalDetik]="intervalDetik()" [catatan]="catatanUntuk(p)"
+                           [norma]="normaPapi()" [normaSjt]="normaSjt()" [ketentuan]="ketentuan()" />
+      </div>
     </div>
   } @else if (review(); as p) {
     <app-review-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [ketentuan]="ketentuan()" [namaDimensi]="namaDimensi()" [catatan]="catatanUntuk(p)"

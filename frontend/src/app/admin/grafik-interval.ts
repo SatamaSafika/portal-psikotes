@@ -6,13 +6,13 @@ import type { Interval } from './admin-model';
  * Grafik garis 22 interval Koran (dikerjakan, benar, salah), SVG tanpa pustaka. Hanya untuk admin HC.
  * Disertai tabel 22 interval yang bisa dibuka, supaya angkanya bisa dibaca persis.
  */
-const WARNA_LAYAR = { dikerjakan: '#2F6FD6', benar: '#1E8A4E', salah: '#D9480F' } as const;
-const WARNA_CETAK = { dikerjakan: '#003C71', benar: '#3E8A63', salah: '#B4493F' } as const;
+/** Satu warna untuk layar dan Cetak PDF (D-36 no. 3); semuanya minimal 3:1 terhadap putih. */
+export const WARNA_GRAFIK = { dikerjakan: '#003C71', benar: '#3E8A63', salah: '#B4493F' } as const;
 
 @Component({
   selector: 'app-grafik-interval',
   template: `
-    @let w = warna();
+    @let w = warna;
     @let s = skala();
     @if (gaya() === 'cetak') {
       <!-- Cetak PDF (prototipe v54 HcCetakOperator): garis tanpa titik, label sumbu tiap 3 interval, legenda di bawah. -->
@@ -101,11 +101,7 @@ export class GrafikInterval {
   protected readonly skala = computed(() =>
     skalaGrafik(this.interval(), this.gaya() === 'cetak' ? { ...UKURAN_GRAFIK, atas: 40 } : UKURAN_GRAFIK),
   );
-  /**
-   * Layar: biru, hijau, oranye (permintaan pemilik proyek 10 November: rona berbeda jauh, minimal 3:1 terhadap putih).
-   * Cetak PDF: warna prototipe v54 (keputusan pemilik proyek 8 Desember, D-21).
-   */
-  protected readonly warna = computed(() => (this.gaya() === 'cetak' ? WARNA_CETAK : WARNA_LAYAR));
+  protected readonly warna = WARNA_GRAFIK;
   protected readonly tabelTerbuka = signal(false);
   protected readonly jumlah = computed(() =>
     this.interval().reduce((a, x) => ({ dikerjakan: a.dikerjakan + x.dikerjakan, benar: a.benar + x.benar, salah: a.salah + x.salah }), {

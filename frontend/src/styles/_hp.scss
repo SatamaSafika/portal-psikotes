@@ -191,6 +191,11 @@
       min-width: 600px;
     }
 
+    // Tabel Review tiga kolom muat di ponsel (B-1), tidak perlu digulir.
+    .tabel-tiga-kolom {
+      min-width: 0;
+    }
+
     .tabel td {
       overflow-wrap: normal;
     }

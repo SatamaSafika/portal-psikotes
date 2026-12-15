@@ -104,24 +104,26 @@ import { GrafikInterval } from './grafik-interval';
           <p class="teks-redup">
             Tes Koran / Kraepelin@if (ketentuan(); as kt) { · {{ kt.KORAN.jumlah_interval }} interval × {{ kt.KORAN.interval_detik }} detik}
           </p>
-          <table class="tabel tabel-review">
-            <thead><tr><th>Aspek penilaian</th><th>Skor</th><th>Kategori</th></tr></thead>
-            <tbody>
-              @for (a of aspek(k); track a.nama) {
-                <tr>
-                  <td><b>{{ a.nama }} Kerja</b></td>
-                  <td>{{ a.skor ?? '–' }}</td>
-                  <td>
-                    @if (a.skor !== null) {
-                      <span class="kategori-chip" [attr.data-nada]="nada(a.skor)">{{ a.kategori }}</span>
-                    } @else {
-                      <span class="teks-redup teks-kecil">{{ a.ket }}</span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <div class="tabel-gulir">
+            <table class="tabel tabel-review tabel-tiga-kolom">
+              <thead><tr><th>Aspek penilaian</th><th>Skor</th><th>Kategori</th></tr></thead>
+              <tbody>
+                @for (a of aspek(k); track a.nama) {
+                  <tr>
+                    <td><b>{{ a.nama }} Kerja</b></td>
+                    <td>{{ a.skor ?? '–' }}</td>
+                    <td>
+                      @if (a.skor !== null) {
+                        <span class="kategori-chip" [attr.data-nada]="nada(a.skor)">{{ a.kategori }}</span>
+                      } @else {
+                        <span class="teks-redup teks-kecil">{{ a.ket }}</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
           @if (kewajaran(); as w) {
             <p class="kalimat-kewajaran" [class.tidak-lolos]="!w.lolos">{{ w.teks }}</p>
           } @else {
@@ -141,22 +143,24 @@ import { GrafikInterval } from './grafik-interval';
               Papikostik · {{ s.rinci.jumlah_dijawab }} nomor · durasi {{ durasi(s.rinci.durasi_detik) }} (anjuran {{ durasi(s.rinci.anjuran_detik) }})@if (s.rinci.kelebihan_detik) { · kelebihan {{ durasi(s.rinci.kelebihan_detik) }}}
             </p>
             <h3 class="sub-judul-review">Kecocokan gaya kerja dengan jabatan {{ level() }}</h3>
-            <table class="tabel tabel-review">
-              <thead><tr><th>Dimensi</th><th>Skor (0-{{ skorMaks() }})</th><th>Proporsi</th><th>Ketentuan</th><th>Hasil</th></tr></thead>
-              <tbody>
-                @for (c of s.rinci.kecocokan; track c.dimensi) {
-                  <tr>
-                    <td class="kol-dimensi"><b>{{ namaDim(c.dimensi) }}</b></td>
-                    <td>{{ c.skor }}</td>
-                    <td>{{ c.proporsi_persen }}%</td>
-                    <td>skor {{ c.arah === '>=' ? '≥' : '≤' }} {{ c.ambang }}</td>
-                    <td><span class="kategori-chip" [attr.data-nada]="c.sesuai ? 'baik' : 'tengah'">{{ kecocokan(c.sesuai) }}</span></td>
-                  </tr>
-                } @empty {
-                  <tr><td colspan="5" class="teks-redup">Level ini tanpa dimensi penentu.</td></tr>
-                }
-              </tbody>
-            </table>
+            <div class="tabel-gulir">
+              <table class="tabel tabel-review">
+                <thead><tr><th>Dimensi</th><th>Skor (0-{{ skorMaks() }})</th><th>Proporsi</th><th>Ketentuan</th><th>Hasil</th></tr></thead>
+                <tbody>
+                  @for (c of s.rinci.kecocokan; track c.dimensi) {
+                    <tr>
+                      <td class="kol-dimensi"><b>{{ namaDim(c.dimensi) }}</b></td>
+                      <td>{{ c.skor }}</td>
+                      <td>{{ c.proporsi_persen }}%</td>
+                      <td>skor {{ c.arah === '>=' ? '≥' : '≤' }} {{ c.ambang }}</td>
+                      <td><span class="kategori-chip" [attr.data-nada]="c.sesuai ? 'baik' : 'tengah'">{{ kecocokan(c.sesuai) }}</span></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="5" class="teks-redup">Level ini tanpa dimensi penentu.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
             <!--
               Tabel 20 dimensi mengikuti prototipe v54 (HcReviewSupervisor): "G - Role of intense worker │ Skor │ Kategori",
               urut instrumen, legenda rentang dari skoring.json. Kategori tanpa warna di layar: Rendah hanya diwarnai di Cetak PDF
@@ -166,18 +170,20 @@ import { GrafikInterval } from './grafik-interval';
             <p class="teks-redup teks-kecil">
               Urutan dimensi mengikuti instrumen · skor maksimal {{ skorMaks() }}@for (l of legenda(); track l) { · {{ l }}}
             </p>
-            <table class="tabel tabel-review tabel-dimensi-papi">
-              <thead><tr><th>Dimensi</th><th>Skor</th><th>Kategori</th></tr></thead>
-              <tbody>
-                @for (d of s.rinci.dimensi; track d.kode) {
-                  <tr>
-                    <td class="kol-dimensi">{{ kodeNama(d.kode) }}</td>
-                    <td>{{ d.skor }}</td>
-                    <td>{{ d.kategori }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+            <div class="tabel-gulir">
+              <table class="tabel tabel-review tabel-dimensi-papi tabel-tiga-kolom">
+                <thead><tr><th>Dimensi</th><th>Skor</th><th>Kategori</th></tr></thead>
+                <tbody>
+                  @for (d of s.rinci.dimensi; track d.kode) {
+                    <tr>
+                      <td class="kol-dimensi">{{ kodeNama(d.kode) }}</td>
+                      <td>{{ d.skor }}</td>
+                      <td>{{ d.kategori }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
           } @else if (s.jenis === 'tidak_selesai') {
             <p class="kalimat-kewajaran tidak-lolos">
               Tes dihentikan karena tidak ada jawaban baru selama {{ menitPengaman() }} menit.
@@ -204,18 +210,20 @@ import { GrafikInterval } from './grafik-interval';
               <div><dt>Nilai akhir</dt><dd>{{ persen(s.rinci.nilai_akhir, 2) }}</dd></div>
               <div><dt>Keputusan akhir</dt><dd>{{ s.rinci.keputusan }}</dd></div>
             </dl>
-            <table class="tabel tabel-review">
-              <thead><tr><th>Kompetensi</th><th>Persentase kompetensi</th><th>Kategori</th></tr></thead>
-              <tbody>
-                @for (c of s.rinci.kompetensi; track c.kode) {
-                  <tr>
-                    <td class="kol-dimensi"><b>{{ namaKomp(c.kode) }}</b></td>
-                    <td>{{ persen(c.persen, 1) }}</td>
-                    <td>{{ c.kategori }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+            <div class="tabel-gulir">
+              <table class="tabel tabel-review tabel-tiga-kolom">
+                <thead><tr><th>Kompetensi</th><th>Persentase kompetensi</th><th>Kategori</th></tr></thead>
+                <tbody>
+                  @for (c of s.rinci.kompetensi; track c.kode) {
+                    <tr>
+                      <td class="kol-dimensi"><b>{{ namaKomp(c.kode) }}</b></td>
+                      <td>{{ persen(c.persen, 1) }}</td>
+                      <td>{{ c.kategori }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
             @if (ketentuan()?.SJT; as kt) {
               <p class="teks-redup teks-kecil">
                 Persentase kompetensi = skor dibanding skor maksimal; Tinggi bila {{ kt.tinggi_min_persen }}% atau lebih.

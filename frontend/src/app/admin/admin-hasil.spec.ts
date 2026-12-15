@@ -160,6 +160,10 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     expect(teks(akar().querySelector('.pratinjau-cetak h1'))).toBe('Pratinjau cetak PDF');
     expect(teks(akar().querySelector('.pratinjau-cetak .kotak-info'))).toContain('Pratinjau PDF mengikuti template laporan HC.');
     expect(teks(akar().querySelector('.pratinjau-cetak .laporan-identitas'))).toContain('Peserta Satu');
+    // B-2: kertas A4 di wadah bergulir yang bisa difokus keyboard; area cetak tidak memakai wadah itu.
+    expect(akar().querySelector('.gulir-kertas > app-laporan-peserta')).not.toBeNull();
+    expect(akar().querySelector('.gulir-kertas')!.getAttribute('tabindex')).toBe('0');
+    expect(akar().querySelector('.area-cetak .gulir-kertas')).toBeNull();
     expect(cetak).not.toHaveBeenCalled();
 
     // Unduh PDF: laporan dirender di area cetak lalu dialog cetak browser.
