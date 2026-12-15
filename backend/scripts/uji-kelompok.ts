@@ -4,7 +4,7 @@
 //
 // Jalankan dari folder backend, dengan server API berjalan (npm run dev) untuk uji salah ketik lewat HTTP:
 //   npm run uji:kelompok
-//   npm run uji:kelompok -- --api http://localhost:3000
+//   npm run uji:kelompok -- --api http://localhost:3100
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { muatTes } from '../src/config/tes.js';
@@ -16,7 +16,7 @@ import { buatTokenKelompok, hashTokenPeserta, normalisasiTokenApaSaja } from '..
 import { templateBawaan } from '../src/modules/token/undangan.js';
 
 const i = process.argv.indexOf('--api');
-const API = (i === -1 ? 'http://localhost:3000' : process.argv[i + 1]).replace(/\/+$/, '');
+const API = (i === -1 ? 'http://localhost:3100' : process.argv[i + 1]).replace(/\/+$/, '');
 
 let gagal = 0;
 function periksa(nama: string, lolos: boolean, rincian = ''): void {

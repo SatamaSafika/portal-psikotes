@@ -4,7 +4,7 @@
 #   Masuk-Admin            # minta username dan kata sandi admin dummy (tersembunyi), mengisi $admin
 # Kata sandi tidak pernah ditulis di berkas atau riwayat perintah.
 
-$base = 'http://localhost:3000/api'
+$base = 'http://localhost:3100/api'
 
 # Panggil API: Api <metode> <rute> [<body>] [<sesi>]. Mengembalikan { Status, Data }.
 function Api {

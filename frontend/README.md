@@ -4,7 +4,7 @@ Angular 22, komponen standalone, sinyal, tanpa SSR. Butuh Node 24 LTS.
 Tampilan mengikuti prototipe UI v50. Semua teks dan aset yang tampil ke peserta dan admin bersifat netral, tanpa nama dan logo perusahaan.
 
 ## Menjalankan
-1. Backend berjalan di `http://localhost:3000` (`npm run dev` di folder `backend`).
+1. Backend berjalan di `http://localhost:3100` (`npm run dev` di folder `backend`).
 2. Di folder ini: `npm install` (sekali), lalu `npm start`.
 3. Buka `http://localhost:4200`. Permintaan `/api` diteruskan ke backend lewat `proxy.conf.json`, jadi cookie sesi tetap satu origin.
 

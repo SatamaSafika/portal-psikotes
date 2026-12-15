@@ -56,7 +56,7 @@ Prasyarat:
 - Bank soal di `backend/bank/v1/`, yang diperoleh dari pemilik proyek.
 
 ```bash
-# Backend: http://localhost:3000/api/health
+# Backend: http://localhost:3100/api/health
 cd backend
 npm install
 cp .env.example .env      # isi koneksi database; jangan di-commit

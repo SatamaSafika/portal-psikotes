@@ -24,7 +24,7 @@ Variabel yang dibaca kode:
 | `DURASI_UJI_DETIK` | Hanya untuk pengujian: memperpendek durasi semua tes (detik). Diabaikan bila `NODE_ENV=production`. Kosongkan setelah uji. |
 
 ## Perintah
-- `npm run dev`: jalankan API dengan muat ulang otomatis. Cek di http://localhost:3000/api/health
+- `npm run dev`: jalankan API dengan muat ulang otomatis. Cek di http://localhost:3100/api/health
 - `npm run db:cek`: uji koneksi database (hanya SELECT). Mencetak nama database dan tabel berprefix `HCIS_Psikotes_`.
 - `npm run admin:buat`: buat akun admin HC. Kata sandi diketik di prompt tersembunyi (minimal 5 karakter, keputusan pemilik proyek 12 November 2026; tinjau sebelum produksi), tidak pernah lewat argumen. Username yang sudah ada tidak ditimpa.
 - `npm run bank:impor -- --periksa`: periksa bahan di `materi_rahasia/mentah` tanpa menulis apa pun.
