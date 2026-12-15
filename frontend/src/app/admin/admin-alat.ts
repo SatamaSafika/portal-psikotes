@@ -1,5 +1,5 @@
 // Logika murni dashboard HC: daftar peserta dari teks, skala grafik 22 interval, dan CSV untuk Excel.
-import { DAFTAR_TES, LABEL_TES } from '../core/model';
+import { DAFTAR_TES, LABEL_TES, type JenisTes } from '../core/model';
 import type {
   BarisHasil,
   CatatanHc,
@@ -232,6 +232,8 @@ export function aspekKraepelin(t: BarisHasil): AspekTampil[] {
   }));
 }
 
+const TIDAK_LOLOS_KEWAJARAN = 'Tidak lolos cek kewajaran';
+
 const ALASAN_KEWAJARAN: Readonly<Record<string, string>> = {
   tanpa_jawaban: 'tanpa jawaban',
   interval_kosong: 'ada interval kosong',
@@ -247,8 +249,9 @@ const ALASAN_KEWAJARAN: Readonly<Record<string, string>> = {
 export const aspekKraepelinDitandai = (skor: number | null | undefined): boolean => skor != null && skor <= 2;
 export const tiuDitandai = (skor: number | null | undefined): boolean => skor != null && skor <= 1;
 
-/** Satu catatan perhatian: kelompok untuk chip di kartu ringkasan, teks untuk daftar di baris detail. */
+/** Satu catatan perhatian: tes dan kelompok (tanpa nama tes) untuk kartu ringkasan, teks untuk Review dan Excel. */
 export interface CatatanPerhatian {
+  tes: JenisTes;
   kelompok: string;
   teks: string;
 }
@@ -273,7 +276,8 @@ export function catatanPerhatian(p: PesertaHasil, k: KetentuanTes | null = null)
         // Kategori dari server (pecahan tepat, K-15), bukan dari persen yang sudah dibulatkan.
         if (c.kategori === 'Rendah') {
           catatan.push({
-            kelompok: 'Kompetensi SJT Rendah',
+            tes: 'SJT',
+            kelompok: 'Kompetensi Rendah',
             teks: `SJT: ${namaKompetensiSjt(c.kode, k)} ${persenSjt(c.persen, 1)} (${c.kategori})`,
           });
         }
@@ -283,39 +287,59 @@ export function catatanPerhatian(p: PesertaHasil, k: KetentuanTes | null = null)
     if (t.jenis_tes !== 'KORAN') {
       if (tiuDitandai(t.skor_akhir)) {
         const nama = LABEL_TES_SINGKAT[t.jenis_tes];
-        catatan.push({ kelompok: `${nama} Kurang Sekali`, teks: `${nama}: ${t.skor_akhir} (${t.kategori ?? '-'})` });
+        catatan.push({ tes: t.jenis_tes, kelompok: 'Kurang Sekali', teks: `${nama}: ${t.skor_akhir} (${t.kategori ?? '-'})` });
       }
       continue;
     }
     for (const a of aspekKraepelin(t)) {
       if (aspekKraepelinDitandai(a.skor)) {
-        catatan.push({ kelompok: `${a.nama} Kurang`, teks: `Kinerja: ${a.nama} ${a.skor} (${a.kategori ?? '-'})` });
+        catatan.push({ tes: 'KORAN', kelompok: `${a.nama} Kurang`, teks: `Kinerja: ${a.nama} ${a.skor} (${a.kategori ?? '-'})` });
       }
     }
     const r = rinciKoran(t);
     if (r && !r.lolos_kewajaran) {
       const alasan = r.alasan_kewajaran.map((x) => ALASAN_KEWAJARAN[x] ?? x).join(', ');
-      catatan.push({ kelompok: 'Tidak lolos cek kewajaran', teks: `Kinerja: tidak lolos cek kewajaran (${alasan})` });
+      catatan.push({ tes: 'KORAN', kelompok: TIDAK_LOLOS_KEWAJARAN, teks: `Kinerja: tidak lolos cek kewajaran (${alasan})` });
     }
   }
   return catatan;
 }
 
-/** Chip kartu Perlu perhatian: jumlah catatan per kelompok, urutan kemunculan pertama. */
+export interface GrupPerhatian {
+  tes: JenisTes;
+  judul: string;
+  baris: { label: string; jumlah: number }[];
+}
+
+/** Urutan baris di grup Kraepelin: empat aspek, lalu cek kewajaran. Grup lain hanya punya satu jenis catatan. */
+const URUTAN_KRAEPELIN: readonly string[] = [...NAMA_ASPEK.map((n) => `${n} Kurang`), TIDAK_LOLOS_KEWAJARAN];
+
+/** Kartu Perlu perhatian: jumlah catatan per tes (urut baku) dan per kelompok. Tes tanpa catatan tidak ikut. */
 export function ringkasPerhatian(
   daftar: PesertaHasil[],
   k: KetentuanTes | null = null,
-): { peserta: number; catatan: number; chip: { label: string; jumlah: number }[] } {
-  const chip = new Map<string, number>();
+): { peserta: number; catatan: number; grup: GrupPerhatian[] } {
+  const perTes = new Map<JenisTes, Map<string, number>>();
   let peserta = 0;
   let catatan = 0;
   for (const p of daftar) {
     const c = catatanPerhatian(p, k);
     if (c.length > 0) peserta++;
     catatan += c.length;
-    for (const x of c) chip.set(x.kelompok, (chip.get(x.kelompok) ?? 0) + 1);
+    for (const x of c) {
+      const kelompok = perTes.get(x.tes) ?? new Map<string, number>();
+      kelompok.set(x.kelompok, (kelompok.get(x.kelompok) ?? 0) + 1);
+      perTes.set(x.tes, kelompok);
+    }
   }
-  return { peserta, catatan, chip: [...chip].map(([label, jumlah]) => ({ label, jumlah })) };
+  const grup = DAFTAR_TES.filter((tes) => perTes.has(tes)).map((tes) => ({
+    tes,
+    judul: tes === 'KORAN' ? 'Kraepelin' : LABEL_TES[tes],
+    baris: [...perTes.get(tes)!]
+      .map(([label, jumlah]) => ({ label, jumlah }))
+      .sort((a, b) => URUTAN_KRAEPELIN.indexOf(a.label) - URUTAN_KRAEPELIN.indexOf(b.label)),
+  }));
+  return { peserta, catatan, grup };
 }
 
 // ---------- Review peserta (B-12) ----------

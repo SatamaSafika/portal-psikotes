@@ -45,18 +45,28 @@
     </div>
     <div class="kaca ringkasan-angka ringkasan-perhatian">
       <span class="ubin-ikon kecil ubin-perhatian"><app-ikon nama="triangle-alert" [ukuran]="22" /></span>
-      <div>
+      <div class="isi-perhatian">
         <p class="perhatian-angka">
-          <span class="kpi-label">Perlu perhatian</span>&ngsp;<strong>{{ r.perhatian.peserta }}</strong>&ngsp;<span class="perhatian-ket">dari {{ r.peserta }} peserta, {{ r.perhatian.catatan }} catatan</span>
+          <span class="kpi-label">Perlu perhatian</span>&ngsp;<strong>{{ r.perhatian.peserta }}</strong>&ngsp;<span class="perhatian-ket">dari <b>{{ r.peserta }}</b> peserta · <b>{{ r.perhatian.catatan }}</b> catatan</span>
         </p>
-        @if (r.perhatian.chip.length > 0) {
-          <ul class="chip-perhatian" aria-label="Jenis catatan perhatian">
-            @for (c of r.perhatian.chip; track c.label) {
-              <li>{{ c.label }} <b>{{ c.jumlah }}</b></li>
+        @if (r.perhatian.grup.length > 0) {
+          <div class="grup-perhatian">
+            @for (g of r.perhatian.grup; track g.tes) {
+              <div>
+                <p class="judul-grup">{{ g.judul }}</p>
+                <ul [attr.aria-label]="'Catatan ' + g.judul">
+                  @for (c of g.baris; track c.label) {
+                    <li>
+                      <span>{{ c.label }}</span>&ngsp;<b>{{ c.jumlah }}</b>
+                      <span class="bar-perhatian" aria-hidden="true"><i [style.width.%]="lebarBar(c.jumlah, r.peserta)"></i></span>
+                    </li>
+                  }
+                </ul>
+              </div>
             }
-          </ul>
+          </div>
         }
-        <span class="kpi-ket">Rinciannya ditandai di Cetak PDF.</span>
+        <p class="perhatian-catatan"><app-ikon nama="info" [ukuran]="14" />Rinciannya ditandai di Cetak PDF.</p>
       </div>
     </div>
   </section>

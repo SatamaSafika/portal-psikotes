@@ -119,7 +119,7 @@ describe('SJT: logika tampilan HC', () => {
 
   it('Perlu perhatian: tiap kompetensi Rendah (K-45); keputusan bawah tanpa kompetensi Rendah tidak ditandai', () => {
     const p = kelompokkanPeserta([VALID])[0];
-    expect(catatanPerhatian(p, KETENTUAN)).toEqual([{ kelompok: 'Kompetensi SJT Rendah', teks: 'SJT: KX 37,5% (Rendah)' }]);
+    expect(catatanPerhatian(p, KETENTUAN)).toEqual([{ tes: 'SJT', kelompok: 'Kompetensi Rendah', teks: 'SJT: KX 37,5% (Rendah)' }]);
     expect(catatanPerhatian(kelompokkanPeserta([SEMUA_TINGGI])[0], KETENTUAN)).toEqual([]);
     const bawah = baris(25, 'bawah@contoh.test', {
       hasil_rinci: { ...RINCI, kompetensi: RINCI.kompetensi.slice(0, 1), nilai_akhir: 50, keputusan: 'Keputusan Bawah' },
@@ -129,7 +129,7 @@ describe('SJT: logika tampilan HC', () => {
     expect(ringkasPerhatian(kelompokkanPeserta([VALID, SEMUA_TINGGI]), KETENTUAN)).toEqual({
       peserta: 1,
       catatan: 1,
-      chip: [{ label: 'Kompetensi SJT Rendah', jumlah: 1 }],
+      grup: [{ tes: 'SJT', judul: 'SJT', baris: [{ label: 'Kompetensi Rendah', jumlah: 1 }] }],
     });
   });
 
@@ -307,7 +307,7 @@ describe('SJT: tabel Hasil dan Detail jawaban', () => {
     expect(teks(sel(tidakSah))).toBe('Hasil tidak valid: jawaban tidak sah (5/8)');
     // Perlu perhatian: hanya baris dengan kompetensi Rendah.
     expect(barisHasil().map((b) => teks(b.querySelector('td[data-l="Perhatian"]')))).toEqual(['1 catatan', '—', '—']);
-    expect(teks(akar().querySelector('.chip-perhatian'))).toBe('Kompetensi SJT Rendah 1');
+    expect([...akar().querySelectorAll('.judul-grup, .grup-perhatian li')].map(teks)).toEqual(['SJT', 'Kompetensi Rendah 1']);
   });
 
   it('Cetak PDF: norma SJT dimuat dulu, lalu pratinjau memuat Analisa SJT', async () => {

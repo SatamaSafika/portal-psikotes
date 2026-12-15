@@ -177,12 +177,14 @@
                     <td><span [class]="'lencana ' + k.status">{{ labelKelompok[k.status] }}</span></td>
                     <td>
                       <div class="aksi-ikon">
-                        <button type="button" class="tombol-ikon" title="Lihat peserta" [attr.aria-label]="'Lihat peserta: ' + label[k.tes]" (click)="lihatPeserta(k)"><app-ikon nama="users" /></button>
+                        <button type="button" class="tombol-ikon" data-tooltip="Lihat peserta" [attr.aria-label]="'Lihat peserta: ' + label[k.tes]" (click)="lihatPeserta(k)"><app-ikon nama="users" [ukuran]="19" /></button>
                         @if (k.status !== 'DICABUT' && k.status !== 'SELESAI') {
-                          <button type="button" class="tombol-ikon" [disabled]="k.kuota >= kuotaMaks" title="Tambah kuota" [attr.aria-label]="'Tambah kuota: ' + label[k.tes]" (click)="tambahKuota(k)"><app-ikon nama="user-plus" /></button>
-                          <button type="button" class="tombol-ikon" title="Token baru" [attr.aria-label]="'Token baru: ' + label[k.tes]" (click)="tokenBaruKelompok(k)"><app-ikon nama="refresh-cw" /></button>
+                          <button type="button" class="tombol-ikon" [disabled]="k.kuota >= kuotaMaks" data-tooltip="Tambah kuota" [attr.aria-label]="'Tambah kuota: ' + label[k.tes]" (click)="tambahKuota(k)"><app-ikon nama="user-plus" [ukuran]="19" /></button>
+                          <button type="button" class="tombol-ikon" data-tooltip="Token baru" [attr.aria-label]="'Token baru: ' + label[k.tes]" (click)="tokenBaruKelompok(k)"><app-ikon nama="refresh-cw" [ukuran]="19" /></button>
                           <span class="pemisah-aksi" aria-hidden="true"></span>
-                          <button type="button" class="tombol-ikon ikon-bahaya" title="Batalkan token" [attr.aria-label]="'Batalkan token: ' + label[k.tes]" (click)="cabutKelompok(k)"><app-ikon nama="circle-x" /></button>
+                          <button type="button" class="tombol-ikon ikon-bahaya" data-tooltip="Batalkan token" [attr.aria-label]="'Batalkan token: ' + label[k.tes]" (click)="cabutKelompok(k)"><app-ikon nama="circle-x" [ukuran]="19" /></button>
+                        } @else if (k.status === 'DICABUT') {
+                          <span class="ket-dibatalkan">Dibatalkan, hanya bisa dilihat</span>
                         }
                       </div>
                     </td>

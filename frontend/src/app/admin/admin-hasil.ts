@@ -150,7 +150,7 @@ export class AdminHasil implements OnInit {
   }
 
   /**
-   * Kartu ringkasan (prototipe v54): Peserta + level, Hasil tes + jenis, Perlu perhatian + chip per kelompok catatan.
+   * Kartu ringkasan (prototipe v54): Peserta + level, Hasil tes + jenis, Perlu perhatian + jumlah catatan per tes.
    * Dihitung dari baris yang lolos filter (sebelum pill), supaya angka pill tidak berubah saat pill dipilih.
    */
   protected readonly ringkasan = computed(() => {
@@ -166,6 +166,11 @@ export class AdminHasil implements OnInit {
       perhatian: ringkasPerhatian(daftar, this.ketentuan()),
     };
   });
+
+  /** Panjang bar catatan (persen). Catatan SJT dihitung per kompetensi, bisa melebihi jumlah peserta: paling panjang 100. */
+  protected lebarBar(jumlah: number, peserta: number): number {
+    return peserta > 0 ? Math.min(100, (jumlah / peserta) * 100) : 0;
+  }
 
   protected tanggalTampil(p: PesertaHasil): string {
     return p.tanggal.map(formatTanggalPendek).join(', ');

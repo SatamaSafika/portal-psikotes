@@ -97,12 +97,14 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
   it('kartu dan pill Perlu perhatian: Kraepelin dan TIU Kurang dihitung (D-20), pill menyaring baris', async () => {
     await buka();
     const kartu = akar().querySelector('.ringkasan-perhatian')!;
-    expect(teks(kartu.querySelector('.perhatian-angka'))).toBe('Perlu perhatian 2 dari 3 peserta, 3 catatan');
+    expect(teks(kartu.querySelector('.perhatian-angka'))).toBe('Perlu perhatian 2 dari 3 peserta · 3 catatan');
     // Email tidak tampil di tabel (prototipe v54).
     expect(teks(akar().querySelector('.tabel-hasil'))).not.toContain('@contoh.test');
-    expect([...kartu.querySelectorAll('.chip-perhatian li')].map(teks)).toEqual([
-      'Ketahanan Kurang 1', 'Tidak lolos cek kewajaran 1', 'TIU 6 Kurang Sekali 1',
+    expect([...kartu.querySelectorAll('.judul-grup, .grup-perhatian li')].map(teks)).toEqual([
+      'Kraepelin', 'Ketahanan Kurang 1', 'Tidak lolos cek kewajaran 1', 'TIU 6', 'Kurang Sekali 1',
     ]);
+    const bar = [...kartu.querySelectorAll<HTMLElement>('.bar-perhatian i')].map((b) => Math.round(parseFloat(b.style.width)));
+    expect(bar).toEqual([33, 33, 33]);
     expect(barisHasil().map((b) => teks(sel(b, 'Perhatian')))).toEqual(['2 catatan', '1 catatan', '—']);
 
     const pill = [...akar().querySelectorAll<HTMLButtonElement>('.pill-tampilan .pill')];
@@ -314,7 +316,7 @@ describe('Hasil dan laporan: paging 50 baris (B-4)', () => {
 
   it('ringkasan dan pill tetap atas semua baris; pill dan Cari nama kembali ke halaman 1', async () => {
     await buka();
-    expect(teks(akar().querySelector('.ringkasan-perhatian .perhatian-angka'))).toBe('Perlu perhatian 60 dari 120 peserta, 60 catatan');
+    expect(teks(akar().querySelector('.ringkasan-perhatian .perhatian-angka'))).toBe('Perlu perhatian 60 dari 120 peserta · 60 catatan');
     tombolPaging('Berikutnya').click();
     tombolPaging('Berikutnya').click();
     await segarkan();

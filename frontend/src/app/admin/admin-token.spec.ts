@@ -234,6 +234,9 @@ describe('Token tersamar, undangan, dan aksi kelompok (prototipe v54)', () => {
       ['Lihat peserta: Tes Koran', 'Tambah kuota: Tes Koran', 'Token baru: Tes Koran', 'Batalkan token: Tes Koran'],
       ['Lihat peserta: TIU 5'],
     ]);
+    const tooltip = [...akar().querySelectorAll('.aksi-ikon')[0].querySelectorAll('button')].map((b) => b.getAttribute('data-tooltip'));
+    expect(tooltip).toEqual(['Lihat peserta', 'Tambah kuota', 'Token baru', 'Batalkan token']);
+    expect([...akar().querySelectorAll('.ket-dibatalkan')].map(teks)).toEqual(['Dibatalkan, hanya bisa dilihat']);
   });
 
   it('pratinjau berisi email sungguhan dengan token tersamar; ikon mata membukanya', async () => {
