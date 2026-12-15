@@ -8,7 +8,7 @@ import { PengerjaanService } from '../core/pengerjaan.service';
 import { KerjakanPapi } from './kerjakan-papi';
 
 const INFO: InfoUjian = {
-  bentuk: 'dua-pernyataan', tes: 'tes-2', level: 'foreman', nama: 'Peserta Uji', nama_sesi: 'Sesi Uji', status: 'BERJALAN',
+  bentuk: 'dua-pernyataan', tes: 'tes-2', level: 'foreman', nama: 'Peserta Uji', status: 'BERJALAN',
   waktu_tutup: '2026-12-08T12:00:00', mulai_pada: '2026-12-08T09:00:00', batas_selesai: '2026-12-08T09:15:00',
   sisa_detik: 600, berjalan_ms: 300_000, durasi_detik: 900, jumlah_soal: 3, jumlah_nomor: 3, jumlah_halaman: null,
 };

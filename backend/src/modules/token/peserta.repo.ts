@@ -104,13 +104,13 @@ export async function sesiDihentikan(sesiHash: Buffer, b: BatasWaktu): Promise<b
   return hasil.recordset[0]?.status === 'TIDAK_SELESAI';
 }
 
+/** Untuk browser peserta. Nama sesi sengaja tidak ikut: ditulis bebas oleh HC dan bisa menyebut nama alat tes. */
 export interface InfoUjian {
   jenis_tes: JenisTes;
   /** Kolom Level (db/14); NULL pada baris lama. Rute mengganti ini dengan slug landing sebelum dikirim. */
   level: string | null;
   /** Untuk header tes ("Peserta: ..."). Email bila nama kosong. */
   nama: string;
-  nama_sesi: string;
   status: string;
   waktu_tutup: string;
   mulai_pada: string | null;
@@ -135,7 +135,7 @@ export async function infoUjian(id: number): Promise<InfoUjian | null> {
     .request()
     .input('id', sql.Int, id)
     .query<InfoUjian>(
-      `SELECT JenisTes AS jenis_tes, Level AS level, COALESCE(NULLIF(Nama, ''), Email) AS nama, NamaSesi AS nama_sesi, Status AS status,
+      `SELECT JenisTes AS jenis_tes, Level AS level, COALESCE(NULLIF(Nama, ''), Email) AS nama, Status AS status,
               CONVERT(CHAR(5), WaktuTutup, 108) AS waktu_tutup,
               CONVERT(VARCHAR(19), MulaiPada, 120) AS mulai_pada,
               CONVERT(VARCHAR(19), BatasSelesai, 120) AS batas_selesai,
@@ -158,11 +158,12 @@ export async function infoUjian(id: number): Promise<InfoUjian | null> {
 /**
  * Mulai ujian: mulai_pada = sekarang, batas_selesai = sekarang + durasi.
  * Hanya bila belum mulai dan sekarang masih sebelum jam tutup sesi. Durasi tidak dipotong jam tutup
- * (keputusan sementara pemilik proyek, menunggu konfirmasi HC). Mengembalikan false bila tidak memenuhi.
+ * (keputusan sementara pemilik proyek, menunggu konfirmasi HC).
+ * Bila tidak memenuhi, tidak ada yang berubah; pemanggil melihatnya dari mulai_pada yang tetap kosong.
  */
-export async function mulai(id: number, durasiDetik: number): Promise<boolean> {
+export async function mulai(id: number, durasiDetik: number): Promise<void> {
   const pool = await ambilPool();
-  const hasil = await pool
+  await pool
     .request()
     .input('id', sql.Int, id)
     .input('durasi', sql.Int, durasiDetik)
@@ -172,6 +173,4 @@ export async function mulai(id: number, durasiDetik: number): Promise<boolean> {
           SET MulaiPada = @sekarang, BatasSelesai = DATEADD(SECOND, @durasi, @sekarang)
         WHERE Id = @id AND Status = 'BERJALAN' AND MulaiPada IS NULL AND @sekarang < BerlakuSampai`,
     );
-  // Dijumlah karena batch berisi lebih dari satu pernyataan.
-  return hasil.rowsAffected.reduce((a, b) => a + b, 0) === 1;
 }

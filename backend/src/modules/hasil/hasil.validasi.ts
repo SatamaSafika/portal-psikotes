@@ -1,4 +1,6 @@
 // Validasi filter halaman hasil admin. Fungsi murni.
+import { bacaId } from '../../lib/id.js';
+import { tanggalSah } from '../token/sesi.validasi.js';
 import type { JenisTes } from '../token/undangan.js';
 
 const DAFTAR: JenisTes[] = ['TIU5', 'TIU6', 'KORAN', 'PAPI', 'SJT'];
@@ -43,11 +45,12 @@ export function validasiFilterHasil(q: Record<string, unknown>): FilterHasil | n
   const sesi = teks(q.sesi);
   const tanggal = teks(q.tanggal);
   if (jenis && !DAFTAR.includes(jenis as JenisTes)) return null;
-  if (sesi && !/^[1-9]\d{0,9}$/.test(sesi)) return null;
-  if (tanggal && !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return null;
+  const sesiId = sesi ? bacaId(sesi) : null;
+  if (sesi && sesiId === null) return null;
+  if (tanggal && !tanggalSah(tanggal)) return null;
   return {
     jenis: jenis ? (jenis as JenisTes) : null,
-    sesiId: sesi ? Number(sesi) : null,
+    sesiId,
     tanggal: tanggal || null,
   };
 }

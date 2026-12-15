@@ -16,7 +16,7 @@
     "hasil:hitung-ulang": "tsx scripts/hitung-ulang.ts",
     "uji:kelompok": "tsx scripts/uji-kelompok.ts",
     "uji:keamanan": "tsx scripts/uji-keamanan.ts",
-    "test": "tsx --test test/csv.test.ts test/bank.test.ts test/skoring.test.ts test/token.test.ts test/pengerjaan.test.ts test/koreksi.test.ts test/kraepelin.test.ts test/hasil.test.ts test/kelompok.test.ts test/persetujuan.test.ts test/acak.test.ts test/sandi-token.test.ts test/level.test.ts test/papikostik.test.ts test/batas-waktu.test.ts test/skoring-papikostik.test.ts test/sjt.test.ts test/skoring-sjt.test.ts test/kirim-ulang.test.ts"
+    "test": "tsx --test test/csv.test.ts test/bank.test.ts test/skoring.test.ts test/token.test.ts test/pengerjaan.test.ts test/koreksi.test.ts test/kraepelin.test.ts test/hasil.test.ts test/kelompok.test.ts test/persetujuan.test.ts test/acak.test.ts test/sandi-token.test.ts test/level.test.ts test/papikostik.test.ts test/batas-waktu.test.ts test/skoring-papikostik.test.ts test/sjt.test.ts test/skoring-sjt.test.ts test/kirim-ulang.test.ts test/keamanan.test.ts"
   },
   "dependencies": {
     "argon2": "^0.45.1",

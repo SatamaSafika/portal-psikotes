@@ -8,7 +8,7 @@ import { PengerjaanService } from '../core/pengerjaan.service';
 import { KerjakanSjt } from './kerjakan-sjt';
 
 const INFO: InfoUjian = {
-  bentuk: 'situasi', tes: 'tes-3', level: 'foreman', nama: 'Peserta Uji', nama_sesi: 'Sesi Uji', status: 'BERJALAN',
+  bentuk: 'situasi', tes: 'tes-3', level: 'foreman', nama: 'Peserta Uji', status: 'BERJALAN',
   waktu_tutup: '2026-12-11T12:00:00', mulai_pada: '2026-12-11T09:00:00', batas_selesai: '2026-12-11T09:10:00',
   sisa_detik: 300, berjalan_ms: 300_000, durasi_detik: 600, jumlah_soal: 3, jumlah_nomor: 3, jumlah_halaman: null,
 };

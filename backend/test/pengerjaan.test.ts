@@ -6,8 +6,9 @@ import { muatTes } from '../src/config/tes.js';
 import type { BankTermuat } from '../src/modules/tes/bank.js';
 import { latihanPublik, periksaLatihan } from '../src/modules/tes/latihan.js';
 import {
-  gambarBoleh,
+  berkasGambar,
   jumlahNomor,
+  namaGambarPublik,
   nomorDatarKoran,
   nomorDatarTiu6,
   validasiJawabanTiu,
@@ -172,18 +173,36 @@ test('Koran (B-18): setiap penolakan membawa kode sesuai penyebabnya', () => {
 
 // ---------- gambar ----------
 
+test('gambar: nama untuk peserta netral, bolak-balik ke berkas bank', () => {
+  for (const [berkas, jenis, publik] of [
+    ['tiu5-01.png', 'TIU5', 'tes-2-soal-01.png'],
+    ['latihan-tiu5-02.png', 'TIU5', 'tes-2-latihan-02.png'],
+    ['tiu6-08.png', 'TIU6', 'tes-3-soal-08.png'],
+    ['latihan-tiu6-01.png', 'TIU6', 'tes-3-latihan-01.png'],
+  ] as const) {
+    assert.equal(namaGambarPublik(berkas, jenis, K), publik);
+    assert.doesNotMatch(publik, /tiu|koran|papi|sjt/i);
+    assert.equal(berkasGambar(publik, jenis, true, K), berkas);
+  }
+  assert.throws(() => namaGambarPublik('../soal.json', 'TIU5', K));
+});
+
 test('gambar: hanya milik jenis tes sendiri, soal hanya saat mengerjakan', () => {
-  assert.equal(gambarBoleh('latihan-tiu5-01.png', 'TIU5', false), true);
-  assert.equal(gambarBoleh('tiu5-01.png', 'TIU5', false), false);
-  assert.equal(gambarBoleh('tiu5-01.png', 'TIU5', true), true);
-  assert.equal(gambarBoleh('tiu6-01.png', 'TIU5', true), false);
-  // Papikostik tanpa gambar sama sekali.
-  assert.equal(gambarBoleh('tiu5-01.png', 'PAPI', true), false);
-  assert.equal(gambarBoleh('latihan-tiu6-01.png', 'PAPI', true), false);
-  assert.equal(gambarBoleh('latihan-tiu6-01.png', 'TIU5', true), false);
-  assert.equal(gambarBoleh('tiu5-01.png', 'KORAN', true), false);
-  assert.equal(gambarBoleh('../soal.json', 'TIU5', true), false);
-  assert.equal(gambarBoleh('tiu5-01.png/../x', 'TIU5', true), false);
+  assert.equal(berkasGambar('tes-2-latihan-01.png', 'TIU5', false, K), 'latihan-tiu5-01.png');
+  assert.equal(berkasGambar('tes-2-soal-01.png', 'TIU5', false, K), null);
+  for (const [nama, jenis] of [
+    ['tes-3-soal-01.png', 'TIU5'], // milik tes lain
+    ['tes-3-latihan-01.png', 'TIU5'],
+    ['tes-2-soal-01.png', 'PAPI'], // Papikostik juga Tes 2, tetapi tanpa gambar
+    ['tes-2-latihan-01.png', 'PAPI'],
+    ['tes-1-soal-01.png', 'KORAN'],
+    ['tiu5-01.png', 'TIU5'], // nama berkas bank tidak pernah diterima dari peserta
+    ['latihan-tiu5-01.png', 'TIU5'],
+    ['../soal.json', 'TIU5'],
+    ['tes-2-soal-01.png/../x', 'TIU5'],
+  ] as const) {
+    assert.equal(berkasGambar(nama, jenis, true, K), null, `${nama} ${jenis}`);
+  }
 });
 
 // ---------- latihan ----------
@@ -208,6 +227,7 @@ test('latihan dikirim tanpa kunci dan penjelasan', () => {
   const t6 = JSON.stringify(latihanPublik(BANK, 'TIU6'));
   assert.ok(!t5.includes('kunci') && !t5.includes('Penjelasan'));
   assert.ok(!t6.includes('kunci'));
+  assert.ok(!/tiu/i.test(t5 + t6), 'nama gambar latihan harus netral');
   assert.equal(latihanPublik(BANK, 'TIU6').latihan[0].jumlah_butir, 5);
 });
 

@@ -2,6 +2,8 @@
 // setelah peserta menjawab latihan itu (keputusan pemilik proyek, 3 November 2026).
 import type { JenisTes } from '../token/undangan.js';
 import type { BankTermuat } from './bank.js';
+import { muatTes } from '../../config/tes.js';
+import { namaGambarPublik } from './pengerjaan.validasi.js';
 
 export interface LatihanPublik {
   instruksi: string | null;
@@ -9,15 +11,16 @@ export interface LatihanPublik {
 }
 
 export function latihanPublik(bank: BankTermuat, jenis: JenisTes): LatihanPublik {
+  const netral = (gambar: string): string => namaGambarPublik(gambar, jenis, muatTes());
   if (jenis === 'TIU5') {
     const b = bank.soal.TIU5;
-    return { instruksi: b.instruksi, latihan: b.latihan.map(({ nomor, gambar }) => ({ nomor, gambar })) };
+    return { instruksi: b.instruksi, latihan: b.latihan.map(({ nomor, gambar }) => ({ nomor, gambar: netral(gambar) })) };
   }
   if (jenis === 'TIU6') {
     const b = bank.soal.TIU6;
     return {
       instruksi: b.instruksi,
-      latihan: b.latihan.map(({ nomor, gambar, butir }) => ({ nomor, gambar, jumlah_butir: butir.length })),
+      latihan: b.latihan.map(({ nomor, gambar, butir }) => ({ nomor, gambar: netral(gambar), jumlah_butir: butir.length })),
     };
   }
   // Papikostik tanpa contoh soal (D-23); instruksi dari bank, null bila bank belum memuatnya.

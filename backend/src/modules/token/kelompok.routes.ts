@@ -1,6 +1,7 @@
 // Rute admin sesi serentak (token kelompok). Semua wajib sesi admin.
 // Token mentah ada di respons buat sesi, token baru, dan kirim ulang email; GET di berkas ini tidak memuat token.
-import { Router, type Request, type Response } from 'express';
+import { Router, type Response } from 'express';
+import { idDari } from '../../lib/id.js';
 import type { KonfigurasiAplikasi } from '../../config/env.js';
 import { adminAktif, wajibAdmin } from '../admin/wajib-admin.js';
 import * as repo from './kelompok.repo.js';
@@ -9,11 +10,6 @@ import { emailKelompokTersimpan } from './kirim-ulang.js';
 import { GalatPermintaan } from './sesi.service.js';
 import { KUOTA_MAKS, validasiNama, validasiSesiKelompok } from './sesi.validasi.js';
 import { validasiTemplate, type Template } from './undangan.js';
-
-function idDari(req: Request): number | null {
-  const id = String(req.params.id ?? '');
-  return /^[1-9]\d{0,9}$/.test(id) ? Number(id) : null;
-}
 
 function tanganiGalat(res: Response, galat: unknown): void {
   if (galat instanceof GalatPermintaan) {

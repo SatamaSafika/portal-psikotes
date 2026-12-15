@@ -10,6 +10,7 @@ import { muatSkoring } from '../../config/skoring.js';
 import { periksaNorma, periksaPapi, type BankPapi, type NormaPapi } from './papikostik.js';
 import { periksaNormaSjt, periksaSjt, soalSjtLevel, type BankSjt, type NormaSjt } from './sjt.js';
 import type { Level } from '../level/level.js';
+import { namaGambarPublik } from './pengerjaan.validasi.js';
 import type { JenisTes } from '../token/undangan.js';
 
 export const POLA_VERSI_BANK = /^v[1-9]\d*$/;
@@ -229,10 +230,11 @@ export function bankMemuat(bank: Pick<BankTermuat, 'papi' | 'sjt'>, jenis: Jenis
   return true;
 }
 
-/** Daftar soal untuk peserta, tanpa kunci. */
+/** Daftar soal untuk peserta, tanpa kunci dan dengan nama gambar netral. */
 export function soalPublik(bank: BankTermuat, tes: TesGambar): SoalPublik[] {
-  if (tes === 'TIU5') return bank.soal.TIU5.soal.map(({ nomor, gambar }) => ({ nomor, gambar }));
-  return bank.soal.TIU6.soal.map(({ nomor, gambar, butir }) => ({ nomor, gambar, jumlah_butir: butir.length }));
+  const netral = (gambar: string): string => namaGambarPublik(gambar, tes, muatTes());
+  if (tes === 'TIU5') return bank.soal.TIU5.soal.map(({ nomor, gambar }) => ({ nomor, gambar: netral(gambar) }));
+  return bank.soal.TIU6.soal.map(({ nomor, gambar, butir }) => ({ nomor, gambar: netral(gambar), jumlah_butir: butir.length }));
 }
 
 /** Angka Koran per lajur. Angka memang ditampilkan ke peserta; kuncinya dihitung di server. */

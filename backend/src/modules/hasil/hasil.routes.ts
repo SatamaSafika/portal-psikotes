@@ -1,6 +1,7 @@
 // Rute hasil untuk admin HC: ringkasan hari ini, tabel hasil, dan jawaban per nomor (tanpa kunci).
 // Semua wajib sesi admin. Peserta tidak punya rute hasil.
-import { Router, type Request } from 'express';
+import { Router } from 'express';
+import { idDari } from '../../lib/id.js';
 import { adaSkoring, muatSkoring } from '../../config/skoring.js';
 import { muatTes } from '../../config/tes.js';
 import { adminAktif, wajibAdmin } from '../admin/wajib-admin.js';
@@ -12,11 +13,6 @@ import { muatBank, POLA_VERSI_BANK } from '../tes/bank.js';
 import * as repo from './hasil.repo.js';
 import { ketentuanTes, namaDimensiBankAktif } from './hasil.service.js';
 import { CATATAN_MAKS, validasiCatatan, validasiFilterHasil } from './hasil.validasi.js';
-
-function idDari(req: Request): number | null {
-  const id = String(req.params.id ?? '');
-  return /^[1-9]\d{0,9}$/.test(id) ? Number(id) : null;
-}
 
 export function ruteHasilAdmin(): Router {
   const rute = Router();

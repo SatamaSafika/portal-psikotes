@@ -1,6 +1,7 @@
 // Rute admin untuk sesi, token, dan undangan. Semua rute wajib sesi admin.
 // Token mentah ada di respons buat sesi, tambah peserta, token baru, kirim ulang, dan detail sesi (audit trail, db/12).
-import { Router, type Request, type Response } from 'express';
+import { Router, type Response } from 'express';
+import { idDari } from '../../lib/id.js';
 import type { KonfigurasiAplikasi } from '../../config/env.js';
 import { adminAktif, wajibAdmin } from '../admin/wajib-admin.js';
 import { undanganTersimpan } from './kirim-ulang.js';
@@ -11,11 +12,6 @@ import { muatTes } from '../../config/tes.js';
 import { pilihanLevelAdmin } from '../level/level.js';
 import { validasiPeserta, validasiSesi } from './sesi.validasi.js';
 import { templateBawaan, validasiTemplate, type Template } from './undangan.js';
-
-function idDari(req: Request): number | null {
-  const id = String(req.params.id ?? '');
-  return /^[1-9]\d{0,9}$/.test(id) ? Number(id) : null;
-}
 
 /** Template opsional pada permintaan. undefined = tidak dikirim. */
 function templateDari(body: Record<string, unknown>): Template | null | { galat: string[] } {

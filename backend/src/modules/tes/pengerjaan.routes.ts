@@ -13,7 +13,7 @@ import { soalPublikSjt, soalSjtLevel } from './sjt.js';
 import { levelDari } from '../level/level.js';
 import { batasWaktu, responsTutup } from './batas-waktu.js';
 import * as repo from './pengerjaan.repo.js';
-import { gambarBoleh, jumlahNomor, validasiJawabanTiu, validasiKoran } from './pengerjaan.validasi.js';
+import { berkasGambar, jumlahNomor, validasiJawabanTiu, validasiKoran } from './pengerjaan.validasi.js';
 
 /** Bank tanpa papikostik.json atau sjt.json (level ini) yang sah. Masalah pemasangan di server, bukan kesalahan peserta. */
 const BANK_TIDAK_TERSEDIA = { pesan: 'Soal tes ini belum tersedia. Hubungi panitia.', kode: 'BANK_TIDAK_TERSEDIA' } as const;
@@ -100,7 +100,8 @@ export function rutePengerjaan(): Router {
     const s = await siapkan(res);
     if (!s) return;
     const nama = String(req.params.nama ?? '');
-    const jalur = gambarBoleh(nama, ujianAktif(res).jenis_tes, s.keadaan.boleh_tulis) ? jalurGambar(s.bank, nama) : null;
+    const berkas = berkasGambar(nama, ujianAktif(res).jenis_tes, s.keadaan.boleh_tulis, muatTes());
+    const jalur = berkas ? jalurGambar(s.bank, berkas) : null;
     if (!jalur) {
       res.status(404).json({ pesan: 'Gambar tidak ditemukan' });
       return;

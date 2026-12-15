@@ -8,7 +8,7 @@ import { PengerjaanService } from '../core/pengerjaan.service';
 import { Kerjakan } from './kerjakan';
 
 const INFO = {
-  bentuk: 'pilihan-gambar', tes: 'tes-2', level: 'operator', nama: 'Peserta Uji', nama_sesi: 'Sesi Uji', status: 'BERJALAN',
+  bentuk: 'pilihan-gambar', tes: 'tes-2', level: 'operator', nama: 'Peserta Uji', status: 'BERJALAN',
   waktu_tutup: '2026-12-14T12:00:00', mulai_pada: null, batas_selesai: null,
   sisa_detik: 455, berjalan_ms: null, durasi_detik: 600, jumlah_soal: 4, jumlah_nomor: 4, jumlah_halaman: null,
 } as InfoUjian;

@@ -1,6 +1,7 @@
 // Data DUMMY.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { bacaId } from '../src/lib/id.js';
 import { CATATAN_MAKS, validasiCatatan, validasiFilterHasil } from '../src/modules/hasil/hasil.validasi.js';
 
 test('catatan HC: dirapikan, kosong menjadi null, id ganda digabung', () => {
@@ -80,7 +81,7 @@ test('filter hasil: kosong berarti tidak disaring', () => {
 
 test('filter hasil: bentuk salah ditolak', () => {
   assert.equal(validasiFilterHasil({ jenis: 'SJT' })?.jenis, 'SJT');
-  for (const q of [{ jenis: 'TIU7' }, { sesi: '0' }, { sesi: 'abc' }, { tanggal: '04-11-2026' }, { sesi: "1; DROP" }]) {
+  for (const q of [{ jenis: 'TIU7' }, { sesi: '0' }, { sesi: 'abc' }, { tanggal: '04-11-2026' }, { tanggal: '2026-13-45' }, { tanggal: '2026-02-30' }, { sesi: "1; DROP" }, { sesi: '2147483648' }]) {
     assert.equal(validasiFilterHasil(q), null, JSON.stringify(q));
   }
 });
@@ -124,4 +125,10 @@ test('nama dimensi Papikostik untuk layar HC: hanya kode dan nama, tanpa interpr
   ]);
   assert.ok(!JSON.stringify(nama).includes('rekaan'));
   assert.equal(namaDimensiPapi(null), null);
+});
+
+test('nomor di alamat: hanya yang muat di kolom INT', () => {
+  assert.equal(bacaId('1'), 1);
+  assert.equal(bacaId('2147483647'), 2147483647);
+  for (const salah of ['2147483648', '9999999999', '0', '-1', '01', '1.5', '1e3', '', ' 1', undefined]) assert.equal(bacaId(salah), null, String(salah));
 });

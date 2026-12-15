@@ -1,7 +1,7 @@
 // Aturan simpan jawaban dan nomor datar. Fungsi murni, tanpa database.
 // Pesan galat tidak pernah memuat kunci.
 import { jumlahSoalSjt, type KonfigurasiTes } from '../../config/tes.js';
-import type { Level } from '../level/level.js';
+import { slugTes, type Level } from '../level/level.js';
 import type { JenisTes } from '../token/undangan.js';
 
 /** Satu kiriman simpan otomatis paling banyak sekian baris. */
@@ -195,13 +195,26 @@ export function validasiKoran(data: unknown, ctx: KonteksKoran): HasilValidasiKo
 // ---------- gambar ----------
 
 /**
- * Gambar yang boleh diambil peserta: hanya milik jenis tesnya sendiri.
- * Gambar latihan boleh kapan saja selama sesi; gambar soal hanya selama pengerjaan berjalan.
+ * Nama gambar yang dikirim ke peserta: "tes-2-soal-01.png", "tes-2-latihan-01.png". Nama berkas di bank menyebut alat tes
+ * (tiu5-01.png), jadi tidak pernah keluar dari server. Slug tes ikut di nama supaya alamat gambar dua tes tidak pernah sama
+ * (browser bisa memakai ulang gambar lama untuk alamat yang sama).
  */
-export function gambarBoleh(nama: string, jenis: JenisTes, sedangMengerjakan: boolean): boolean {
-  // Koran dan Papikostik tidak memakai gambar.
-  if (jenis !== 'TIU5' && jenis !== 'TIU6') return false;
-  const cocok = /^(latihan-)?tiu([56])-\d{2}\.png$/.exec(nama);
-  if (!cocok || `TIU${cocok[2]}` !== jenis) return false;
-  return cocok[1] ? true : sedangMengerjakan;
+export function namaGambarPublik(berkas: string, jenis: JenisTes, k: KonfigurasiTes): string {
+  const cocok = /^(latihan-)?tiu[56]-(\d{2})\.png$/.exec(berkas);
+  if (!cocok) throw new Error('Nama berkas gambar bank tidak sesuai pola');
+  return `${slugTes(k, jenis)}-${cocok[1] ? 'latihan' : 'soal'}-${cocok[2]}.png`;
+}
+
+/**
+ * Kebalikan namaGambarPublik: nama berkas di bank, atau null bila tidak boleh diambil. Hanya gambar milik jenis tes peserta
+ * sendiri; gambar latihan boleh kapan saja selama sesi, gambar soal hanya selama pengerjaan berjalan.
+ */
+export function berkasGambar(nama: string, jenis: JenisTes, sedangMengerjakan: boolean, k: KonfigurasiTes): string | null {
+  // Koran, Papikostik, dan SJT tidak memakai gambar.
+  if (jenis !== 'TIU5' && jenis !== 'TIU6') return null;
+  const cocok = /^(tes-\d)-(latihan|soal)-(\d{2})\.png$/.exec(nama);
+  if (!cocok || cocok[1] !== slugTes(k, jenis)) return null;
+  const latihan = cocok[2] === 'latihan';
+  if (!latihan && !sedangMengerjakan) return null;
+  return `${latihan ? 'latihan-' : ''}${jenis.toLowerCase()}-${cocok[3]}.png`;
 }

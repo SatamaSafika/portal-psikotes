@@ -8,7 +8,7 @@ import { PengerjaanService } from '../core/pengerjaan.service';
 import { Instruksi } from './instruksi';
 
 const INFO: InfoUjian = {
-  bentuk: 'dua-pernyataan', tes: 'tes-2', level: 'foreman', nama: 'Peserta Uji', nama_sesi: 'Sesi Uji', status: 'BELUM_MULAI',
+  bentuk: 'dua-pernyataan', tes: 'tes-2', level: 'foreman', nama: 'Peserta Uji', status: 'BELUM_MULAI',
   waktu_tutup: '2026-12-08T12:00:00', mulai_pada: null, batas_selesai: null,
   sisa_detik: null, berjalan_ms: null, durasi_detik: 900, jumlah_soal: 90, jumlah_nomor: 90, jumlah_halaman: null,
 };

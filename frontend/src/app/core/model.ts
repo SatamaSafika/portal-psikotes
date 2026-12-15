@@ -75,7 +75,6 @@ export interface InfoUjian {
   /** Slug landing level, contoh "operator". */
   level: string;
   nama: string;
-  nama_sesi: string;
   status: string;
   waktu_tutup: string;
   mulai_pada: string | null;

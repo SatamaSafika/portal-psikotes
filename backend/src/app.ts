@@ -16,7 +16,7 @@ export const app = express();
 pasangKeamanan(app, konfig);
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'hai fika' });
+  res.json({ status: 'ok' });
 });
 
 // Rute modul didaftarkan di sini: token, tes, skoring, hasil, admin.

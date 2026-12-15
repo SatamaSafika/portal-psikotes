@@ -44,7 +44,8 @@ export interface SesiMasukan {
   peserta: PesertaMasukan[];
 }
 
-function tanggalSah(t: string): boolean {
+/** Tanggal YYYY-MM-DD yang benar-benar ada di kalender. */
+export function tanggalSah(t: string): boolean {
   if (!POLA_TANGGAL.test(t)) return false;
   const [y, m, d] = t.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));

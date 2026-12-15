@@ -170,7 +170,7 @@ function bacaRute(): Rute[] {
   return rute;
 }
 
-const isiJalur = (jalur: string): string => jalur.replace(':id', '1').replace(':nama', 'tiu5-01.png').replace(':slug', 'operator');
+const isiJalur = (jalur: string): string => jalur.replace(':id', '1').replace(':nama', 'tes-2-soal-01.png').replace(':slug', 'operator');
 
 // ---------- kebocoran ----------
 
@@ -190,7 +190,7 @@ function kolomDari(isi: unknown, hasil = new Set<string>()): Set<string> {
 }
 
 const KOLOM_SAYA = [
-  'bentuk', 'level', 'tes', 'nama', 'nama_sesi', 'status', 'waktu_tutup', 'mulai_pada', 'batas_selesai', 'sisa_detik', 'lewat_detik',
+  'bentuk', 'level', 'tes', 'nama', 'status', 'waktu_tutup', 'mulai_pada', 'batas_selesai', 'sisa_detik', 'lewat_detik',
   'berjalan_ms', 'durasi_detik', 'waktu_anjuran', 'jumlah_soal', 'jumlah_nomor', 'jumlah_halaman',
 ];
 const KOLOM_GALAT = ['pesan', 'galat', 'kode', 'belum'];
@@ -538,7 +538,7 @@ async function ujiBocorTiu({ c, cookie }: Bahan): Promise<void> {
 
   const gambar5 = (soal5.isi as { soal: { gambar: string }[] }).soal[0].gambar;
   periksa('gambar soal tidak bisa diambil tanpa login', (await gambar(gambar5)).status === 401);
-  const sebelum = await gambar('tiu6-01.png', ckC);
+  const sebelum = await gambar('tes-3-soal-01.png', ckC);
   wajib(await minta('POST', '/api/peserta/mulai', { cookie: ckC }), 200, 'C mulai TIU 6');
   const soal6 = wajib(await minta('GET', '/api/peserta/soal', { cookie: ckC }), 200, 'mengambil soal TIU 6');
   periksaKolom('soal TIU 6', soal6, ['soal', 'nomor', 'gambar', 'jumlah_butir']);
@@ -548,7 +548,7 @@ async function ujiBocorTiu({ c, cookie }: Bahan): Promise<void> {
   periksa('gambar soal hanya bisa diambil setelah tes dimulai', sebelum.status === 404 && sesudah.status === 200, `sebelum ${sebelum.status}, sesudah ${sesudah.status}`);
 
   const keluar: string[] = [];
-  for (const nama of ['..%2Fsoal.json', '..%2F..%2Fsoal.json', '..%5Csoal.json', 'soal.json', '%2e%2e%2fsjt.json']) {
+  for (const nama of ['..%2Fsoal.json', '..%2F..%2Fsoal.json', '..%5Csoal.json', 'soal.json', '%2e%2e%2fsjt.json', 'tiu6-01.png']) {
     const x = await gambar(nama, ckC);
     if (x.status !== 400 && x.status !== 404) keluar.push(`${nama} membalas ${x.status}`);
   }
@@ -559,8 +559,8 @@ async function ujiBocorTiu({ c, cookie }: Bahan): Promise<void> {
   periksa('instruksi dan soal tidak menyebut nama tes asli', !tanpaGambar.some((t) => NAMA_ASLI.test(t)));
   periksa(
     'nama berkas gambar tidak menyebut nama tes asli',
-    !semua.some((x) => /"gambar":"[^"]*tiu/i.test(x.teks)),
-    'nama berkas gambar yang dikirim ke browser memuat "tiu"',
+    !semua.some((x) => /"gambar":"[^"]*(tiu|koran|papi|sjt)/i.test(x.teks)),
+    'nama berkas gambar yang dikirim ke browser menyebut nama tes',
   );
 }
 
@@ -668,6 +668,15 @@ async function ujiBatas(): Promise<void> {
     tebak.push((await minta('POST', '/api/peserta/masuk', { body, boleh429: true })).status);
   }
   periksa('menebak token dibatasi setelah paling banyak 30 kali', tebak.at(-1) === 429 && tebak.every((s) => s === 401 || s === 429), `status terakhir ${tebak.at(-1)}`);
+
+  let ditolak = 0;
+  let status = 401;
+  while (status === 401 && ditolak <= 600) {
+    const cookie = `psikotes_peserta=${randomBytes(32).toString('base64url')}`;
+    status = (await minta('GET', '/api/peserta/saya', { cookie, boleh429: true })).status;
+    if (status === 401) ditolak++;
+  }
+  periksa('cookie karangan yang berganti-ganti dibatasi setelah paling banyak 600 kali', status === 429, `status terakhir ${status} setelah ${ditolak} kali`);
   console.log('  Login dan masuk dari laptop ini sekarang terkunci sekitar 15 menit. Mulai ulang server uji untuk membukanya.');
 }
 
