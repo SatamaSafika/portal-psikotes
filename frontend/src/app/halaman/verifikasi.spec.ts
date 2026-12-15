@@ -2,7 +2,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import type { Persetujuan } from '../core/api.service';
 import { Verifikasi } from './verifikasi';
 
@@ -137,6 +137,37 @@ describe('Verifikasi: Informed Consent dan Departemen', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(teks(akar().querySelector('.galat-identitas'))).toContain('Token tidak dapat digunakan');
+    });
+  });
+
+  async function bukaDenganGalat(status: number): Promise<ReturnType<typeof vi.spyOn>> {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    const pindah = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(Verifikasi);
+    fixture.componentRef.setInput('level', 'foreman');
+    fixture.componentRef.setInput('tes', 'tes-3');
+    fixture.detectChanges();
+    const r = await vi.waitFor(() => http.expectOne('/api/peserta/saya'));
+    if (status === 0) r.error(new ProgressEvent('error'));
+    else r.flush({ pesan: 'Terlalu banyak permintaan.' }, { status, statusText: 'Galat' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return pindah;
+  }
+
+  it.each([0, 500, 503])('pemeriksaan sesi gagal (%i): halaman gangguan, bukan formulir token', async (status) => {
+    const pindah = await bukaDenganGalat(status);
+    expect(pindah).toHaveBeenCalledWith(['/gangguan'], { queryParams: { kembali: '/foreman/tes-3', status }, replaceUrl: true });
+  });
+
+  it('terlalu banyak permintaan (429): formulir tetap ada dengan alasannya', async () => {
+    const pindah = await bukaDenganGalat(429);
+    expect(pindah).not.toHaveBeenCalled();
+    expect(akar().querySelector('input[name="token"]')).not.toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(teks(akar())).toContain('Terlalu banyak permintaan.');
     });
   });
 });

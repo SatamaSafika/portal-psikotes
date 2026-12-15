@@ -5,6 +5,8 @@ import { landingTerakhir } from '../core/level-peserta';
 
 /** Hanya halaman pengerjaan yang boleh dituju tombol "Coba lagi" (bukan alamat bebas dari URL). */
 const POLA_KEMBALI = /^\/tes(\/[a-z-]+)?$/;
+/** Halaman Verifikasi satu tes, contoh /foreman/tes-2 (pola slug sama dengan core/model.ts). */
+const POLA_KEMBALI_VERIFIKASI = /^\/[a-z]+(-[a-z]+)*\/tes-[1-9]$/;
 /** Halaman dashboard HC (B-15): Overview, Token dan jadwal, Hasil dan laporan. */
 const POLA_KEMBALI_ADMIN = /^\/admin(\/(token|hasil))?$/;
 
@@ -43,8 +45,14 @@ export class Gangguan {
   protected readonly admin = computed(() => POLA_KEMBALI_ADMIN.test(this.kembali() ?? ''));
   protected readonly tujuan = computed(() => {
     const k = this.kembali();
-    return k && (POLA_KEMBALI.test(k) || POLA_KEMBALI_ADMIN.test(k)) ? k : '/tes';
+    return k && (POLA_KEMBALI.test(k) || POLA_KEMBALI_VERIFIKASI.test(k) || POLA_KEMBALI_ADMIN.test(k)) ? k : '/tes';
   });
+  /** Dari Verifikasi belum tentu ada sesi, jadi kalimatnya bersyarat. */
+  private readonly tenang = computed(() =>
+    POLA_KEMBALI_VERIFIKASI.test(this.kembali() ?? '')
+      ? 'Bila Anda sudah masuk, sesi tes Anda tidak hilang.'
+      : 'Sesi tes Anda tidak hilang.',
+  );
   protected readonly judul = computed(() => (this.status() === '0' ? 'Koneksi terputus' : 'Layanan sedang terganggu'));
   protected readonly pesan = computed(() => {
     if (this.admin()) {
@@ -59,11 +67,11 @@ export class Gangguan {
     }
     switch (this.status()) {
       case '0':
-        return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi. Sesi tes Anda tidak hilang.';
+        return `Tidak dapat terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi. ${this.tenang()}`;
       case '429':
-        return 'Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi. Sesi tes Anda tidak hilang.';
+        return `Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi. ${this.tenang()}`;
       default:
-        return 'Server sedang mengalami gangguan. Tunggu sebentar, lalu coba lagi. Sesi tes Anda tidak hilang. Bila berlanjut, hubungi pengawas.';
+        return `Server sedang mengalami gangguan. Tunggu sebentar, lalu coba lagi. ${this.tenang()} Bila berlanjut, hubungi pengawas.`;
     }
   });
 }

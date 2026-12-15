@@ -164,6 +164,10 @@ export class AdminToken implements OnInit {
   // ----- sesi serentak terpilih -----
   protected readonly kelompokDipilih = signal<KelompokAdmin | null>(null);
   protected readonly pesertaKelompok = signal<PesertaKelompok[]>([]);
+  protected readonly statusPeserta = signal<'memuat' | 'siap' | 'gagal'>('siap');
+  /** Nomor permintaan terakhir; jawaban permintaan yang lebih lama diabaikan. */
+  private urutDetail = 0;
+  private urutPeserta = 0;
   protected readonly ubahNamaId = signal<number | null>(null);
   protected readonly namaBaru = signal('');
 
@@ -356,12 +360,22 @@ export class AdminToken implements OnInit {
   private async kirimBuat(buat: () => Promise<number>): Promise<void> {
     this.membuat.set(true);
     try {
-      const sesiId = await buat();
+      let sesiId: number;
+      try {
+        sesiId = await buat();
+      } catch (galat) {
+        this.galatBuat.set(galatDari(galat));
+        return;
+      }
       this.namaSesi.set('');
-      await this.muatDaftar();
+      try {
+        await this.muatDaftar();
+      } catch (galat) {
+        // Sesi sudah tersimpan: jangan tampil sebagai gagal membuat, supaya HC tidak membuatnya dua kali.
+        this.galat.set(`Sesi sudah dibuat, tetapi daftar sesi gagal dimuat. Jangan buat ulang; muat ulang halaman ini. ${pesanGalat(galat)}`);
+        return;
+      }
       await this.pilihSesi(sesiId);
-    } catch (galat) {
-      this.galatBuat.set(galatDari(galat));
     } finally {
       this.membuat.set(false);
     }
@@ -375,6 +389,9 @@ export class AdminToken implements OnInit {
 
   protected async pilihSesi(id: number): Promise<void> {
     this.sesiId.set(id);
+    // Tombol di tabel memakai sesi terpilih, jadi isi sesi sebelumnya tidak boleh tersisa di layar.
+    if (this.detail()?.id !== id) this.detail.set(null);
+    this.galat.set('');
     this.pratinjauEmail.set(null);
     this.email.set(null);
     this.galatPratinjau.set('');
@@ -387,14 +404,18 @@ export class AdminToken implements OnInit {
   private async muatDetail(): Promise<void> {
     const id = this.sesiId();
     if (id === null) return;
+    const urut = ++this.urutDetail;
     try {
       const d = await this.api.detailSesi(id);
+      // Sesi sudah diganti atau dimuat lagi selama menunggu: jawaban ini sudah usang.
+      if (urut !== this.urutDetail) return;
       this.detail.set(d);
       // Segarkan baris kelompok yang sedang dibuka (kuota, terpakai, status).
       const k = this.kelompokDipilih();
       if (k) this.kelompokDipilih.set(d.kelompok.find((x) => x.kelompok_id === k.kelompok_id) ?? null);
       this.galat.set('');
     } catch (galat) {
+      if (urut !== this.urutDetail) return;
       this.galat.set(pesanGalat(galat));
       return;
     }
@@ -475,7 +496,7 @@ export class AdminToken implements OnInit {
   }
 
   private async bukaUndangan(id: number, u: Undangan): Promise<void> {
-    this.pratinjauEmail.set(u.email);
+    if (this.sesiId() === id) this.pratinjauEmail.set(u.email);
     this.bukaEmail(u.mailto);
     await this.api.tandaiDikirim(id, u.email);
     await this.muatDetail();
@@ -505,6 +526,8 @@ export class AdminToken implements OnInit {
 
   protected async lihatPeserta(k: KelompokAdmin): Promise<void> {
     this.kelompokDipilih.set(k);
+    this.pesertaKelompok.set([]);
+    this.statusPeserta.set('memuat');
     this.ubahNamaId.set(null);
     await this.muatPeserta();
   }
@@ -512,9 +535,17 @@ export class AdminToken implements OnInit {
   private async muatPeserta(): Promise<void> {
     const k = this.kelompokDipilih();
     if (!k) return;
+    const urut = ++this.urutPeserta;
+    const usang = (): boolean => urut !== this.urutPeserta || this.kelompokDipilih()?.kelompok_id !== k.kelompok_id;
     try {
-      this.pesertaKelompok.set((await this.api.pesertaKelompok(k.kelompok_id)).peserta);
+      const { peserta } = await this.api.pesertaKelompok(k.kelompok_id);
+      if (usang()) return;
+      this.pesertaKelompok.set(peserta);
+      this.statusPeserta.set('siap');
     } catch (galat) {
+      if (usang()) return;
+      // Daftar yang sudah tampil tetap dipakai; hanya muatan pertama yang gagal berarti tidak ada data.
+      if (this.statusPeserta() === 'memuat') this.statusPeserta.set('gagal');
       this.galat.set(pesanGalat(galat));
     }
   }

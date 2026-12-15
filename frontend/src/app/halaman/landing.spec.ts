@@ -251,6 +251,12 @@ describe('layar awal dan route peserta', () => {
     expect(tautan()[0]).toBe('/tes');
   });
 
+  it('B-17: gangguan dari Verifikasi kembali ke Verifikasi, kalimat sesi bersyarat', async () => {
+    await buka('/gangguan?kembali=%2Fforeman%2Ftes-2&status=503');
+    expect(tautan()[0]).toBe('/foreman/tes-2');
+    expect(akar().textContent).toContain('Bila Anda sudah masuk, sesi tes Anda tidak hilang');
+  });
+
   it('B-15: gangguan dari dashboard HC kembali ke halaman dashboard, teks tanpa "sesi tes", tanpa tautan landing', async () => {
     await buka('/gangguan?kembali=%2Fadmin%2Fhasil&status=503');
     expect(tautan()).toEqual(['/admin/hasil']);

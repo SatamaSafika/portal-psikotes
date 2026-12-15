@@ -301,4 +301,69 @@ describe('Token tersamar, undangan, dan aksi kelompok (prototipe v54)', () => {
     await buka();
     expect(teks(akar().querySelector('.kolom-pratinjau .kotak-galat'))).toContain(galatEmail);
   });
+
+  // ---------- B-17: jawaban terlambat dan galat yang tidak tertukar ----------
+
+  function pilihSesi(id: number) {
+    const pilih = akar().querySelector<HTMLSelectElement>('.pilih-sesi select')!;
+    pilih.value = String(id);
+    pilih.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    return http.expectOne(`/api/admin/sesi/${id}`);
+  }
+
+  it('ganti sesi cepat: isi sesi lama hilang dan jawaban yang terlambat diabaikan', async () => {
+    await buka();
+    const serentak = pilihSesi(2);
+    expect(akar().querySelectorAll('table').length).toBe(0);
+    const individu = pilihSesi(1);
+    individu.flush(INDIVIDU);
+    (await vi.waitFor(() => http.expectOne('/api/admin/sesi/1/undangan'))).flush({ undangan: UNDANGAN });
+    serentak.flush(SERENTAK);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(teks(akar())).not.toContain('Token kelompok');
+    expect(nilai()).toEqual(['••••-••••', '••••-••••']);
+  });
+
+  it('isi sesi gagal dimuat: sesi sebelumnya tidak tetap tampil', async () => {
+    await buka();
+    pilihSesi(2).flush({ pesan: 'Server sibuk' }, { status: 503, statusText: 'Galat' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(akar().querySelectorAll('table').length).toBe(0);
+    expect(teks(akar())).toContain('Server sibuk');
+    expect(teks(akar())).toContain('Isi sesi gagal dimuat');
+  });
+
+  it('Lihat peserta: token lain yang dibuka terakhir yang tampil; gagal dimuat bukan "belum ada peserta"', async () => {
+    await buka();
+    await pindah(SERENTAK);
+    const peserta = (ujian_id: number, nama: string) => ({ ujian_id, nama, email: null, masuk_pada: '2026-11-10T08:05:00', persetujuan_pada: null, persetujuan_versi: null, status: 'DIKIRIM', nama_kembar: false });
+    tombol('Lihat peserta: Tes Koran').click();
+    const koran = http.expectOne('/api/admin/kelompok/1/peserta');
+    tombol('Lihat peserta: TIU 5').click();
+    http.expectOne('/api/admin/kelompok/2/peserta').flush({ peserta: [peserta(22, 'Peserta Dua')] });
+    koran.flush({ peserta: [peserta(11, 'Peserta Satu')] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(teks(akar().querySelector('.tabel-peserta-masuk tbody'))).toContain('Peserta Dua');
+    expect(teks(akar().querySelector('.tabel-peserta-masuk tbody'))).not.toContain('Peserta Satu');
+    tombol('Lihat peserta: Tes Koran').click();
+    http.expectOne('/api/admin/kelompok/1/peserta').flush({ pesan: 'Server sibuk' }, { status: 503, statusText: 'Galat' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(teks(akar().querySelector('.tabel-peserta-masuk tbody'))).toContain('Daftar peserta gagal dimuat');
+  });
+
+  it('sesi berhasil dibuat tetapi daftar gagal dimuat: bukan pesan gagal membuat', async () => {
+    await buka();
+    const k = fixture.componentInstance as unknown as { kirimBuat: (b: () => Promise<number>) => Promise<void>; galatBuat: () => string[] };
+    const selesai = k.kirimBuat(async () => 9);
+    (await vi.waitFor(() => http.expectOne('/api/admin/sesi'))).flush({ pesan: 'Server sibuk' }, { status: 503, statusText: 'Galat' });
+    await selesai;
+    fixture.detectChanges();
+    expect(k.galatBuat()).toEqual([]);
+    expect(teks(akar())).toContain('Sesi sudah dibuat, tetapi daftar sesi gagal dimuat. Jangan buat ulang');
+  });
 });

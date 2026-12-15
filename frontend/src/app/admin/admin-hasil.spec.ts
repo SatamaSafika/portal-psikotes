@@ -361,3 +361,91 @@ describe('Hasil dan laporan: paging 50 baris (B-4)', () => {
     expect(nama()[0]).toBe('Peserta 051');
   });
 });
+
+describe('Hasil dan laporan: jawaban server yang terlambat dan galat (B-17)', () => {
+  let fixture: ComponentFixture<AdminHasil>;
+  let http: HttpTestingController;
+  const akar = (): HTMLElement => fixture.nativeElement;
+  const teks = (el: Element | null): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const ekspor = (): boolean[] => [...akar().querySelectorAll<HTMLButtonElement>('.aksi-ekspor button')].map((b) => b.disabled);
+  const jawab = (hasil: BarisHasil[]) => ({ hasil, interval_detik: 26, terpotong: false });
+  const DAFTAR = [1, 2].map((id) => ({ id, nama_sesi: `Sesi ${id}`, tanggal: '2026-12-07' }));
+
+  async function buka(sesiGagal = false): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AdminHasil);
+    fixture.detectChanges();
+    const r = http.expectOne('/api/admin/sesi');
+    if (sesiGagal) r.flush({ pesan: 'Server sibuk' }, { status: 503, statusText: 'Galat' });
+    else r.flush({ sesi: DAFTAR });
+    (await vi.waitFor(() => http.expectOne('/api/admin/hasil'))).flush(jawab(HASIL));
+    await segarkan();
+  }
+  async function segarkan(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+  function pilih(id: string) {
+    const s = akar().querySelector<HTMLSelectElement>('select')!;
+    s.value = id;
+    s.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    return http.expectOne((r) => r.urlWithParams === `/api/admin/hasil?sesi=${id}`);
+  }
+  afterEach(() => http.verify());
+
+  it('ganti sesi cepat: jawaban sesi pertama yang datang belakangan diabaikan', async () => {
+    await buka();
+    expect(ekspor()).toEqual([false, false]);
+    const satu = pilih('1');
+    // Data lama langsung hilang: tidak bisa diekspor dengan nama sesi yang baru.
+    expect(akar().querySelectorAll('tr.baris-hasil').length).toBe(0);
+    expect(ekspor()).toEqual([true, true]);
+    const dua = pilih('2');
+    dua.flush(jawab([HASIL[2]]));
+    await segarkan();
+    satu.flush(jawab([HASIL[3]]));
+    await segarkan();
+    expect(akar().querySelectorAll('tr.baris-hasil').length).toBe(1);
+    expect(teks(akar().querySelector('tr.baris-hasil'))).toContain('Peserta Dua');
+  });
+
+  it('hasil sesi gagal dimuat: tidak ditulis "Belum ada hasil"', async () => {
+    await buka();
+    pilih('1').flush({ pesan: 'Server sibuk' }, { status: 503, statusText: 'Galat' });
+    await segarkan();
+    expect(teks(akar().querySelector('[role="alert"]'))).toBe('Server sibuk');
+    expect(teks(akar())).toContain('Hasil gagal dimuat');
+    expect(teks(akar())).not.toContain('Belum ada hasil');
+    expect(ekspor()).toEqual([true, true]);
+  });
+
+  it('daftar sesi gagal dimuat tetap diberitahukan walau hasil berhasil dimuat', async () => {
+    await buka(true);
+    expect(akar().querySelectorAll('tr.baris-hasil').length).toBe(3);
+    expect(teks(akar().querySelector('[role="alert"]'))).toContain('Daftar sesi gagal dimuat');
+  });
+
+  it('Detail jawaban: pindah tab cepat tidak menampilkan jawaban tes lain; gagal dimuat bukan "0 benar"', async () => {
+    await buka();
+    akar().querySelector<HTMLButtonElement>('tr.baris-hasil .tombol-aksi-utama')!.click();
+    await segarkan();
+    [...akar().querySelectorAll<HTMLButtonElement>('.kepala-review button')].find((b) => teks(b) === 'Detail jawaban')!.click();
+    fixture.detectChanges();
+    const koran = http.expectOne('/api/admin/ujian/1/jawaban');
+    expect(teks(akar().querySelector('.kartu-detail-jawaban'))).toContain('Memuat...');
+    const tab = (): HTMLButtonElement[] => [...akar().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    tab()[1].click();
+    http.expectOne('/api/admin/ujian/2/jawaban').flush({ jenis_tes: 'TIU5', jawaban: [{ nomor: 1, jawaban: '3', benar: true, waktu_ms: null }] });
+    await segarkan();
+    koran.flush({ jenis_tes: 'KORAN', jawaban: [{ nomor: 1, jawaban: '9', benar: false, waktu_ms: 1 }] });
+    await segarkan();
+    expect([...akar().querySelectorAll('.sel-jawaban')].map(teks)).toEqual(['13']);
+    tab()[0].click();
+    http.expectOne('/api/admin/ujian/1/jawaban').flush({ pesan: 'Server sibuk' }, { status: 503, statusText: 'Galat' });
+    await segarkan();
+    expect(teks(akar().querySelector('.kartu-detail-jawaban'))).toContain('Detail jawaban gagal dimuat');
+    expect(akar().querySelector('.ringkas-jawaban')).toBeNull();
+  });
+});

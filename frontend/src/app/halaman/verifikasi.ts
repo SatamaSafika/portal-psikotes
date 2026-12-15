@@ -187,8 +187,19 @@ export class Verifikasi implements OnInit {
       if (info.tes === this.tes() && info.level === this.level()) {
         await this.router.navigateByUrl(info.mulai_pada ? '/tes/kerjakan' : '/tes/instruksi');
       }
-    } catch {
-      // Belum ada sesi: tampilkan formulir.
+    } catch (galat) {
+      const status = statusGalat(galat);
+      // Koneksi putus atau server gangguan: peserta yang sudah masuk jangan diminta memakai token lagi.
+      if (status === 0 || status >= 500) {
+        await this.router.navigate(['/gangguan'], {
+          queryParams: { kembali: `/${this.level()}/${this.tes()}`, status },
+          replaceUrl: true,
+        });
+        return;
+      }
+      // Terlalu banyak permintaan: formulir tetap bisa dipakai (cookie lama di jaringan bersama), alasannya ditampilkan.
+      if (status === 429) this.galat.set(pesanGalat(galat));
+      // Lainnya (401 dan sejenisnya): belum ada sesi yang berlaku, tampilkan formulir.
     }
   }
 

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -87,6 +88,31 @@ describe('AdminTataLetak: bar HC', () => {
     (akar.querySelector('.tombol-keluar') as HTMLButtonElement).click();
     await harness.fixture.whenStable();
     expect(keluar).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(AdminSesi).username()).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/admin/masuk');
+  });
+
+  it('Keluar gagal: tetap di dashboard dengan pemberitahuan, lalu berhasil saat dicoba lagi', async () => {
+    const { akar, harness } = await buka('/admin/token', 'admin.uji');
+    const tombol = akar.querySelector('.tombol-keluar') as HTMLButtonElement;
+    keluar.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
+    tombol.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(teks(akar.querySelector('[role="alert"]'))).toContain('Anda belum keluar, sesi masih aktif');
+    expect(TestBed.inject(AdminSesi).username()).toBe('admin.uji');
+    expect(TestBed.inject(Router).url).toBe('/admin/token');
+    expect(tombol.disabled).toBe(false);
+    tombol.click();
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/admin/masuk');
+  });
+
+  it('Keluar saat sesi server sudah berakhir (401): langsung ke halaman masuk', async () => {
+    const { akar, harness } = await buka('/admin/token', 'admin.uji');
+    keluar.mockRejectedValueOnce(new HttpErrorResponse({ status: 401 }));
+    (akar.querySelector('.tombol-keluar') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
     expect(TestBed.inject(AdminSesi).username()).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/admin/masuk');
   });

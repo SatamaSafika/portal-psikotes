@@ -202,7 +202,7 @@
         @if (kelompokDipilih(); as k) {
           <div class="kartu">
             <div class="kepala-kartu">
-              <h2 class="judul-kartu">Peserta yang sudah masuk · {{ label[k.tes] }} ({{ pesertaKelompok().length }})</h2>
+              <h2 class="judul-kartu">Peserta yang sudah masuk · {{ label[k.tes] }}@if (statusPeserta() === 'siap') { ({{ pesertaKelompok().length }}) }</h2>
               <button type="button" class="tombol-tautan" (click)="kelompokDipilih.set(null)">Tutup</button>
             </div>
             <div class="tabel-gulir">
@@ -238,7 +238,7 @@
                       </td>
                     </tr>
                   } @empty {
-                    <tr><td colspan="6" class="teks-redup">Belum ada peserta yang masuk dengan token ini.</td></tr>
+                    <tr><td colspan="6" class="teks-redup">{{ statusPeserta() === 'memuat' ? 'Memuat...' : statusPeserta() === 'gagal' ? 'Daftar peserta gagal dimuat. Klik Lihat peserta lagi.' : 'Belum ada peserta yang masuk dengan token ini.' }}</td></tr>
                   }
                 </tbody>
               </table>
@@ -339,6 +339,8 @@
           <app-catatan class="catatan-bawah">Token tersimpan terenkripsi dan selalu bisa ditampilkan lewat ikon mata untuk audit trail, termasuk token yang sudah dipakai atau dibatalkan.</app-catatan>
         </div>
       }
+    } @else if (sesiId() !== null) {
+      <div class="kartu"><p class="teks-redup">{{ galat() ? 'Isi sesi gagal dimuat. Muat ulang halaman, atau pilih sesi lain.' : 'Memuat...' }}</p></div>
     }
   </div>
 

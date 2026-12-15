@@ -88,6 +88,13 @@ export class AdminHasil implements OnInit {
   protected readonly terpotong = signal(false);
   protected readonly memuat = signal(false);
   protected readonly galat = signal('');
+  /** Daftar sesi untuk filter gagal dimuat; terpisah dari `galat` supaya tidak terhapus saat hasil berhasil dimuat. */
+  protected readonly galatSesi = signal('');
+  /** Hasil untuk filter sesi terpilih gagal dimuat: tabel kosong bukan berarti belum ada hasil. */
+  protected readonly gagalMuat = signal(false);
+  protected readonly statusJawaban = signal<'memuat' | 'siap' | 'gagal'>('siap');
+  /** Nomor permintaan hasil terakhir; jawaban permintaan yang lebih lama diabaikan. */
+  private urutMuat = 0;
 
   /** Pill di atas tabel: semua peserta, atau hanya yang punya catatan perhatian. */
   protected readonly tampilan = signal<'semua' | 'perhatian'>('semua');
@@ -385,7 +392,7 @@ export class AdminHasil implements OnInit {
     try {
       this.daftarSesi.set((await this.api.daftarSesi()).sesi);
     } catch (galat) {
-      this.galat.set(pesanGalat(galat));
+      this.galatSesi.set(`Daftar sesi gagal dimuat, jadi filter Sesi belum bisa dipakai. ${pesanGalat(galat)}`);
     }
     await this.muat();
   }
@@ -396,13 +403,20 @@ export class AdminHasil implements OnInit {
 
   protected async ubahSesi(nilai: string): Promise<void> {
     this.sesi.set(nilai);
+    // Data sesi sebelumnya tidak boleh tampil, dicetak, atau diekspor di bawah nama sesi yang baru dipilih.
+    this.hasil.set([]);
+    this.terpotong.set(false);
     await this.muat();
   }
 
   private async muat(): Promise<void> {
+    const urut = ++this.urutMuat;
     this.memuat.set(true);
+    this.gagalMuat.set(false);
     try {
       const r = await this.api.hasil(this.sesi());
+      // Pilihan sesi sudah diganti selama menunggu: jawaban ini milik pilihan lama.
+      if (urut !== this.urutMuat) return;
       this.hasil.set(r.hasil);
       this.intervalDetik.set(r.interval_detik);
       this.ketentuan.set(r.ketentuan ?? null);
@@ -410,9 +424,11 @@ export class AdminHasil implements OnInit {
       this.terpotong.set(r.terpotong);
       this.galat.set('');
     } catch (galat) {
+      if (urut !== this.urutMuat) return;
+      this.gagalMuat.set(true);
       this.galat.set(pesanGalat(galat));
     } finally {
-      this.memuat.set(false);
+      if (urut === this.urutMuat) this.memuat.set(false);
     }
   }
 
@@ -495,17 +511,27 @@ export class AdminHasil implements OnInit {
     this.detailKunci.set(null);
     this.detailTes.set(null);
     this.jawaban.set([]);
+    this.galat.set('');
     this.keAtas();
   }
 
   protected async pilihTesDetail(t: BarisHasil): Promise<void> {
     this.detailTes.set(t);
     this.jawaban.set([]);
+    this.statusJawaban.set('siap');
+    this.galat.set('');
     // Papikostik TIDAK_SELESAI tidak punya detail di server (hanya ujian selesai); layar menjelaskannya tanpa memanggil API.
     if (t.status === 'TIDAK_SELESAI') return;
+    this.statusJawaban.set('memuat');
     try {
-      this.jawaban.set((await this.api.jawabanUjian(t.ujian_id)).jawaban);
+      const { jawaban } = await this.api.jawabanUjian(t.ujian_id);
+      // Tab lain sudah dibuka atau detail ditutup selama menunggu: jawaban ini milik tes lain.
+      if (this.detailTes() !== t) return;
+      this.jawaban.set(jawaban);
+      this.statusJawaban.set('siap');
     } catch (galat) {
+      if (this.detailTes() !== t) return;
+      this.statusJawaban.set('gagal');
       this.galat.set(pesanGalat(galat));
     }
   }
