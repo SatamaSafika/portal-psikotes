@@ -116,6 +116,8 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
     { judul: 'Persetujuan', jenis: 'tanggal-jam' },
     { judul: 'Perlu perhatian' },
     { judul: 'Catatan' },
+    // Paling akhir: urutan kolom lain tidak bergeser, dan teks panjang tidak menutupi kolom lain.
+    { judul: 'Catatan HC' },
   ];
   const baris = peserta.map((p): Nilai[] => {
     const t5 = tes(p, 'TIU5');
@@ -146,6 +148,7 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
       setuju,
       catatanPerhatian(p, papi.ketentuan).map((c) => c.teks).join('; '),
       catatan(p),
+      p.catatan.catatan_hc,
     ];
   });
   return { nama: 'Rekap Peserta', kolom, baris };
@@ -361,6 +364,7 @@ function lembarKeterangan(peserta: PesertaHasil[], k: KeteranganEkspor): Lembar 
         'Sel merah: aspek Kraepelin Kurang/Kurang Sekali, cek kewajaran tidak lolos, TIU Kurang Sekali, dimensi Papikostik ' +
           'Rendah, kompetensi SJT Rendah. Kolom Perlu perhatian di Rekap sama dengan halaman Hasil (Papikostik tidak termasuk).',
       ],
+      ['Catatan dan Catatan HC', 'Catatan = penanda otomatis dari sistem. Catatan HC = catatan yang disimpan HC di Laporan peserta (sama dengan Cetak PDF).'],
       ['Skoring', 'Skor dan kategori mengikuti aturan skoring yang dikonfirmasi HC. Koran: N = benar / 22, dibulatkan.'],
       [
         'Papikostik',

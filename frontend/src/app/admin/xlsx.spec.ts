@@ -113,7 +113,23 @@ describe('isi laporan Excel: Kraepelin 4 aspek, Perlu perhatian, highlight (B-14
     const judul = rekap.kolom.map((k) => k.judul);
     expect(judul.filter((x) => x.startsWith('Koran '))).toEqual(['Koran Benar', 'Koran N', ...ASPEK.map((x) => `Koran ${x}`)]);
     expect(judul[judul.indexOf('Koran Cek kewajaran') + 1]).toBe('Papikostik Kecocokan');
-    expect(judul.slice(-2)).toEqual(['Perlu perhatian', 'Catatan']);
+    expect(judul.slice(-3)).toEqual(['Perlu perhatian', 'Catatan', 'Catatan HC']);
+  });
+
+  it('rekap: Catatan HC yang tersimpan ikut diekspor sebagai teks biasa; kosong bila belum ada', () => {
+    const catatan = '=1+1 perlu wawancara\nbaris kedua';
+    const orang = kelompokkanPeserta([
+      baris(1, { catatan_hc: catatan, catatan_hc_pada: '2026-12-14 10:00:00', catatan_hc_oleh: 'admin.uji' }),
+      baris(2, { email: 'dua@contoh.test', nama: 'Peserta Dua' }),
+    ]);
+    const l = lembarLaporan(orang, ket);
+    const i = l[0].kolom.findIndex((k) => k.judul === 'Catatan HC');
+    const perNama = new Map(l[0].baris.map((b) => [b[0], b[i]]));
+    expect(perNama.get('Peserta Satu')).toBe(catatan);
+    expect(perNama.get('Peserta Dua')).toBeNull();
+    const sheet = bacaZip(buatXlsx(l)).get('xl/worksheets/sheet1.xml')!;
+    expect(sheet).toContain(`<t xml:space="preserve">${catatan}</t>`);
+    expect(sheet).not.toContain('<f>');
   });
 
   it('rekap: nilai aspek, kewajaran jujur, highlight sesuai aturan tanda; Perlu perhatian sama dengan halaman Hasil', () => {
