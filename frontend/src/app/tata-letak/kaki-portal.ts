@@ -7,12 +7,12 @@ import { Component, input } from '@angular/core';
     <footer class="kaki">
       <div class="wadah wadah-lebar kaki-isi">
         <span>Portal Psikotes</span>
-        <span>Kendala saat tes? Hubungi tim HC.</span>
+        <span>{{ keterangan() }}</span>
       </div>
     </footer>
   `,
 })
 export class KakiPortal {
-  /** Tidak dipakai lagi: header dan footer peserta selalu selebar dashboard HC (logo sejajar). Dibiarkan agar templat lama tetap valid. */
-  readonly lebar = input(false);
+  /** Teks kanan. Bawaan untuk peserta; dashboard HC memakai "Dashboard HC" (prototipe v54). */
+  readonly keterangan = input('Kendala saat tes? Hubungi tim HC.');
 }

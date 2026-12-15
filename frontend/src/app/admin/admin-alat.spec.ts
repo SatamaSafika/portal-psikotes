@@ -9,6 +9,7 @@ import {
   catatanPerhatian,
   formatHariTanggal,
   formatTanggal,
+  formatTanggalPendek,
   jamTitik,
   jadwalSingkat,
   kalimatKewajaran,
@@ -213,6 +214,7 @@ describe('hasil per peserta', () => {
     const r = kelompokkanPeserta([baris(1, 'TIU6', { tanggal: '2026-11-11' }), baris(2, 'TIU5', {})]);
     expect(r[0].tanggal).toEqual(['2026-11-10', '2026-11-11']);
     expect(formatTanggal('2026-11-10')).toBe('10 November 2026');
+    expect(formatTanggalPendek('2026-11-10')).toBe('10 Nov 2026');
   });
 });
 

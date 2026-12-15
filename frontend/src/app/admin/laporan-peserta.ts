@@ -17,7 +17,6 @@ import {
   persenSjt,
   teksKeadaanPapi,
   teksKeadaanSjt,
-  teksKetentuanPapi,
   tiuDitandai,
   type AspekTampil,
   type BarisDimensiPapi,
@@ -31,12 +30,12 @@ import { GrafikInterval } from './grafik-interval';
  * Laporan Peserta untuk Cetak PDF (B-13), mengikuti prototipe v54 HcCetakOperator dan template Contoh Laporan HC:
  * judul, identitas (Nama Kandidat, Level, Sesi, Tanggal), Analisa Tes Kinerja (4 aspek Kraepelin + grafik per interval),
  * Analisa Tes TIU (D-20, menjawab K-11), Analisa Tes Gaya Kerja dan Analisis Kecocokan (Papikostik, B-08, D-31), lalu
- * Analisa Situational Judgement Test (SJT, B-10, prototipe v54 HcCetakSupervisor + kolom Definisi D-33), lalu
- * Catatan HC/Area Pengembangan.
+ * Analisa Situational Judgement Test (SJT, B-10, prototipe v54 HcCetakSupervisor), lalu Catatan HC/Area Pengembangan.
+ * Kolom tabel persis Contoh Laporan (D-40): ketentuan kecocokan dan definisi kompetensi SJT hanya di Excel.
  *
  * Highlight merah (baris skor 1-2, kategori Papikostik Rendah, kompetensi SJT Rendah) hanya di sini, tidak di UI (K-21). "Belum sesuai" tidak
  * disorot (D-31). Interpretasi, kesimpulan, dan definisi dimensi penentu dari norma server (rahasia, hanya PDF/Excel);
- * definisi kompetensi dan deskripsi hasil asesmen SJT dari norma SJT; teks yang tidak ada di norma ditulis "Teks norma tidak tersedia", tidak dikarang. Nama perusahaan hanya muncul di hasil
+ * deskripsi hasil asesmen SJT dari norma SJT; teks yang tidak ada di norma ditulis "Teks norma tidak tersedia", tidak dikarang. Nama perusahaan hanya muncul di hasil
  * cetak, tidak di pratinjau layar (keputusan pemilik proyek 8 Desember, D-21). Tanpa kunci jawaban. Hanya untuk admin HC.
  */
 @Component({
@@ -113,7 +112,7 @@ import { GrafikInterval } from './grafik-interval';
               <tbody>
                 @for (d of dimensi(); track d.kode) {
                   <tr [class.flag]="d.kategori === 'Rendah'">
-                    <td class="kol-teks"><b>{{ d.nama ?? d.kode }}</b> ({{ d.kode }})</td>
+                    <td class="kol-teks"><b>{{ d.nama ? d.kode + ' - ' + d.nama : d.kode }}</b></td>
                     <td>{{ d.skor }}</td>
                     <td [class.flagc]="d.kategori === 'Rendah'">{{ d.kategori }}</td>
                     <td class="kol-teks">{{ d.interpretasi ?? teksHilang }}</td>
@@ -144,7 +143,10 @@ import { GrafikInterval } from './grafik-interval';
             } @else {
               <table class="laporan-tabel tabel-kecocokan">
                 <thead>
-                  <tr><th>Level</th><th>Dimensi Penentu</th><th>Ketentuan</th><th class="kol-skor">Proporsi</th><th>Hasil</th></tr>
+                  <tr>
+                    <th class="kol-level">Level</th><th class="kol-dimensi">Dimensi</th><th><span class="sr-only">Penjelasan</span></th>
+                    <th class="kol-proporsi">Proporsi Skor</th><th class="kol-hasil">Hasil</th>
+                  </tr>
                 </thead>
                 <tbody>
                   @for (c of kecocokan(); track c.dimensi; let pertama = $first) {
@@ -152,11 +154,8 @@ import { GrafikInterval } from './grafik-interval';
                       @if (pertama) {
                         <td [attr.rowspan]="kecocokan().length"><b>{{ level() }}</b></td>
                       }
-                      <td class="kol-teks">
-                        <b>{{ c.nama ?? c.dimensi }}</b> ({{ c.dimensi }})
-                        <div class="definisi-penentu">{{ c.definisi ?? teksHilang }}</div>
-                      </td>
-                      <td>{{ ketentuanPapi(c) }}</td>
+                      <td>{{ c.nama ? c.nama + ' (' + c.dimensi + ')' : c.dimensi }}</td>
+                      <td class="kol-teks penjelasan-penentu">{{ c.definisi ?? teksHilang }}</td>
                       <td>{{ c.proporsi_persen }}%</td>
                       <td>{{ labelKecocokan(c.sesuai) }}</td>
                     </tr>
@@ -171,19 +170,18 @@ import { GrafikInterval } from './grafik-interval';
       @if (keadaanSjt(); as s) {
         <!--
           Prototipe v54 HcCetakSupervisor: Kompetensi │ Persentase Kompetensi │ Kategori │ Nilai Akhir │ Keputusan Akhir │
-          Deskripsi Hasil Asesmen (tiga kolom terakhir digabung). Kolom Definisi (sesuai kategori peserta) ditambah sesudah
-          Kategori (D-33 no. 1). Kompetensi Rendah disorot (K-45); keputusan "Tidak Direkomendasikan" tidak disorot.
+          Deskripsi Hasil Asesmen (tiga kolom terakhir digabung), sama dengan Contoh Laporan (D-40). Kompetensi Rendah disorot (K-45); keputusan "Tidak Direkomendasikan" tidak disorot.
         -->
         <section class="laporan-bagian laporan-sjt">
           <h3>Analisa Situational Judgement Test (SJT)</h3>
           @if (s.jenis === 'valid') {
             @if (!normaSjt()) {
-              <p class="laporan-keterangan">Norma SJT belum dimuat, jadi definisi dan deskripsi hasil asesmen tidak dapat ditampilkan.</p>
+              <p class="laporan-keterangan">Norma SJT belum dimuat, jadi deskripsi hasil asesmen tidak dapat ditampilkan.</p>
             }
             <table class="laporan-tabel tabel-sjt">
               <thead>
                 <tr>
-                  <th>Kompetensi</th><th class="kol-persen">Persentase Kompetensi</th><th class="kol-kategori">Kategori</th><th>Definisi</th>
+                  <th>Kompetensi</th><th class="kol-persen">Persentase Kompetensi</th><th class="kol-kategori">Kategori</th>
                   <th class="kol-persen">Nilai Akhir</th><th class="kol-keputusan">Keputusan Akhir</th><th>Deskripsi Hasil Asesmen</th>
                 </tr>
               </thead>
@@ -193,7 +191,6 @@ import { GrafikInterval } from './grafik-interval';
                     <td class="kol-teks"><b>{{ c.nama }}</b></td>
                     <td>{{ persen(c.persen, 1) }}</td>
                     <td [class.flagc]="c.rendah">{{ c.kategori }}</td>
-                    <td class="kol-teks">{{ c.definisi ?? teksHilang }}</td>
                     @if (pertama) {
                       <td class="sel-gabung" [attr.rowspan]="kompetensiSjt().length"><b>{{ persen(s.rinci.nilai_akhir, 2) }}</b></td>
                       <td class="sel-gabung" [attr.rowspan]="kompetensiSjt().length"><b>{{ s.rinci.keputusan }}</b></td>
@@ -276,7 +273,6 @@ export class LaporanPeserta {
   protected readonly teksHilang = TEKS_NORMA_HILANG;
   protected readonly teksKeadaan = teksKeadaanPapi;
   protected readonly durasi = formatDurasi;
-  protected readonly ketentuanPapi = teksKetentuanPapi;
   protected readonly labelKecocokan = labelKecocokan;
 
   /** Highlight PDF: aspek Kraepelin skor 1-2, TIU hanya skor 1 (aturan di admin-alat). */

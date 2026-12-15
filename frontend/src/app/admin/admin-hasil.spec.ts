@@ -215,9 +215,7 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     expect(teks(detail)).toContain('Cek kewajaran: tidak lolos');
     // H-8 (D-37): cukup jumlah, tanpa daftar butir; rincian ditandai di Cetak PDF dan Excel.
     expect(detail.querySelector('.catatan-perhatian li')).toBeNull();
-    expect(teks(detail.querySelector('.catatan-perhatian .ringkas-catatan'))).toBe(
-      '2 catatan perhatian. Skornya ada di review lengkap; rinciannya ditandai di Cetak PDF dan Ekspor Excel.',
-    );
+    expect(teks(detail.querySelector('.catatan-perhatian h4'))).toBe('Catatan perhatian 2 rincian ditandai di Cetak PDF dan Excel');
     expect(teks(detail.querySelector('.catatan-perhatian .tombol-tautan'))).toContain('Buka review lengkap');
     tombol.click();
     await segarkan();

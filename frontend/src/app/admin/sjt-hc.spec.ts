@@ -232,18 +232,18 @@ describe('SJT: Cetak PDF', () => {
     fixture.detectChanges();
   }
 
-  it('tabel prototipe v54 + kolom Definisi; nilai akhir, keputusan, deskripsi digabung; Rendah disorot', () => {
+  it('kolom persis Contoh Laporan, tanpa Definisi (D-40); nilai akhir, keputusan, deskripsi digabung; Rendah disorot', () => {
     buka(VALID);
     const bagian = akar().querySelector('.laporan-sjt')!;
     expect(teks(bagian.querySelector('h3'))).toBe('Analisa Situational Judgement Test (SJT)');
     expect([...bagian.querySelectorAll('th')].map(teks)).toEqual([
-      'Kompetensi', 'Persentase Kompetensi', 'Kategori', 'Definisi', 'Nilai Akhir', 'Keputusan Akhir', 'Deskripsi Hasil Asesmen',
+      'Kompetensi', 'Persentase Kompetensi', 'Kategori', 'Nilai Akhir', 'Keputusan Akhir', 'Deskripsi Hasil Asesmen',
     ]);
     const tr = [...bagian.querySelectorAll('tbody tr')];
     const sel = (r: Element): string[] => [...r.querySelectorAll('td')].map(teks);
-    expect(sel(tr[0])).toEqual(['Nama Norma A', '100%', 'Tinggi', 'Definisi A tinggi', '73,61%', 'Keputusan Tengah', 'Deskripsi tengah']);
-    expect(sel(tr[1])).toEqual(['Nama Norma B', '83,3%', 'Tinggi', 'Teks norma tidak tersedia']);
-    expect(sel(tr[2])).toEqual(['KX', '37,5%', 'Rendah', 'Teks norma tidak tersedia']);
+    expect(sel(tr[0])).toEqual(['Nama Norma A', '100%', 'Tinggi', '73,61%', 'Keputusan Tengah', 'Deskripsi tengah']);
+    expect(sel(tr[1])).toEqual(['Nama Norma B', '83,3%', 'Tinggi']);
+    expect(sel(tr[2])).toEqual(['KX', '37,5%', 'Rendah']);
     expect([...tr[0].querySelectorAll('td[rowspan]')].map((td) => td.getAttribute('rowspan'))).toEqual(['3', '3', '3']);
     // Highlight hanya baris Rendah, kategori merah; keputusan tidak disorot.
     expect(tr.map((r) => r.classList.contains('flag'))).toEqual([false, false, true]);
@@ -256,6 +256,7 @@ describe('SJT: Cetak PDF', () => {
     const bagian = akar().querySelector('.laporan-sjt')!;
     expect(teks(bagian)).toContain('Norma SJT belum dimuat');
     expect(teks(bagian.querySelector('tbody td'))).toBe('Kompetensi A');
+    expect(teks(bagian.querySelector('tbody td:last-child'))).toBe('Teks norma tidak tersedia');
   });
 
   it('belum dihitung dan tidak valid: tanpa tabel', () => {
@@ -317,12 +318,16 @@ describe('SJT: tabel Hasil dan Detail jawaban', () => {
       fixture.detectChanges();
       expect(akar().querySelector('.pratinjau-cetak .laporan-sjt')).not.toBeNull();
     });
-    expect(teks(akar().querySelector('.laporan-sjt tbody td:nth-child(4)'))).toBe('Definisi A tinggi');
+    expect([...akar().querySelectorAll('.tabel-sjt th')].map(teks)).toEqual([
+      'Kompetensi', 'Persentase Kompetensi', 'Kategori', 'Nilai Akhir', 'Keputusan Akhir', 'Deskripsi Hasil Asesmen',
+    ]);
+    // Definisi kompetensi hanya di Excel (D-40).
+    expect(teks(akar().querySelector('.laporan-sjt'))).not.toContain('Definisi A tinggi');
     // Norma Papikostik tidak diminta karena tidak ada Papikostik valid.
     http.expectNone('/api/admin/papikostik/norma');
   });
 
-  it('Cetak PDF ditolak dengan pesan bila norma SJT belum tersedia; tidak dicetak tanpa definisi diam-diam', async () => {
+  it('Cetak PDF ditolak dengan pesan bila norma SJT belum tersedia; tidak dicetak tanpa deskripsi diam-diam', async () => {
     await buka();
     barisHasil()[0].querySelector<HTMLButtonElement>('button[title="Cetak PDF"]')!.click();
     (await vi.waitFor(() => http.expectOne('/api/admin/sjt/norma'))).flush(
@@ -352,18 +357,16 @@ describe('SJT: tabel Hasil dan Detail jawaban', () => {
     expect(opsi).toContain('SJT');
   });
 
-  it('panel baris: nilai akhir, keputusan, dan persentase per kompetensi bernama', async () => {
+  it('panel baris: cukup nilai akhir (prototipe v54); keputusan di tooltip dan pembaca layar, kompetensi di Review', async () => {
     await buka();
     barisHasil()[0].querySelector<HTMLButtonElement>('.tombol-buka')!.click();
     fixture.detectChanges();
     const panel = akar().querySelector('.panel-detail-hasil')!;
     const isi = [...panel.querySelectorAll('.daftar-skor div')].map((d) => [teks(d.querySelector('dt')), teks(d.querySelector('dd'))]);
     expect(isi).toEqual([
-      ['Nilai akhir', '73,61% · Keputusan Tengah'],
-      ['Kompetensi A', '100% · Tinggi'],
-      ['Kompetensi B', '83,3% · Tinggi'],
-      ['KX', '37,5% · Rendah'],
+      ['Nilai akhir', '73,61%, Keputusan Tengah'],
     ]);
+    expect(panel.querySelector('.nilai-akhir-sjt div')!.getAttribute('title')).toBe('Keputusan Tengah');
     // H-8 (D-37): cukup jumlah, rincian "SJT: KX 37,5% (Rendah)" hanya di Cetak PDF dan Excel.
     expect(teks(panel.querySelector('.catatan-perhatian .jumlah-catatan'))).toBe('1');
     expect(panel.querySelector('.catatan-perhatian ul')).toBeNull();

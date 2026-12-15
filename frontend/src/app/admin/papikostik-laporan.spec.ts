@@ -81,24 +81,25 @@ describe('Papikostik: Laporan Peserta (Cetak PDF)', () => {
     expect([...akar().querySelectorAll('h3')].map(teks)).toEqual(['Analisa Tes Gaya Kerja', 'Analisis Kecocokan Gaya Kerja dengan Jabatan']);
     const tr = [...akar().querySelectorAll<HTMLTableRowElement>('.tabel-papi tbody tr')];
     expect(tr.length).toBe(20);
-    expect([...tr[0].querySelectorAll('td')].map(teks)).toEqual(['Dimensi A (A)', '9', 'Tinggi', 'Interpretasi A tinggi', 'Kesimpulan A tinggi']);
-    expect([...tr[15].querySelectorAll('td')].map(teks)).toEqual(['Dimensi P (P)', '3', 'Rendah', 'Interpretasi P rendah', 'Kesimpulan P rendah']);
+    expect([...tr[0].querySelectorAll('td')].map(teks)).toEqual(['A - Dimensi A', '9', 'Tinggi', 'Interpretasi A tinggi', 'Kesimpulan A tinggi']);
+    expect([...tr[15].querySelectorAll('td')].map(teks)).toEqual(['P - Dimensi P', '3', 'Rendah', 'Interpretasi P rendah', 'Kesimpulan P rendah']);
     // Rendah: baris dan kategori disorot; Tinggi/Sedang tidak.
     expect(tr.filter((r) => r.classList.contains('flag')).map((r) => teks(r.querySelector('td')))).toEqual([
-      'Dimensi P (P)', 'Dimensi Q (Q)', 'Dimensi R (R)', 'Dimensi S (S)', 'T (T)',
+      'P - Dimensi P', 'Q - Dimensi Q', 'R - Dimensi R', 'S - Dimensi S', 'T',
     ]);
     expect(tr[15].querySelector('td.flagc')).not.toBeNull();
     // Teks yang tidak ada di norma tidak dikarang.
-    expect([...tr[19].querySelectorAll('td')].map(teks)).toEqual(['T (T)', '1', 'Rendah', 'Teks norma tidak tersedia', 'Teks norma tidak tersedia']);
+    expect([...tr[19].querySelectorAll('td')].map(teks)).toEqual(['T', '1', 'Rendah', 'Teks norma tidak tersedia', 'Teks norma tidak tersedia']);
     expect([...akar().querySelectorAll('.tabel-durasi td')].map(teks)).toEqual(['16:40', '15:00', '1:40']);
   });
 
-  it('Analisis Kecocokan: level, definisi penentu, ketentuan, proporsi; Belum sesuai tidak disorot', () => {
+  it('Analisis Kecocokan: kolom persis Contoh Laporan, penjelasan terpisah, tanpa ketentuan; Belum sesuai tidak disorot', () => {
     buka(VALID);
+    expect([...akar().querySelectorAll('.tabel-kecocokan th')].map(teks)).toEqual(['Level', 'Dimensi', 'Penjelasan', 'Proporsi Skor', 'Hasil']);
     const tr = [...akar().querySelectorAll('.tabel-kecocokan tbody tr')];
     expect(tr.map((r) => [...r.querySelectorAll('td')].map(teks))).toEqual([
-      ['Foreman', 'Dimensi A (A) Definisi A rekaan', 'skor ≥ 5', '100%', 'Sesuai'],
-      ['Dimensi I (I) Definisi I rekaan', 'skor ≥ 5', '44%', 'Belum sesuai'],
+      ['Foreman', 'Dimensi A (A)', 'Definisi A rekaan', '100%', 'Sesuai'],
+      ['Dimensi I (I)', 'Definisi I rekaan', '44%', 'Belum sesuai'],
     ]);
     expect(tr[0].querySelector('td')!.getAttribute('rowspan')).toBe('2');
     expect(akar().querySelector('.tabel-kecocokan .flag, .tabel-kecocokan .flagc')).toBeNull();

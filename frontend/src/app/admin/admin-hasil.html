@@ -36,7 +36,7 @@
       </div>
     </div>
     <div class="kaca ringkasan-angka">
-      <span class="ubin-ikon kecil"><app-ikon nama="file" [ukuran]="22" /></span>
+      <span class="ubin-ikon kecil ubin-hasil-tes"><app-ikon nama="file" [ukuran]="22" /></span>
       <div>
         <span class="kpi-label">Hasil tes</span>
         <strong>{{ r.hasil }}</strong>
@@ -189,8 +189,8 @@
                   </td>
                 }
                 <!--
-                  Papikostik (B-08, D-26 no. 2, prototipe v54 "K 56%"): kode dimensi penentu + proporsi. Warna membedakan Sesuai
-                  (hijau) dan Belum sesuai (netral, tidak disorot); nama dimensi dan hasilnya ada di tooltip dan teks pembaca layar.
+                  Papikostik (B-08, D-26 no. 2, prototipe v54 "K 56%"): kotak kode dimensi penentu + proporsi, tanpa warna. Nama
+                  dimensi dan hasilnya (Sesuai/Belum sesuai) ada di tooltip, teks pembaca layar, dan Review.
                 -->
                 <td data-l="Papikostik">
                   @if (papi) {
@@ -198,9 +198,9 @@
                     @if (s.jenis === 'valid') {
                       <div class="chip-kecocokan">
                         @for (c of s.rinci.kecocokan; track c.dimensi) {
-                          <span class="kategori-chip" [attr.data-nada]="c.sesuai ? 'baik' : 'tengah'"
+                          <span class="proporsi-dimensi"
                                 [attr.title]="namaDim(c.dimensi) + ': ' + skorPapi(c.skor) + ' (' + c.proporsi_persen + '%), ' + kecocokan(c.sesuai)">
-                            {{ c.dimensi }} {{ c.proporsi_persen }}%<span class="sr-only">, {{ kecocokan(c.sesuai) }}</span>
+                            <b class="kode-dimensi">{{ c.dimensi }}</b>&ngsp;{{ c.proporsi_persen }}%<span class="sr-only">, {{ kecocokan(c.sesuai) }}</span>
                           </span>
                         } @empty {
                           <span class="teks-redup teks-kecil">Tanpa dimensi penentu</span>
@@ -299,15 +299,17 @@
                       }
                       @if (papi) {
                         @let s = keadaanPapi(papi);
-                        <section>
-                          <h4>Gaya kerja (Papikostik) <small>dimensi penentu {{ labelLevel(p.level) }}</small></h4>
+                        <section class="panel-papi">
+                          <h4>Gaya kerja (Papikostik) <small>proporsi skor dimensi penentu level</small></h4>
                           @if (s.jenis === 'valid') {
-                            <dl class="daftar-skor">
+                            <dl class="daftar-skor daftar-proporsi">
                               @for (c of s.rinci.kecocokan; track c.dimensi) {
-                                <div>
+                                <div [attr.title]="kecocokan(c.sesuai)">
                                   <dt>{{ namaDim(c.dimensi) }}</dt>
-                                  <dd>{{ c.proporsi_persen }}% · <b>{{ skorPapi(c.skor) }}</b>&ngsp;<span class="kategori-chip" [attr.data-nada]="c.sesuai ? 'baik' : 'tengah'">{{ kecocokan(c.sesuai) }}</span></dd>
+                                  <dd><span class="batang-proporsi" aria-hidden="true"><i [style.width.%]="c.proporsi_persen"></i></span><b>{{ c.proporsi_persen }}%</b>&ngsp;<small>{{ skorPapi(c.skor) }}</small><span class="sr-only">, {{ kecocokan(c.sesuai) }}</span></dd>
                                 </div>
+                              } @empty {
+                                <div><dt class="teks-redup">Tanpa dimensi penentu</dt></div>
                               }
                             </dl>
                           } @else {
@@ -317,14 +319,12 @@
                       }
                       @if (tesUntuk(p, 'SJT'); as sjt) {
                         @let s = keadaanSjt(sjt);
-                        <section>
-                          <h4>SJT <small>persentase kompetensi {{ labelLevel(p.level) }}</small></h4>
+                        <section class="panel-sjt">
+                          <h4>SJT <small>nilai akhir</small></h4>
                           @if (s.jenis === 'valid') {
-                            <dl class="daftar-skor">
-                              <div><dt>Nilai akhir</dt><dd><b>{{ persenSjt(s.rinci.nilai_akhir, 2) }}</b> · {{ s.rinci.keputusan }}</dd></div>
-                              @for (c of s.rinci.kompetensi; track c.kode) {
-                                <div><dt>{{ namaKomp(c.kode) }}</dt><dd>{{ persenSjt(c.persen, 1) }} · {{ c.kategori }}</dd></div>
-                              }
+                            <!-- Prototipe v54: cukup nilai akhir; keputusan di tooltip, kompetensi di Review. -->
+                            <dl class="daftar-skor nilai-akhir-sjt">
+                              <div [attr.title]="s.rinci.keputusan"><dt>Nilai akhir</dt><dd><b>{{ persenSjt(s.rinci.nilai_akhir, 2) }}</b><span class="sr-only">, {{ s.rinci.keputusan }}</span></dd></div>
                             </dl>
                           } @else {
                             <p class="teks-redup teks-kecil">{{ teksSjt(s) }}</p>
@@ -333,13 +333,10 @@
                       }
                       <!-- H-8, D-37: cukup jumlah; rincian butir ditandai di Cetak PDF dan Ekspor Excel. -->
                       <section class="catatan-perhatian">
-                        <h4>Catatan perhatian</h4>
                         @if (catatanP.length > 0) {
-                          <p class="ringkas-catatan">
-                            <span class="jumlah-catatan">{{ catatanP.length }}</span>&ngsp;catatan perhatian. Skornya ada di review lengkap; rinciannya ditandai di Cetak PDF dan Ekspor Excel.
-                          </p>
+                          <h4>Catatan perhatian <span class="jumlah-catatan">{{ catatanP.length }}</span>&ngsp;<small>rincian ditandai di Cetak PDF dan Excel</small></h4>
                         } @else {
-                          <p class="teks-redup teks-kecil">Tidak ada catatan.</p>
+                          <h4>Catatan perhatian <small>Tidak ada catatan.</small></h4>
                         }
                         <button type="button" class="tombol-tautan" (click)="bukaReview(p)">Buka review lengkap <span aria-hidden="true">→</span></button>
                       </section>
@@ -365,7 +362,7 @@
         <app-catatan class="catatan-bawah">
           Satu baris per peserta per sesi, hanya tes yang selesai (Papikostik yang dihentikan batas pengaman tampil "Tidak selesai", tanpa skor).
           Kraepelin = skor Ketahanan · Kualitas · Ketelitian · Kestabilan (1 sampai 5);
-          Papikostik = kode dimensi penentu level dengan proporsi skor (hijau = Sesuai; arahkan kursor untuk nama dimensi dan hasil);
+          Papikostik = kode dimensi penentu level dengan proporsi skor (arahkan kursor untuk nama dimensi dan hasil);
           SJT = nilai akhir, rata-rata persentase kompetensi (arahkan kursor untuk keputusan);
           "–" berarti belum dihitung ulang atau tidak dapat dihitung, "—" berarti tidak diujikan. Kategori lengkap, interpretasi, dan
           highlight ada di Review, Cetak PDF, dan Ekspor Excel.

@@ -43,7 +43,7 @@ export function inisialAdmin(username: string | null | undefined): string {
       <main class="isi-halaman">
         <div class="wadah wadah-lebar"><router-outlet /></div>
       </main>
-      <app-kaki-portal [lebar]="true" />
+      <app-kaki-portal keterangan="Dashboard HC" />
     </div>
   `,
 })

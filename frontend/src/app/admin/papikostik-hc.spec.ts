@@ -132,15 +132,16 @@ describe('Papikostik: tabel Hasil dan Detail jawaban', () => {
 
   afterEach(() => http.verify());
 
-  it('sel Papikostik: chip kode + proporsi (prototipe "K 56%"); hasil lewat warna, tooltip, dan teks pembaca layar', async () => {
+  it('sel Papikostik: kotak kode + proporsi (prototipe "K 56%") tanpa warna; hasil lewat tooltip dan teks pembaca layar', async () => {
     await buka();
     const [valid, henti, belum, kurang] = barisHasil();
-    const chip = [...papi(valid).querySelectorAll('.kategori-chip')];
+    const chip = [...papi(valid).querySelectorAll('.proporsi-dimensi')];
     // Teks terlihat = kode dan proporsi; ", Sesuai" hanya untuk pembaca layar (.sr-only).
-    expect(chip.map((c) => [teks(c), c.getAttribute('data-nada'), teks(c.querySelector('.sr-only'))])).toEqual([
-      ['A 67%, Sesuai', 'baik', ', Sesuai'],
-      ['B 44%, Belum sesuai', 'tengah', ', Belum sesuai'],
+    expect(chip.map((c) => [teks(c), teks(c.querySelector('.kode-dimensi')), teks(c.querySelector('.sr-only'))])).toEqual([
+      ['A 67%, Sesuai', 'A', ', Sesuai'],
+      ['B 44%, Belum sesuai', 'B', ', Belum sesuai'],
     ]);
+    expect(papi(valid).querySelector('[data-nada]')).toBeNull();
     expect(chip.map((c) => c.getAttribute('title'))).toEqual([
       'Dimensi A (A): 6 dari 9 (67%), Sesuai',
       'Dimensi B (B): 4 dari 9 (44%), Belum sesuai',
@@ -160,9 +161,10 @@ describe('Papikostik: tabel Hasil dan Detail jawaban', () => {
     expect(teks(panel)).toContain('Gaya kerja (Papikostik)');
     const isi = [...panel.querySelectorAll('.daftar-skor div')].map((d) => [teks(d.querySelector('dt')), teks(d.querySelector('dd'))]);
     expect(isi).toEqual([
-      ['Dimensi A (A)', '67% · 6 dari 9 Sesuai'],
-      ['Dimensi B (B)', '44% · 4 dari 9 Belum sesuai'],
+      ['Dimensi A (A)', '67% 6 dari 9, Sesuai'],
+      ['Dimensi B (B)', '44% 4 dari 9, Belum sesuai'],
     ]);
+    expect([...panel.querySelectorAll<HTMLElement>('.batang-proporsi i')].map((i) => i.style.width)).toEqual(['67%', '44%']);
   });
 
   it('Detail jawaban Papikostik: kode dimensi per nomor tanpa benar/salah', async () => {

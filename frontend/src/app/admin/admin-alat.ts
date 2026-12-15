@@ -603,6 +603,12 @@ export function formatTanggal(tanggal: string): string {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(t, b - 1, h)));
 }
 
+/** "2026-11-10" menjadi "10 Nov 2026" (kolom Sesi tabel Hasil, prototipe v54: satu baris). */
+export function formatTanggalPendek(tanggal: string): string {
+  const [t, b, h] = tanggal.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(t, b - 1, h)));
+}
+
 /** "2026-12-08" menjadi "Selasa, 8 Desember 2026" (judul Overview). */
 export function formatHariTanggal(tanggal: string): string {
   const [t, b, h] = tanggal.split('-').map(Number);

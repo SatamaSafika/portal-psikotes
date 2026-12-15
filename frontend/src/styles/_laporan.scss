@@ -130,6 +130,7 @@ app-laporan-peserta {
 
   h3 {
     margin: 26px 0 12px;
+    break-after: avoid; // judul tidak tertinggal di bawah halaman tanpa tabelnya
     text-align: center;
     font-family: inherit;
     font-size: 17px;
@@ -249,10 +250,29 @@ app-laporan-peserta {
   }
 }
 
-.definisi-penentu {
-  margin-top: 4px;
+// Analisis Kecocokan: kolom dan judul persis Contoh Laporan (D-40).
+.tabel-kecocokan {
   font-size: 11.5px;
-  color: #333;
+
+  th.kol-level {
+    width: 96px;
+  }
+
+  th.kol-dimensi {
+    width: 120px;
+  }
+
+  th.kol-proporsi {
+    width: 74px;
+  }
+
+  th.kol-hasil {
+    width: 84px;
+  }
+
+  td.penjelasan-penentu {
+    text-align: justify;
+  }
 }
 
 .laporan-keterangan {

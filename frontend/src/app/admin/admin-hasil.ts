@@ -7,7 +7,7 @@ import { DAFTAR_TES, LABEL_TES, type JenisTes } from '../core/model';
 import {
   aspekKraepelin,
   catatanPerhatian,
-  formatTanggal,
+  formatTanggalPendek,
   keadaanPapi,
   keadaanSjt,
   kelompokkanPeserta,
@@ -168,7 +168,7 @@ export class AdminHasil implements OnInit {
   });
 
   protected tanggalTampil(p: PesertaHasil): string {
-    return p.tanggal.map(formatTanggal).join(', ');
+    return p.tanggal.map(formatTanggalPendek).join(', ');
   }
 
   // ----- Tabel final (B-11) -----
