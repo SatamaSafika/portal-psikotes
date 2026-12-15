@@ -1,8 +1,19 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Catatan } from '../bersama/catatan';
 import { pesanGalat } from '../core/api.service';
+import { Ikon } from '../core/ikon';
 import { LABEL_TES, type JenisTes } from '../core/model';
-import { KUOTA_MAKS, jadwalSingkat, persenKuota, uraiEmail, uraiKuota, uraiPeserta } from './admin-alat';
+import {
+  KUOTA_MAKS,
+  formatTanggalPendek,
+  jadwalSingkat,
+  jamTitik,
+  persenKuota,
+  samarkanToken,
+  uraiEmail,
+  uraiKuota,
+  uraiPeserta,
+} from './admin-alat';
 import { ApiAdmin } from './admin-api.service';
 import {
   LABEL_KODE_TES,
@@ -31,6 +42,7 @@ interface IsianJadwal {
 interface BarisUndangan {
   email: string;
   nama: string | null;
+  /** Hanya tes yang tokennya masih aktif (belum dipakai), sama dengan isi email undangan. */
   tes: JenisTes[];
   dikirimPada: string | null;
   /** Token mentah tersedia di memori (baru dibuat), jadi bisa dikirim tanpa membuat token baru. */
@@ -63,6 +75,9 @@ const JAM_BAWAAN: Record<KodeTes, [string, string]> = {
   SJT: ['11:00', '12:00'],
 };
 
+/** Nama tes di tabel Token (prototipe v54): Koran cukup "Tes Koran". */
+const LABEL_TABEL: Record<JenisTes, string> = { ...LABEL_TES, KORAN: 'Tes Koran' };
+
 const galatDari = (galat: unknown): string[] => {
   const rincian = (galat as { error?: { galat?: unknown } })?.error?.galat;
   return Array.isArray(rincian) ? rincian.map(String) : [pesanGalat(galat)];
@@ -72,25 +87,31 @@ const galatDari = (galat: unknown): string[] => {
  * Token dan jadwal. Dua mode sesi:
  * - Individu: token per peserta per tes, undangan per peserta lewat Outlook (mailto).
  * - Serentak: satu token per tes dengan kuota, email token ke satu penerima (PIC); peserta masuk dengan nama saja.
- * Token mentah hanya ada sesaat setelah dibuat; setelah halaman dimuat ulang, kirim ulang = buat token baru.
+ * Token di tabel tersamar dan ditampilkan per baris lewat ikon mata (keputusan pemilik proyek 15 Desember 2026); tetap bisa
+ * dilihat kapan saja untuk audit trail. Isi email hanya ada sesaat setelah dibuat; setelah halaman dimuat ulang, kirim
+ * ulang = buat token baru.
  */
 @Component({
   selector: 'app-admin-token',
-  imports: [Catatan],
+  imports: [Catatan, Ikon],
   templateUrl: './admin-token.html',
 })
 export class AdminToken implements OnInit {
   private readonly api = inject(ApiAdmin);
   private readonly sesiAdmin = inject(AdminSesi);
 
-  protected readonly label = LABEL_TES;
+  protected readonly label = LABEL_TABEL;
   protected readonly labelKode = LABEL_KODE_TES;
   protected readonly labelStatus = LABEL_STATUS;
   protected readonly labelKelompok = LABEL_STATUS_KELOMPOK;
   protected readonly kuotaMaks = KUOTA_MAKS;
   protected readonly persen = persenKuota;
-  protected readonly tesLabel = (t: JenisTes): string => LABEL_TES[t];
+  protected readonly tesLabel = (t: JenisTes): string => LABEL_TABEL[t];
   protected readonly jadwalSingkat = jadwalSingkat;
+  protected readonly samar = samarkanToken;
+  protected readonly tanggalPendek = formatTanggalPendek;
+  /** "2026-11-10 08:02:00" menjadi "08.02". */
+  protected readonly jamDari = (w: string): string => jamTitik(w.slice(11, 16));
 
   // ----- form buat sesi -----
   protected readonly modeBaru = signal<ModeSesi>('INDIVIDU');
@@ -131,6 +152,9 @@ export class AdminToken implements OnInit {
   protected readonly galat = signal('');
   protected readonly pratinjauEmail = signal<string | null>(null);
 
+  /** Baris yang tokennya sedang ditampilkan: "u<ujian_id>" atau "k<kelompok_id>". Kosong lagi saat sesi diganti. */
+  protected readonly tokenTampil = signal<ReadonlySet<string>>(new Set());
+
   // ----- sesi serentak terpilih -----
   protected readonly kelompokDipilih = signal<KelompokAdmin | null>(null);
   protected readonly pesertaKelompok = signal<PesertaKelompok[]>([]);
@@ -162,9 +186,11 @@ export class AdminToken implements OnInit {
         siapKirim: memori.has(u.email),
         adaBelumDipakai: false,
       };
-      b.tes.push(u.jenis_tes);
       if (u.undangan_dikirim_pada && (!b.dikirimPada || u.undangan_dikirim_pada > b.dikirimPada)) b.dikirimPada = u.undangan_dikirim_pada;
-      if (u.status === 'BELUM_DIPAKAI') b.adaBelumDipakai = true;
+      if (u.status === 'BELUM_DIPAKAI') {
+        b.adaBelumDipakai = true;
+        b.tes.push(u.jenis_tes);
+      }
       per.set(u.email, b);
     }
     return [...per.values()];
@@ -352,6 +378,7 @@ export class AdminToken implements OnInit {
   protected async pilihSesi(id: number): Promise<void> {
     this.sesiId.set(id);
     this.pratinjauEmail.set(null);
+    this.tokenTampil.set(new Set());
     this.kelompokDipilih.set(null);
     this.pesertaKelompok.set([]);
     await this.muatDetail();
@@ -370,6 +397,14 @@ export class AdminToken implements OnInit {
     } catch (galat) {
       this.galat.set(pesanGalat(galat));
     }
+  }
+
+  protected alihToken(kunci: string): void {
+    this.tokenTampil.update((s) => {
+      const baru = new Set(s);
+      if (!baru.delete(kunci)) baru.add(kunci);
+      return baru;
+    });
   }
 
   /** Token mentah sebuah ujian, bila masih ada di memori. */
@@ -472,7 +507,7 @@ export class AdminToken implements OnInit {
     try {
       const hasil = await this.api.tokenBaruKelompok(k.kelompok_id);
       this.sesiAdmin.simpanKelompok(id, [hasil.token], hasil.email);
-      this.pesan.set(`Token baru ${LABEL_TES[k.tes]}: ${hasil.token.token}. Kirim email token agar penerima mendapat token ini.`);
+      this.pesan.set(`Token baru ${LABEL_TES[k.tes]} dibuat, token lama tidak berlaku. Kirim email token agar penerima mendapat token ini.`);
       await this.muatDetail();
     } catch (galat) {
       this.galat.set(pesanGalat(galat));

@@ -19,7 +19,7 @@ export const LABEL_KODE_TES: Record<KodeTes, string> = {
   TIU5: 'TIU 5',
   TIU6: 'TIU 6',
   PAPI: 'Papikostik',
-  SJT: 'SJT',
+  SJT: 'Situational Judgement Tes',
 };
 
 export interface LevelAdmin {
@@ -124,9 +124,9 @@ export interface KelompokAdmin extends JadwalTes {
 }
 
 export const LABEL_STATUS_KELOMPOK: Record<StatusKelompok, string> = {
-  BELUM_MULAI: 'Belum buka',
+  BELUM_MULAI: 'Belum mulai',
   AKTIF: 'Aktif',
-  PENUH: 'Kuota penuh',
+  PENUH: 'Penuh',
   SELESAI: 'Jadwal selesai',
   DICABUT: 'Dibatalkan',
 };

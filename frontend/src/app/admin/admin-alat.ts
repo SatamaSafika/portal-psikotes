@@ -638,6 +638,9 @@ export function urutJadwal(jadwal: JadwalHariIni[]): JadwalHariIni[] {
   );
 }
 
+/** Token disamarkan untuk tampilan awal: "AB3C-D12K" menjadi "••••-••••" (prototipe v54). */
+export const samarkanToken = (token: string): string => token.replace(/[^-]/g, '•');
+
 export interface SkalaGantt {
   /** Label sumbu berjarak sama, contoh ["07.00", "08.00"]; paling banyak tujuh (B-6). */
   tick: string[];
@@ -689,14 +692,18 @@ export function statusPerSesi(jadwal: JadwalHariIni[]): Record<StatusJadwal, num
   return hasil;
 }
 
-/** Jadwal ringkas untuk tabel: "Sel, 10 Nov 08:00–10:00". Tanggal YYYY-MM-DD, jam HH:MM. */
-export function jadwalSingkat(tanggal: string, buka: string, tutup: string): string {
+/**
+ * Jadwal ringkas untuk tabel Token (prototipe v54): ["Sel, 10 Nov", "08.00-10.00"]. Dua bagian supaya di kolom sempit
+ * barisnya turun di antara tanggal dan jam. Tanggal YYYY-MM-DD, jam HH:MM.
+ */
+export function jadwalSingkat(tanggal: string, buka: string, tutup: string): [string, string] {
+  const jam = `${jamTitik(buka)}-${jamTitik(tutup)}`;
   const [t, b, h] = tanggal.split('-').map(Number);
-  if (!t || !b || !h) return `${tanggal} ${buka}–${tutup}`;
+  if (!t || !b || !h) return [tanggal, jam];
   const hari = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
     .format(new Date(Date.UTC(t, b - 1, h)))
     .replace(/\./g, '');
-  return `${hari} ${buka}–${tutup}`;
+  return [hari, jam];
 }
 
 // ---------- grafik ----------

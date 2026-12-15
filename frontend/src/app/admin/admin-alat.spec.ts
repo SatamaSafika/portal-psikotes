@@ -20,6 +20,7 @@ import {
   nadaSkor,
   persenKuota,
   ringkasHasil,
+  samarkanToken,
   ringkasPerhatian,
   tiuDitandai,
   skalaGantt,
@@ -304,11 +305,15 @@ describe('CSV untuk Excel', () => {
 
 describe('jadwal ringkas', () => {
   it('hari singkat, tanggal, bulan singkat, lalu jam', () => {
-    expect(jadwalSingkat('2026-11-10', '08:00', '10:00')).toBe('Sel, 10 Nov 08:00–10:00');
+    expect(jadwalSingkat('2026-11-10', '08:00', '10:00')).toEqual(['Sel, 10 Nov', '08.00-10.00']);
   });
 
   it('tanggal tidak sah tetap tampil apa adanya', () => {
-    expect(jadwalSingkat('', '08:00', '10:00')).toBe(' 08:00–10:00');
+    expect(jadwalSingkat('', '08:00', '10:00')).toEqual(['', '08.00-10.00']);
+  });
+
+  it('token disamarkan tanpa mengubah panjang dan tanda pisah', () => {
+    expect(samarkanToken('AB3C-D12K')).toBe('••••-••••');
   });
 });
 

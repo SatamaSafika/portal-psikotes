@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { AdminToken } from './admin-token';
-import type { PilihanLevel } from './admin-model';
+import type { DetailSesi, KelompokAdmin, PilihanLevel, UjianAdmin } from './admin-model';
 
 // Data dummy. Bentuk sama dengan GET /api/admin/level di server (tes.json).
 const PILIHAN: PilihanLevel = {
@@ -56,7 +56,7 @@ describe('form Buat sesi tes: Level jabatan dan 5 tes berurutan (B-05)', () => {
       ['TIU 5', true, false],
       ['TIU 6', true, false],
       ['Papikostik bukan paket Operator', false, true],
-      ['SJT bukan paket Operator', false, true],
+      ['Situational Judgement Tes bukan paket Operator', false, true],
     ]);
   });
 
@@ -82,7 +82,7 @@ describe('form Buat sesi tes: Level jabatan dan 5 tes berurutan (B-05)', () => {
       ['TIU 5 bukan paket Foreman', false, true],
       ['TIU 6 bukan paket Foreman', false, true],
       ['Papikostik belum tersedia', false, true],
-      ['SJT belum tersedia', false, true],
+      ['Situational Judgement Tes belum tersedia', false, true],
     ]);
   });
 
@@ -120,5 +120,97 @@ describe('form Buat sesi tes: Level jabatan dan 5 tes berurutan (B-05)', () => {
     expect(r.request.method).toBe('POST');
     expect(r.request.body.level).toBe('OPERATOR');
     expect(r.request.body.jadwal.map((j: { tes: string }) => j.tes)).toEqual(['KORAN', 'TIU6']);
+  });
+});
+
+describe('Token tersamar, undangan, dan aksi kelompok (prototipe v54)', () => {
+  let fixture: ComponentFixture<AdminToken>;
+  let http: HttpTestingController;
+  const akar = (): HTMLElement => fixture.nativeElement;
+  const teks = (e: Element | null): string => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  const ujian = (ujian_id: number, n: number, jenis_tes: string, status: string, token: string | null) =>
+    ({ ujian_id, email: `peserta${n}@contoh.test`, nama: `Peserta contoh ${n}`, jenis_tes, tanggal: '2026-11-10', waktu_buka: '08:00', waktu_tutup: '10:00', status, undangan_dikirim_pada: null, token }) as unknown as UjianAdmin;
+  const kelompok = (kelompok_id: number, tes: string, status: string, token: string) =>
+    ({ kelompok_id, tes, tanggal: '2026-11-10', waktu_buka: '08:00', waktu_tutup: '10:00', kuota: 40, terpakai: 6, status, email_dikirim_pada: null, token }) as unknown as KelompokAdmin;
+  const sesi = (id: number, mode: string, isi: Partial<DetailSesi>) =>
+    ({ id, nama_sesi: `Sesi ${id}`, mode, level: 'OPERATOR', tanggal: '2026-11-10', jumlah_peserta: 2, template_subjek: 'S', template_isi: 'I', email_penerima: null, jadwal: [], ujian: [], kelompok: [], ...isi }) as unknown as DetailSesi;
+
+  const INDIVIDU = sesi(1, 'INDIVIDU', {
+    ujian: [ujian(1, 1, 'KORAN', 'DIKIRIM', 'AB3C-D12K'), ujian(2, 1, 'TIU5', 'BELUM_DIPAKAI', 'EF5G-H67J'), ujian(3, 2, 'TIU6', 'KEDALUWARSA', null)],
+  });
+  const SERENTAK = sesi(2, 'KELOMPOK', { kelompok: [kelompok(1, 'KORAN', 'AKTIF', '7KQ4M-X9RTC'), kelompok(2, 'TIU5', 'DICABUT', '2PW8N-B4HZD')] });
+
+  async function buka(): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AdminToken);
+    fixture.detectChanges();
+    http.expectOne('/api/admin/template-bawaan').flush(TEMPLATE);
+    http.expectOne('/api/admin/template-bawaan?mode=kelompok').flush(TEMPLATE);
+    http.expectOne('/api/admin/level').flush(PILIHAN);
+    http.expectOne('/api/admin/sesi').flush({ sesi: [INDIVIDU, SERENTAK] });
+    await jawabDetail(INDIVIDU);
+  }
+
+  async function jawabDetail(d: DetailSesi): Promise<void> {
+    await vi.waitFor(() => http.expectOne(`/api/admin/sesi/${d.id}`).flush(d));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(akar().querySelectorAll('.tombol-mata').length).toBe(2);
+    });
+  }
+
+  async function pindah(d: DetailSesi): Promise<void> {
+    const pilih = akar().querySelector<HTMLSelectElement>('.pilih-sesi select')!;
+    pilih.value = String(d.id);
+    pilih.dispatchEvent(new Event('change'));
+    await jawabDetail(d);
+  }
+
+  const nilai = (): string[] => [...akar().querySelectorAll('.nilai-token')].map(teks);
+  const mata = (): HTMLButtonElement[] => [...akar().querySelectorAll<HTMLButtonElement>('.tombol-mata')];
+
+  afterEach(() => http.verify());
+
+  it('token tersamar sejak awal; ikon mata hanya membuka barisnya sendiri dan bisa menutup lagi', async () => {
+    await buka();
+    expect(nilai()).toEqual(['••••-••••', '••••-••••']);
+    expect(akar().innerHTML).not.toContain('AB3C-D12K');
+    expect(teks(akar())).toContain('Tidak tersimpan');
+    expect(mata()[1].getAttribute('aria-label')).toBe('Tampilkan token Peserta contoh 1 TIU 5');
+    mata()[1].click();
+    fixture.detectChanges();
+    expect(nilai()).toEqual(['••••-••••', 'EF5G-H67J']);
+    expect(mata()[1].getAttribute('aria-label')).toBe('Sembunyikan token Peserta contoh 1 TIU 5');
+    mata()[1].click();
+    fixture.detectChanges();
+    expect(nilai()).toEqual(['••••-••••', '••••-••••']);
+  });
+
+  it('token kembali tersamar setelah pindah sesi', async () => {
+    await buka();
+    mata()[0].click();
+    fixture.detectChanges();
+    await pindah(SERENTAK);
+    expect(nilai()).toEqual(['•••••-•••••', '•••••-•••••']);
+    await pindah(INDIVIDU);
+    expect(nilai()).toEqual(['••••-••••', '••••-••••']);
+  });
+
+  it('Tes diundang hanya memuat tes yang tokennya masih aktif', async () => {
+    await buka();
+    const baris = [...akar().querySelectorAll('table')[0].querySelectorAll('tbody tr')].map((r) => teks(r.children[2]));
+    expect(baris).toEqual(['TIU 5', '—']);
+  });
+
+  it('aksi kelompok berupa ikon bernama; token dibatalkan hanya bisa dilihat pesertanya', async () => {
+    await buka();
+    await pindah(SERENTAK);
+    const aksi = [...akar().querySelectorAll('.aksi-ikon')].map((a) => [...a.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')));
+    expect(aksi).toEqual([
+      ['Lihat peserta: Tes Koran', 'Tambah kuota: Tes Koran', 'Token baru: Tes Koran', 'Batalkan token: Tes Koran'],
+      ['Lihat peserta: TIU 5'],
+    ]);
   });
 });

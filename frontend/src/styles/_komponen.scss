@@ -558,34 +558,34 @@ ol.langkah {
   font-weight: 600;
   white-space: nowrap;
 
-  &.BERJALAN,
-  &.AKTIF,
-  &.DIPAKAI {
-    background: var(--oranye-muda);
-    color: var(--oranye-muda-teks);
+  // Warna status prototipe v54 (HcToken): hijau = aktif atau selesai, biru = menunggu atau berjalan, oranye = perlu dilihat,
+  // abu = tidak berlaku lagi.
+  &.PENUH,
+  &.WAKTU_HABIS,
+  &.TIDAK_SELESAI {
+    background: #ffe9d1;
+    color: #9a4d07;
   }
 
+  // SELESAI juga dipakai halaman Pilih tes peserta: tetap hijau.
+  &.AKTIF,
   &.SELESAI,
   &.DIKIRIM,
-  &.WAKTU_HABIS,
   &.TERKIRIM {
     background: var(--benar-muda);
     color: var(--benar);
   }
 
-  &.PENUH,
+  &.BERJALAN,
+  &.DIPAKAI,
+  &.BELUM_MULAI,
   &.BELUM_DIPAKAI {
     background: var(--biru-muda);
     color: var(--navy);
   }
 
-  &.DICABUT {
-    background: var(--salah-muda);
-    color: var(--salah);
-  }
-
-  &.KEDALUWARSA,
-  &.BELUM_MULAI {
+  &.DICABUT,
+  &.KEDALUWARSA {
     background: #eaeef3;
     color: #3d4b5c;
   }

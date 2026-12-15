@@ -1,6 +1,6 @@
 <!--
-  Token dan jadwal (prototipe v50, HcToken): kiri formulir "Buat sesi tes" (lengket), tengah sesi terpilih,
-  kanan pratinjau email (lengket) pada layar >= 1700 px; di bawah itu pratinjau pindah ke bawah tabel.
+  Token dan jadwal (prototipe v54, HcToken): kiri formulir "Buat sesi tes" (lengket), kanan sesi terpilih lalu pratinjau
+  email. Tombol undangan di tabel sengaja oranye (permintaan pemilik proyek 19 November 2026).
   Penjelasan panjang dipindah ke chip Catatan (teks tidak dihapus).
 -->
 <div class="tata-token">
@@ -25,7 +25,7 @@
 
     <label class="isian">
       <span>Nama sesi</span>
-      <input [value]="namaSesi()" (input)="namaSesi.set(nilai($event))" placeholder="Contoh: Sesi pagi" />
+      <input [value]="namaSesi()" (input)="namaSesi.set(nilai($event))" placeholder="Contoh: Magang SMK Contoh" />
     </label>
 
     <!-- Level jabatan (B-05): level belum aktif tampil tetapi tidak bisa dipilih. -->
@@ -38,10 +38,11 @@
           </option>
         }
       </select>
+      <small>Menentukan tes bawaan: Operator = Kraepelin, TIU 5, TIU 6. Foreman ke atas = Kraepelin, Papikostik, SJT sesuai level.</small>
     </label>
 
     <fieldset class="kelompok">
-      <legend>Tes dan jadwal (urutan pengerjaan)</legend>
+      <legend>Tes dan jadwal <span>(urutan pengerjaan)</span></legend>
       @for (t of daftarTes(); track t) {
         @let j = jadwal()[t];
         @let bisa = bisaDipilih(t);
@@ -66,13 +67,14 @@
 
     @if (modeBaru() === 'KELOMPOK') {
       <label class="isian">
-        <span>Jumlah peserta (kuota per tes, maksimal {{ kuotaMaks }})</span>
+        <span>Kuota peserta per tes (maksimal {{ kuotaMaks }})</span>
         <input type="number" min="1" [max]="kuotaMaks" inputmode="numeric" [value]="kuotaTeks()"
                (input)="kuotaTeks.set(nilai($event))" placeholder="Contoh: 100" />
       </label>
       <label class="isian">
         <span>Email penerima token</span>
         <input type="email" [value]="emailPenerima()" (input)="emailPenerima.set(nilai($event))" placeholder="pengawas@contoh.test" />
+        <small>Satu email berisi token semua tes beserta jadwalnya.</small>
       </label>
     } @else {
       <label class="isian">
@@ -100,6 +102,14 @@
       }
     </details>
 
+    <app-catatan class="catatan-form">
+      @if (modeBaru() === 'INDIVIDU') {
+        Token hanya berlaku pada tanggal dan jam tesnya. Undangan semua tes seorang peserta digabung dalam satu email.
+      } @else {
+        Setiap peserta punya catatan ujian dan timer sendiri. Token ditolak bila kuota sudah penuh atau di luar jadwal.
+      }
+    </app-catatan>
+
     @for (g of galatBuat(); track g) {
       <div class="kotak-galat galat-form" role="alert">{{ g }}</div>
     }
@@ -120,7 +130,7 @@
         <select [value]="sesiId() ?? ''" (change)="pilihSesi(+nilai($event))">
           @for (s of daftarSesi(); track s.id) {
             <option [value]="s.id">
-              {{ s.nama_sesi }} · {{ s.tanggal }} · {{ labelLevel(s.level) }} · {{ s.mode === 'KELOMPOK' ? 'serentak' : 'individu' }} · {{ s.jumlah_peserta }} peserta
+              {{ s.nama_sesi }} · {{ s.mode === 'KELOMPOK' ? 'Serentak' : 'Individu' }} · {{ labelLevel(s.level) }} · {{ tanggalPendek(s.tanggal) }} · {{ s.jumlah_peserta }} peserta
             </option>
           } @empty {
             <option value="">Belum ada sesi</option>
@@ -138,31 +148,43 @@
         <div class="kartu">
           <h2 class="judul-kartu">Token kelompok</h2>
           <div class="tabel-gulir">
-            <table class="tabel tabel-rapat-hc">
+            <table class="tabel tabel-rapat-hc tabel-token-kelompok">
               <thead><tr><th>Tes</th><th>Token</th><th>Jadwal</th><th>Terpakai</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody>
                 @for (k of d.kelompok; track k.kelompok_id) {
                   <tr [class.terpilih]="kelompokDipilih()?.kelompok_id === k.kelompok_id">
                     <td><strong>{{ label[k.tes] }}</strong></td>
                     <td class="token">
-                      @if (k.token ?? tokenKelompok(k.kelompok_id); as t) { {{ t }} }
+                      @if (k.token ?? tokenKelompok(k.kelompok_id); as t) {
+                        <span class="sel-token">
+                          <span class="nilai-token" [attr.aria-hidden]="!tokenTampil().has('k' + k.kelompok_id) || null">{{ tokenTampil().has('k' + k.kelompok_id) ? t : samar(t) }}</span>
+                          <button type="button" class="tombol-mata" (click)="alihToken('k' + k.kelompok_id)"
+                                  [attr.title]="tokenTampil().has('k' + k.kelompok_id) ? 'Sembunyikan token' : 'Tampilkan token'"
+                                  [attr.aria-label]="(tokenTampil().has('k' + k.kelompok_id) ? 'Sembunyikan token ' : 'Tampilkan token ') + label[k.tes]">
+                            <app-ikon [nama]="tokenTampil().has('k' + k.kelompok_id) ? 'eye-off' : 'eye'" [ukuran]="16" />
+                          </button>
+                        </span>
+                      }
                       @else { <span class="teks-redup teks-kecil" title="Dibuat sebelum token disimpan untuk audit trail">Tidak tersimpan</span> }
                     </td>
-                    <td>{{ jadwalSingkat(k.tanggal, k.waktu_buka, k.waktu_tutup) }}</td>
+                    <td class="sel-jadwal">@for (j of jadwalSingkat(k.tanggal, k.waktu_buka, k.waktu_tutup); track $index) { <span>{{ j }}</span>&ngsp; }</td>
                     <td>
-                      <div>{{ k.terpakai }} dari {{ k.kuota }}</div>
+                      <b>{{ k.terpakai }} dari {{ k.kuota }}</b>
                       <div class="batang-kuota" [class.penuh]="k.terpakai >= k.kuota" [attr.aria-label]="k.terpakai + ' dari ' + k.kuota">
                         <span [style.width.%]="persen(k.terpakai, k.kuota)"></span>
                       </div>
                     </td>
                     <td><span [class]="'lencana ' + k.status">{{ labelKelompok[k.status] }}</span></td>
-                    <td class="sel-aksi">
-                      <button type="button" class="tombol-tautan" (click)="lihatPeserta(k)">Lihat peserta</button>
-                      @if (k.status !== 'DICABUT' && k.status !== 'SELESAI') {
-                        <button type="button" class="tombol-tautan" [disabled]="k.kuota >= kuotaMaks" (click)="tambahKuota(k)">Tambah kuota</button>
-                        <button type="button" class="tombol-tautan" (click)="tokenBaruKelompok(k)">Token baru</button>
-                        <button type="button" class="tombol-tautan tautan-bahaya" (click)="cabutKelompok(k)">Batalkan</button>
-                      }
+                    <td>
+                      <div class="aksi-ikon">
+                        <button type="button" class="tombol-ikon" title="Lihat peserta" [attr.aria-label]="'Lihat peserta: ' + label[k.tes]" (click)="lihatPeserta(k)"><app-ikon nama="users" /></button>
+                        @if (k.status !== 'DICABUT' && k.status !== 'SELESAI') {
+                          <button type="button" class="tombol-ikon" [disabled]="k.kuota >= kuotaMaks" title="Tambah kuota" [attr.aria-label]="'Tambah kuota: ' + label[k.tes]" (click)="tambahKuota(k)"><app-ikon nama="user-plus" /></button>
+                          <button type="button" class="tombol-ikon" title="Token baru" [attr.aria-label]="'Token baru: ' + label[k.tes]" (click)="tokenBaruKelompok(k)"><app-ikon nama="refresh-cw" /></button>
+                          <span class="pemisah-aksi" aria-hidden="true"></span>
+                          <button type="button" class="tombol-ikon ikon-bahaya" title="Batalkan token" [attr.aria-label]="'Batalkan token: ' + label[k.tes]" (click)="cabutKelompok(k)"><app-ikon nama="circle-x" /></button>
+                        }
+                      </div>
                     </td>
                   </tr>
                 }
@@ -170,8 +192,8 @@
             </table>
           </div>
           <app-catatan class="catatan-bawah">
-            Tambah kuota: +1 kursi. Token baru: token lama langsung tidak berlaku, kuota dan peserta tetap.
-            Batalkan: menolak peserta baru saja. Token selalu tampil untuk audit trail.
+            Ikon aksi, dari kiri: Lihat peserta; Tambah kuota (+1 kursi); Token baru (token lama langsung tidak berlaku, kuota dan
+            peserta tetap); Batalkan (menolak peserta baru saja). Token tersimpan terenkripsi dan selalu bisa ditampilkan lewat ikon mata.
           </app-catatan>
         </div>
 
@@ -182,7 +204,7 @@
               <button type="button" class="tombol-tautan" (click)="kelompokDipilih.set(null)">Tutup</button>
             </div>
             <div class="tabel-gulir">
-              <table class="tabel tabel-rapat-hc">
+              <table class="tabel tabel-rapat-hc tabel-peserta-masuk">
                 <thead><tr><th>Nama</th><th>Email</th><th>Masuk</th><th>Persetujuan</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                   @for (p of pesertaKelompok(); track p.ujian_id) {
@@ -199,9 +221,9 @@
                         }
                       </td>
                       <td>{{ p.email ?? '—' }}</td>
-                      <td>{{ p.masuk_pada.slice(11, 16) }}</td>
+                      <td>{{ jamDari(p.masuk_pada) }}</td>
                       <td [attr.title]="p.persetujuan_versi ? 'Versi teks ' + p.persetujuan_versi : null">
-                        {{ p.persetujuan_pada ? 'Setuju ' + p.persetujuan_pada.slice(11, 16) : '—' }}
+                        {{ p.persetujuan_pada ? 'Setuju ' + jamDari(p.persetujuan_pada) : '—' }}
                       </td>
                       <td><span [class]="'lencana ' + p.status">{{ labelStatus[p.status] ?? p.status }}</span></td>
                       <td class="sel-aksi">
@@ -229,6 +251,7 @@
         <div class="kartu">
           <div class="kepala-kartu">
             <h2 class="judul-kartu">Undangan peserta</h2>
+            <small class="ket-kepala">Satu klik membuka satu email di Outlook</small>
             <!-- Hanya bila 2 atau lebih belum dikirim; untuk satu undangan cukup tombol di barisnya. -->
             @if (belumTerkirim().length > 1) {
               <button type="button" class="tombol tombol-navy" (click)="kirimBerikutnya()">
@@ -247,7 +270,7 @@
                     <td>{{ b.tes.map(tesLabel).join(', ') || '—' }}</td>
                     <td>
                       @if (b.dikirimPada) {
-                        <span class="lencana TERKIRIM">Dibuka {{ b.dikirimPada.slice(11, 16) }}</span>
+                        <span class="lencana TERKIRIM">Dibuka {{ jamDari(b.dikirimPada) }}</span>
                       } @else {
                         <span class="lencana BELUM_DIKIRIM">Belum dikirim</span>
                       }
@@ -256,7 +279,7 @@
                       @if (b.siapKirim) {
                         <button type="button" class="tombol-aksi tombol-aksi-sorot" (click)="kirim(b)">{{ b.dikirimPada ? 'Buka lagi' : 'Kirim undangan' }}</button>
                       } @else if (b.adaBelumDipakai) {
-                        <button type="button" class="tombol-aksi tombol-aksi-sorot" (click)="kirim(b)">Buat token baru dan kirim</button>
+                        <button type="button" class="tombol-aksi tombol-aksi-sorot" (click)="kirim(b)" title="Buat token baru lalu kirim undangan">Kirim token baru</button>
                       } @else {
                         <span class="teks-redup teks-kecil">Tidak ada token aktif</span>
                       }
@@ -281,12 +304,21 @@
                 @for (u of d.ujian; track u.ujian_id) {
                   <tr>
                     <td class="token">
-                      @if (u.token ?? tokenDari(u.ujian_id); as t) { {{ t }} }
+                      @if (u.token ?? tokenDari(u.ujian_id); as t) {
+                        <span class="sel-token">
+                          <span class="nilai-token" [attr.aria-hidden]="!tokenTampil().has('u' + u.ujian_id) || null">{{ tokenTampil().has('u' + u.ujian_id) ? t : samar(t) }}</span>
+                          <button type="button" class="tombol-mata" (click)="alihToken('u' + u.ujian_id)"
+                                  [attr.title]="tokenTampil().has('u' + u.ujian_id) ? 'Sembunyikan token' : 'Tampilkan token'"
+                                  [attr.aria-label]="(tokenTampil().has('u' + u.ujian_id) ? 'Sembunyikan token ' : 'Tampilkan token ') + (u.nama ?? u.email ?? '') + ' ' + label[u.jenis_tes]">
+                            <app-ikon [nama]="tokenTampil().has('u' + u.ujian_id) ? 'eye-off' : 'eye'" [ukuran]="16" />
+                          </button>
+                        </span>
+                      }
                       @else { <span class="teks-redup teks-kecil" title="Dibuat sebelum token disimpan untuk audit trail">Tidak tersimpan</span> }
                     </td>
                     <td>{{ u.nama ?? u.email }}</td>
                     <td>{{ label[u.jenis_tes] }}</td>
-                    <td>{{ jadwalSingkat(u.tanggal, u.waktu_buka, u.waktu_tutup) }}</td>
+                    <td class="sel-jadwal">@for (j of jadwalSingkat(u.tanggal, u.waktu_buka, u.waktu_tutup); track $index) { <span>{{ j }}</span>&ngsp; }</td>
                     <td><span [class]="'lencana ' + u.status">{{ labelStatus[u.status] ?? u.status }}</span></td>
                     <td class="sel-aksi">
                       @if (bisaDicabut(u.status)) {
@@ -298,7 +330,7 @@
               </tbody>
             </table>
           </div>
-          <app-catatan class="catatan-bawah">Token selalu tampil untuk audit trail, termasuk token yang sudah dipakai atau dibatalkan.</app-catatan>
+          <app-catatan class="catatan-bawah">Token tersimpan terenkripsi dan selalu bisa ditampilkan lewat ikon mata untuk audit trail, termasuk token yang sudah dipakai atau dibatalkan.</app-catatan>
         </div>
       }
     }
@@ -311,6 +343,18 @@
         <div class="kartu">
           <div class="kepala-kartu">
             <h2 class="judul-kartu">{{ d.mode === 'KELOMPOK' ? 'Pratinjau email token kelompok' : 'Pratinjau email undangan' }}</h2>
+            @if (d.mode === 'KELOMPOK') {
+              <div class="kirim-kelompok">
+                @if (emailKelompokDikirim(); as w) {
+                  <span class="lencana TERKIRIM">Dibuka {{ jamDari(w) }}</span>
+                }
+                <button type="button" class="tombol tombol-navy" [disabled]="!memoriKelompok().email" (click)="kirimEmailKelompok()">
+                  Kirim email token ke penerima
+                </button>
+              </div>
+            } @else {
+              <small class="ket-kepala">Nama tes disamarkan menjadi Tes 1, 2, dan 3</small>
+            }
           </div>
           <!-- Template hanya diedit saat membuat sesi (formulir Buat sesi tes), supaya satu sumber dipakai konsisten. -->
           <div class="pratinjau-email">
@@ -322,14 +366,6 @@
           </div>
           @if (d.mode === 'KELOMPOK') {
             @let e = memoriKelompok().email;
-            <div class="baris-tombol">
-              <button type="button" class="tombol tombol-utama" [disabled]="!e" (click)="kirimEmailKelompok()">
-                Kirim email token ke penerima
-              </button>
-              @if (emailKelompokDikirim(); as w) {
-                <span class="lencana TERKIRIM">Dibuka {{ w.slice(11, 16) }}</span>
-              }
-            </div>
             @if (e?.mailtoTerlaluPanjang) {
               <p class="kotak-peringatan teks-kecil">Email cukup panjang dan mungkin terpotong di sebagian aplikasi email. Periksa isinya sebelum Send.</p>
             }
