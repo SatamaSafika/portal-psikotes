@@ -356,6 +356,20 @@ describe('Token tersamar, undangan, dan aksi kelompok (prototipe v54)', () => {
     expect(teks(akar().querySelector('.tabel-peserta-masuk tbody'))).toContain('Daftar peserta gagal dimuat');
   });
 
+  it('setelah sesi dibuat, pilihan Sesi menunjuk sesi yang isinya ditampilkan', async () => {
+    await buka();
+    const BARU = { ...INDIVIDU, id: 9, nama_sesi: 'Sesi 9' } as DetailSesi;
+    const k = fixture.componentInstance as unknown as { kirimBuat: (b: () => Promise<number>) => Promise<void> };
+    const selesai = k.kirimBuat(async () => 9);
+    (await vi.waitFor(() => http.expectOne('/api/admin/sesi'))).flush({ sesi: [INDIVIDU, SERENTAK, BARU] });
+    await jawabDetail(BARU);
+    await selesai;
+    fixture.detectChanges();
+    const pilih = akar().querySelector<HTMLSelectElement>('.pilih-sesi select')!;
+    expect(pilih.value).toBe('9');
+    expect(teks(pilih.selectedOptions[0])).toContain('Sesi 9');
+  });
+
   it('sesi berhasil dibuat tetapi daftar gagal dimuat: bukan pesan gagal membuat', async () => {
     await buka();
     const k = fixture.componentInstance as unknown as { kirimBuat: (b: () => Promise<number>) => Promise<void>; galatBuat: () => string[] };

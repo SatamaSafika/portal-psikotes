@@ -129,7 +129,8 @@
         <span>Sesi</span>
         <select [value]="sesiId() ?? ''" (change)="pilihSesi(+nilai($event))">
           @for (s of daftarSesi(); track s.id) {
-            <option [value]="s.id">
+            <!-- [selected]: sesi yang baru dibuat belum ada di daftar saat nilai select dipasang. -->
+            <option [value]="s.id" [selected]="s.id === sesiId()">
               {{ s.nama_sesi }} · {{ s.mode === 'KELOMPOK' ? 'Serentak' : 'Individu' }} · {{ labelLevel(s.level) }} · {{ tanggalPendek(s.tanggal) }} · {{ s.jumlah_peserta }} peserta
             </option>
           } @empty {
