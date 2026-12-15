@@ -51,14 +51,11 @@ const mode = (p: { mode: string }): string => (p.mode === 'KELOMPOK' ? 'Serentak
 const tes = (p: PesertaHasil, j: JenisTes): BarisHasil | undefined => p.tes.find((t) => t.jenis_tes === j);
 
 /**
- * Aspek Kraepelin selain Ketahanan (B-14, D-35). Ketahanan sudah ada sebagai kolom lama "Kategori" dan "Skor akhir"
- * Koran (nama dan posisi dipertahankan, keputusan pemilik proyek 14 Des), jadi tidak diulang.
+ * Kolom Skor dan Kategori keempat aspek Kraepelin, lalu Cek kewajaran (D-39). Empat aspek ini menggantikan skor tunggal
+ * lama; tidak ada kolom "Kategori"/"Skor akhir" Koran tersendiri.
  */
-const ASPEK_TAMBAHAN = NAMA_ASPEK.filter((n) => n !== 'Ketahanan');
-
-/** Kolom Skor dan Kategori per aspek tambahan, lalu Cek kewajaran. */
 const kolomAspek = (awalan: string): Kolom[] => [
-  ...ASPEK_TAMBAHAN.flatMap((n): Kolom[] => [{ judul: `${awalan}${n} Skor`, jenis: 'angka' }, { judul: `${awalan}${n} Kategori` }]),
+  ...NAMA_ASPEK.flatMap((n): Kolom[] => [{ judul: `${awalan}${n} Skor`, jenis: 'angka' }, { judul: `${awalan}${n} Kategori` }]),
   { judul: `${awalan}Cek kewajaran` },
 ];
 
@@ -68,7 +65,7 @@ const kolomAspek = (awalan: string): Kolom[] => [
  */
 function nilaiAspek(k: BarisHasil | undefined, ketentuan: KetentuanTes | null): Nilai[] {
   if (!k) return kolomAspek('').map(() => undefined);
-  const aspek = aspekKraepelin(k).filter((a) => a.nama !== 'Ketahanan');
+  const aspek = aspekKraepelin(k);
   const w = kalimatKewajaran(rinciKoran(k), ketentuan);
   return [
     ...aspek.flatMap((a) => {
@@ -79,10 +76,10 @@ function nilaiAspek(k: BarisHasil | undefined, ketentuan: KetentuanTes | null): 
   ];
 }
 
-/** Kategori dan Skor akhir satu tes TIU atau Koran, di-highlight menurut aturan tanda (admin-alat). */
+/** Kategori dan Skor akhir satu tes TIU, di-highlight menurut aturan tanda (admin-alat). */
 function nilaiSkor(t: BarisHasil | undefined, kosong?: string): [Nilai, Nilai] {
   if (!t) return [undefined, undefined];
-  const tanda = t.jenis_tes === 'KORAN' ? aspekKraepelinDitandai(t.skor_akhir) : tiuDitandai(t.skor_akhir);
+  const tanda = tiuDitandai(t.skor_akhir);
   return [sorot(t.kategori ?? kosong, tanda), sorot(t.skor_akhir, tanda)];
 }
 
@@ -112,8 +109,6 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
     { judul: 'TIU 6 Skor akhir', jenis: 'angka' },
     { judul: 'Koran Benar', jenis: 'angka' },
     { judul: 'Koran N', jenis: 'angka' },
-    { judul: 'Koran Kategori' },
-    { judul: 'Koran Skor akhir', jenis: 'angka' },
     ...kolomAspek('Koran '),
     { judul: 'Papikostik Kecocokan' },
     { judul: 'SJT Nilai akhir (%)', jenis: 'persen-2' },
@@ -144,7 +139,6 @@ function lembarRekap(peserta: PesertaHasil[], papi: BahanPapi): Lembar {
       ...nilaiSkor(t6),
       k?.jumlah_benar,
       k?.n_koran,
-      ...nilaiSkor(k),
       ...nilaiAspek(k, papi.ketentuan),
       pp ? teksKeadaanPapi(keadaanPapi(pp, papi.ketentuan)) : undefined,
       sjt?.jenis === 'valid' ? sjt.rinci.nilai_akhir : undefined,
@@ -171,10 +165,9 @@ function lembarTes(jenis: JenisTes, peserta: PesertaHasil[], ketentuan: Ketentua
     { judul: koran ? 'Dikerjakan' : 'Dijawab', jenis: 'angka' },
     { judul: 'Benar', jenis: 'angka' },
     { judul: 'Salah', jenis: 'angka' },
-    ...(koran ? [{ judul: 'N (benar / 22)', jenis: 'angka' as const }] : []),
-    { judul: 'Kategori' },
-    { judul: 'Skor akhir', jenis: 'angka' },
-    ...(koran ? kolomAspek('') : []),
+    ...(koran
+      ? [{ judul: 'N (benar / 22)', jenis: 'angka' as const }, ...kolomAspek('')]
+      : [{ judul: 'Kategori' }, { judul: 'Skor akhir', jenis: 'angka' as const }]),
     { judul: 'Persetujuan', jenis: 'tanggal-jam' },
     { judul: 'Versi persetujuan' },
   ];
@@ -193,9 +186,7 @@ function lembarTes(jenis: JenisTes, peserta: PesertaHasil[], ketentuan: Ketentua
         t.jumlah_dijawab,
         t.jumlah_benar,
         t.jumlah_salah,
-        ...(koran ? [t.n_koran] : []),
-        ...nilaiSkor(t, 'Belum dihitung'),
-        ...(koran ? nilaiAspek(t, ketentuan) : []),
+        ...(koran ? [t.n_koran, ...nilaiAspek(t, ketentuan)] : nilaiSkor(t, 'Belum dihitung')),
         t.persetujuan_pada,
         t.persetujuan_versi,
       ]),
@@ -362,15 +353,15 @@ function lembarKeterangan(peserta: PesertaHasil[], k: KeteranganEkspor): Lembar 
       ],
       [
         'Kraepelin',
-        'Koran Kategori dan Skor akhir = aspek Ketahanan (N). Kualitas, Ketelitian, Kestabilan, dan Cek kewajaran mengikuti ' +
-          'aturan Kraepelin 4 aspek; "Belum dihitung ulang" = tes lama yang belum dihitung dengan aturan ini.',
+        'Dinilai dengan 4 aspek: Ketahanan, Kualitas, Ketelitian, Kestabilan, masing-masing Skor (1-5) dan Kategori. N adalah ' +
+          'angka dasar Ketahanan, bukan nilai tersendiri. "Belum dihitung ulang" = tes lama yang belum dihitung dengan aturan ini.',
       ],
       [
         'Highlight dan Perlu perhatian',
         'Sel merah: aspek Kraepelin Kurang/Kurang Sekali, cek kewajaran tidak lolos, TIU Kurang Sekali, dimensi Papikostik ' +
           'Rendah, kompetensi SJT Rendah. Kolom Perlu perhatian di Rekap sama dengan halaman Hasil (Papikostik tidak termasuk).',
       ],
-      ['Skoring', 'Kategori dan skor akhir mengikuti aturan skoring yang dikonfirmasi HC. Koran: N = benar / 22, dibulatkan.'],
+      ['Skoring', 'Skor dan kategori mengikuti aturan skoring yang dikonfirmasi HC. Koran: N = benar / 22, dibulatkan.'],
       [
         'Papikostik',
         'Satu baris per dimensi. Kecocokan dinilai per dimensi penentu level peserta; tidak ada kesimpulan keseluruhan. ' +

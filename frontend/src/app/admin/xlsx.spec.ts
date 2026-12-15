@@ -106,15 +106,13 @@ describe('isi laporan Excel: Kraepelin 4 aspek, Perlu perhatian, highlight (B-14
     baris(2, { jenis_tes: 'TIU5', kategori: 'Kurang Sekali', skor_akhir: 1, n_koran: null }),
     baris(3, { jenis_tes: 'TIU6', kategori: 'Kurang', skor_akhir: 2, n_koran: null }),
   ]);
-  const AKHIRAN = ['Kualitas Skor', 'Kualitas Kategori', 'Ketelitian Skor', 'Ketelitian Kategori', 'Kestabilan Skor', 'Kestabilan Kategori', 'Cek kewajaran'];
+  const ASPEK = ['Ketahanan Skor', 'Ketahanan Kategori', 'Kualitas Skor', 'Kualitas Kategori', 'Ketelitian Skor', 'Ketelitian Kategori', 'Kestabilan Skor', 'Kestabilan Kategori', 'Cek kewajaran'];
 
-  it('rekap: kolom Koran lama tetap, aspek dan Cek kewajaran sesudahnya, Perlu perhatian sebelum Catatan', () => {
+  it('rekap: Koran Benar dan N, lalu tepat 4 aspek dan Cek kewajaran, tanpa skor tunggal lama (D-39)', () => {
     const [rekap] = lembarLaporan(satu, ket);
     const judul = rekap.kolom.map((k) => k.judul);
-    const i = judul.indexOf('Koran Skor akhir');
-    expect(judul.slice(i - 3, i + 1)).toEqual(['Koran Benar', 'Koran N', 'Koran Kategori', 'Koran Skor akhir']);
-    expect(judul.slice(i + 1, i + 8)).toEqual(AKHIRAN.map((x) => `Koran ${x}`));
-    expect(judul[i + 8]).toBe('Papikostik Kecocokan');
+    expect(judul.filter((x) => x.startsWith('Koran '))).toEqual(['Koran Benar', 'Koran N', ...ASPEK.map((x) => `Koran ${x}`)]);
+    expect(judul[judul.indexOf('Koran Cek kewajaran') + 1]).toBe('Papikostik Kecocokan');
     expect(judul.slice(-2)).toEqual(['Perlu perhatian', 'Catatan']);
   });
 
@@ -122,8 +120,10 @@ describe('isi laporan Excel: Kraepelin 4 aspek, Perlu perhatian, highlight (B-14
     const [rekap] = lembarLaporan(satu, ket);
     const b = rekap.baris[0];
     const v = (judul: string): Nilai => b[rekap.kolom.findIndex((k) => k.judul === judul)];
-    // Ketahanan (kolom lama) skor 2: disorot. Kualitas 4: tidak. Ketelitian 1: disorot. Kestabilan tidak dapat dihitung.
-    expect([isi(v('Koran Kategori')), merah(v('Koran Kategori')), merah(v('Koran Skor akhir'))]).toEqual(['Kurang', true, true]);
+    // Ketahanan skor 2: disorot. Kualitas 4: tidak. Ketelitian 1: disorot. Kestabilan tidak dapat dihitung.
+    expect([isi(v('Koran Ketahanan Skor')), merah(v('Koran Ketahanan Skor')), isi(v('Koran Ketahanan Kategori')), merah(v('Koran Ketahanan Kategori'))]).toEqual([
+      2, true, 'Kurang', true,
+    ]);
     expect([isi(v('Koran Kualitas Skor')), merah(v('Koran Kualitas Skor')), isi(v('Koran Kualitas Kategori'))]).toEqual([4, false, 'Baik']);
     expect([isi(v('Koran Ketelitian Skor')), merah(v('Koran Ketelitian Kategori'))]).toEqual([1, true]);
     expect([isi(v('Koran Kestabilan Skor')), isi(v('Koran Kestabilan Kategori')), merah(v('Koran Kestabilan Kategori'))]).toEqual([
@@ -144,23 +144,34 @@ describe('isi laporan Excel: Kraepelin 4 aspek, Perlu perhatian, highlight (B-14
   it('Koran lama tanpa hasil rinci: "Belum dihitung ulang", tidak dianggap lolos dan tidak disorot', () => {
     const [rekap] = lembarLaporan(kelompokkanPeserta([baris(1, { kategori: 'Baik', skor_akhir: 4, hasil_rinci: null })]), ket);
     const v = (judul: string): Nilai => rekap.baris[0][rekap.kolom.findIndex((k) => k.judul === judul)];
+    expect([v('Koran Ketahanan Skor'), v('Koran Ketahanan Kategori')]).toEqual([4, 'Baik']);
     expect([v('Koran Kualitas Skor'), v('Koran Kualitas Kategori'), v('Koran Cek kewajaran')]).toEqual([null, 'Belum dihitung ulang', 'Belum dihitung ulang']);
     expect(v('Perlu perhatian')).toBe('');
   });
 
   it('peserta tanpa Koran: kolom aspek kosong, panjang baris tetap', () => {
     const [rekap] = lembarLaporan(kelompokkanPeserta([baris(2, { jenis_tes: 'TIU5', kategori: 'Baik', skor_akhir: 4, n_koran: null })]), ket);
-    const i = rekap.kolom.findIndex((k) => k.judul === 'Koran Kualitas Skor');
-    expect(rekap.baris[0].slice(i, i + 7)).toEqual(Array(7).fill(undefined));
+    const i = rekap.kolom.findIndex((k) => k.judul === 'Koran Ketahanan Skor');
+    expect(rekap.baris[0].slice(i, i + 9)).toEqual(Array(9).fill(undefined));
     expect(rekap.baris[0].length).toBe(rekap.kolom.length);
   });
 
-  it('lembar Koran: aspek sesudah Skor akhir, sebelum Persetujuan; lembar TIU tanpa kolom aspek', () => {
+  it('Koran belum dihitung: Ketahanan tertulis "Belum dihitung", bukan 0 atau sel kosong', () => {
+    const l = lembarLaporan(kelompokkanPeserta([baris(1, { kategori: null, skor_akhir: null, n_koran: null, hasil_rinci: null })]), ket);
+    for (const [lembar, awalan] of [[l[0], 'Koran '], [l[1], '']] as const) {
+      const v = (judul: string): Nilai => lembar.baris[0][lembar.kolom.findIndex((k) => k.judul === `${awalan}${judul}`)];
+      expect([v('Ketahanan Skor'), v('Ketahanan Kategori')]).toEqual([null, 'Belum dihitung']);
+    }
+  });
+
+  it('lembar Koran: N, 4 aspek, Cek kewajaran, lalu Persetujuan; lembar TIU tanpa kolom aspek', () => {
     const l = lembarLaporan(satu, ket);
     const koran = l.find((x) => x.nama === 'Tes Koran - Kraepelin')!;
     const judul = koran.kolom.map((k) => k.judul);
-    const i = judul.indexOf('Skor akhir');
-    expect(judul.slice(i - 1, i + 9)).toEqual(['Kategori', 'Skor akhir', ...AKHIRAN, 'Persetujuan']);
+    const i = judul.indexOf('Ketahanan Skor');
+    expect(judul.slice(i - 1, i + 10)).toEqual(['N (benar / 22)', ...ASPEK, 'Persetujuan']);
+    expect(judul).not.toContain('Skor akhir');
+    expect(judul).not.toContain('Kategori');
     expect(koran.baris[0].length).toBe(judul.length);
     expect(merah(koran.baris[0][i])).toBe(true);
     const tiu6 = l.find((x) => x.nama === 'TIU 6')!;
