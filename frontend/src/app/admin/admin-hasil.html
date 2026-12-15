@@ -477,7 +477,7 @@
     <app-review-peserta [peserta]="p" [intervalDetik]="intervalDetik()" [ketentuan]="ketentuan()" [namaDimensi]="namaDimensi()" [catatan]="catatanUntuk(p)"
                         [belumDisimpan]="belumDisimpan(p)" [menyimpan]="menyimpanCatatan()" [galatSimpan]="galatCatatan()"
                         (ubahCatatan)="ubahCatatan(p, $event)" (simpanCatatan)="simpanCatatan(p)"
-                        (cetak)="bukaPratinjau(p)" (detail)="bukaDetail(p)" (kembali)="tutupReview()" />
+                        (cetak)="bukaPratinjau(p)" (ekspor)="eksporPeserta(p)" (detail)="bukaDetail(p)" (kembali)="tutupReview()" />
   }
 </div>
 

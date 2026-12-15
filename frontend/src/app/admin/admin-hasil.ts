@@ -506,22 +506,29 @@ export class AdminHasil implements OnInit {
   }
 
   /** Excel .xlsx sesuai filter aktif: rekap per peserta, detail per jenis tes, dan keterangan ekspor. */
-  protected async eksporExcel(): Promise<void> {
-    const peserta = this.peserta();
+  protected eksporExcel(): Promise<void> {
+    const sesi = this.daftarSesi().find((s) => String(s.id) === this.sesi());
+    return this.unduhExcel(this.peserta(), { sesi: sesi ? `${sesi.nama_sesi} (${sesi.tanggal})` : '', cari: this.cari() });
+  }
+
+  /** Tombol Ekspor Excel di Review: satu peserta yang sedang dibuka; lembar Keterangan mencatat nama dan sesinya. */
+  protected eksporPeserta(p: PesertaHasil): Promise<void> {
+    return this.unduhExcel([p], { sesi: p.nama_sesi, cari: p.nama });
+  }
+
+  private async unduhExcel(peserta: PesertaHasil[], saring: { sesi: string; cari: string }): Promise<void> {
     await this.denganNorma(peserta, () => {
       const sekarang = new Date();
       const dua = (n: number): string => String(n).padStart(2, '0');
       const tgl = `${sekarang.getFullYear()}-${dua(sekarang.getMonth() + 1)}-${dua(sekarang.getDate())}`;
       const waktu = `${tgl} ${dua(sekarang.getHours())}:${dua(sekarang.getMinutes())}:${dua(sekarang.getSeconds())}`;
-      const sesi = this.daftarSesi().find((s) => String(s.id) === this.sesi());
       const lembar = lembarLaporan(
         peserta,
         {
           waktu,
           jenis: this.jenis(),
-          sesi: sesi ? `${sesi.nama_sesi} (${sesi.tanggal})` : '',
           tanggal: this.tanggal(),
-          cari: this.cari(),
+          ...saring,
         },
         { norma: this.normaPapi(), normaSjt: this.normaSjt(), ketentuan: this.ketentuan() },
       );

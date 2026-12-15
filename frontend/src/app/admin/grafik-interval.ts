@@ -15,7 +15,7 @@ export const WARNA_GRAFIK = { dikerjakan: '#003C71', benar: '#3E8A63', salah: '#
     @let w = warna;
     @let s = skala();
     @if (gaya() === 'cetak') {
-      <!-- Cetak PDF (prototipe v54 HcCetakOperator): garis tanpa titik, label sumbu tiap 3 interval, legenda di bawah. -->
+      <!-- Review dan Cetak PDF (prototipe v54 HcLaporan, HcCetakOperator): garis tanpa titik, label sumbu tiap 3 interval, legenda di bawah. -->
       <svg viewBox="0 0 760 260" class="grafik grafik-cetak" role="img"
            [attr.aria-label]="'Grafik jumlah dikerjakan, benar, dan salah per ' + detik() + ' detik'">
         @for (g of s.gridY; track g.label) {
@@ -95,7 +95,7 @@ export class GrafikInterval {
   readonly detik = input.required<number>();
   /** false di Laporan Peserta: grafik saja. */
   readonly denganTabel = input(true);
-  /** 'cetak' = gaya Cetak PDF prototipe v54 (B-13): tanpa titik, legenda di bawah, warna prototipe. */
+  /** 'cetak' = gaya prototipe v54 untuk Review dan Cetak PDF: tanpa titik, label tiap 3 interval, legenda di bawah. */
   readonly gaya = input<'layar' | 'cetak'>('layar');
   // Cetak: garis atas grafik di y=40 seperti prototipe (layar y=16).
   protected readonly skala = computed(() =>

@@ -412,10 +412,9 @@ describe('SJT: Review peserta', () => {
     fixture.detectChanges();
   }
 
-  it('hasil valid: Hasil per tes, nilai akhir, keputusan akhir, tabel kompetensi tanpa warna (prototipe v54)', () => {
+  it('hasil valid: tanpa Hasil per tes, nilai akhir, keputusan akhir, tabel kompetensi tanpa warna (prototipe v54)', () => {
     buka(VALID);
-    const hasil = [...akar().querySelectorAll('.tabel-review')[0].querySelectorAll('tbody td')].map(teks);
-    expect(hasil).toEqual(['SJT', '—', '—', '7', '8 soal · 900 dtk', '73,61% · Keputusan Tengah']);
+    expect(teks(akar())).not.toContain('Hasil per tes');
     const analisa = akar().querySelector('.analisa-sjt')!;
     expect(teks(analisa.querySelector('h2'))).toBe('Analisa Situational Judgement Test (SJT)');
     expect(teks(analisa)).toContain('SJT Supervisor · 7 dari 8 soal dijawab');

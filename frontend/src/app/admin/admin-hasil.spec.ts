@@ -38,13 +38,13 @@ const HASIL: BarisHasil[] = [
 describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
   let fixture: ComponentFixture<AdminHasil>;
 
-  async function buka(): Promise<void> {
+  async function buka(hasil: BarisHasil[] = HASIL): Promise<void> {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AdminHasil);
     fixture.detectChanges();
     http.expectOne('/api/admin/sesi').flush({ sesi: [] });
-    (await vi.waitFor(() => http.expectOne('/api/admin/hasil'))).flush({ hasil: HASIL, interval_detik: 26, terpotong: false });
+    (await vi.waitFor(() => http.expectOne('/api/admin/hasil'))).flush({ hasil, interval_detik: 26, terpotong: false });
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(barisHasil().length).toBe(3);
@@ -145,6 +145,29 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     await segarkan();
     expect(barisHasil().map((b) => teks(b.querySelector('strong')))).toEqual(['Peserta Satu', 'Peserta Dua']);
     expect(akar().querySelectorAll('.pill-tampilan .pill')[1].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('Ekspor Excel di Review Foreman ke atas hanya berisi peserta yang dibuka', async () => {
+    await buka(HASIL.map((b) => (b.ujian_id === 1 ? { ...b, level: 'FOREMAN' } : b)).filter((b) => b.ujian_id !== 2));
+    const berkas: Blob[] = [];
+    const asli = { buat: URL.createObjectURL, cabut: URL.revokeObjectURL };
+    URL.createObjectURL = (b: Blob | MediaSource) => (berkas.push(b as Blob), 'blob:uji');
+    URL.revokeObjectURL = () => undefined;
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    try {
+      barisHasil()[0].querySelector<HTMLButtonElement>('.tombol-aksi-utama')!.click();
+      await segarkan();
+      [...akar().querySelectorAll<HTMLButtonElement>('.kepala-review button')].find((b) => teks(b) === 'Ekspor Excel')!.click();
+      await vi.waitFor(() => expect(berkas.length).toBe(1));
+      const isi = new TextDecoder().decode(await berkas[0].arrayBuffer());
+      expect(isi).toContain('Peserta Satu');
+      expect(isi).not.toContain('Peserta Dua');
+      expect(isi).not.toContain('Peserta Tiga');
+    } finally {
+      klik.mockRestore();
+      URL.createObjectURL = asli.buat;
+      URL.revokeObjectURL = asli.cabut;
+    }
   });
 
   it('B-13: ikon Cetak dan tombol Review membuka Pratinjau cetak PDF; Unduh PDF mencetak; Kembali ke laporan pulang ke asal', async () => {

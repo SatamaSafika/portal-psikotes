@@ -110,7 +110,28 @@ describe('Review peserta (B-12)', () => {
     const garis = [...akar().querySelectorAll('svg.grafik polyline')].map((g) => g.getAttribute('stroke'));
     expect(garis).toEqual(['#003C71', '#3E8A63', '#B4493F']);
     expect(Object.values(WARNA_GRAFIK)).toEqual(garis);
-    expect([...akar().querySelectorAll('.legenda-grafik li')].map(teks)).toEqual(['Dikerjakan', 'Benar', 'Salah']);
+    expect([...akar().querySelectorAll('.legenda-cetak li')].map((l) => teks(l).replace('━', '').trim())).toEqual(['Dikerjakan', 'Benar', 'Salah']);
+  });
+
+  it('Foreman ke atas: tanpa Hasil per tes, info di atas, grafik di kartu Kinerja, tombol Ekspor Excel, catatan waktu habis', () => {
+    const iv = Array.from({ length: 22 }, () => ({ dikerjakan: 12, benar: 11, salah: 1 }));
+    buka(kelompokkanPeserta([baris(1, { level: 'FOREMAN', status: 'WAKTU_HABIS', ringkasan_interval: iv })])[0]);
+    expect([...akar().querySelectorAll('h2')].map(teks)).toEqual(['Analisa Tes Kinerja', 'Catatan HC / area pengembangan']);
+    expect(akar().querySelector('.identitas-review')!.nextElementSibling!.classList).toContain('kotak-info');
+    expect(akar().querySelectorAll('.kotak-info').length).toBe(1);
+    const kinerja = akar().querySelector('.analisa-kinerja')!;
+    expect(kinerja.querySelector('svg.grafik')).not.toBeNull();
+    expect(teks(kinerja)).toContain('Terkirim otomatis karena waktu habis.');
+    expect(teks(kinerja.querySelector('app-catatan'))).toContain('Benar 240, salah 12, dikerjakan 252.');
+    const dipancar: string[] = [];
+    fixture.componentInstance.ekspor.subscribe(() => dipancar.push('ekspor'));
+    [...akar().querySelectorAll<HTMLButtonElement>('.kepala-review button')].find((b) => teks(b) === 'Ekspor Excel')!.click();
+    expect(dipancar).toEqual(['ekspor']);
+  });
+
+  it('level lain yang punya TIU tetap mendapat Hasil per tes: skornya tidak boleh hilang', () => {
+    buka(kelompokkanPeserta([baris(2, { level: 'FOREMAN', jenis_tes: 'TIU5', kategori: 'Baik', skor_akhir: 4, hasil_rinci: null })])[0]);
+    expect(barisTabel(0)[0]).toContain('4 Baik');
   });
 
   it('peserta tanpa Koran: tidak ada Analisa Tes Kinerja; tombol memancarkan aksi', () => {

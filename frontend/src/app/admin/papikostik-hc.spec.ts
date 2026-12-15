@@ -209,18 +209,20 @@ describe('Papikostik: Review peserta', () => {
     fixture.detectChanges();
   }
 
-  it('hasil valid: baris Hasil per tes, kecocokan bernama, tabel 20 dimensi bernama dengan legenda, tanpa warna', () => {
+  it('hasil valid: tanpa Hasil per tes, kecocokan bernama di kartu sendiri, tabel 20 dimensi bernama dengan legenda, tanpa warna', () => {
     buka(VALID);
-    const hasil = [...akar().querySelectorAll('.tabel-review')[0].querySelectorAll('tbody td')].map(teks);
-    expect(hasil).toEqual(['Papikostik', '—', '—', '90', '90 nomor · anjuran 900 dtk', 'A Sesuai · B Belum sesuai']);
+    expect(teks(akar())).not.toContain('Hasil per tes');
     const analisa = akar().querySelector('.analisa-gaya-kerja')!;
     expect(teks(analisa)).toContain('durasi 16:40 (anjuran 15:00) · kelebihan 1:40');
-    expect(teks(analisa)).toContain('Kecocokan gaya kerja dengan jabatan Foreman');
+    const cocok = akar().querySelector('.analisa-kecocokan')!;
+    expect(teks(cocok)).toContain('Hanya dimensi penentu level yang diseleksi: Foreman');
+    expect(teks(cocok.querySelector('app-catatan'))).toContain('Dimensi A (A): skor 6, ketentuan skor ≥ 5.');
     const sel = (tr: Element): string[] => [...tr.querySelectorAll('td')].map(teks);
-    const [tabelCocok, tabelDimensi] = [...analisa.querySelectorAll('table')];
+    const tabelCocok = cocok.querySelector('table')!;
+    const tabelDimensi = analisa.querySelector('table')!;
     expect([...tabelCocok.querySelectorAll('tbody tr')].map(sel)).toEqual([
-      ['Dimensi A (A)', '6', '67%', 'skor ≥ 5', 'Sesuai'],
-      ['Dimensi B (B)', '4', '44%', 'skor ≥ 5', 'Belum sesuai'],
+      ['Dimensi A (A)', '67%', 'Sesuai'],
+      ['Dimensi B (B)', '44%', 'Belum sesuai'],
     ]);
     expect(tabelDimensi.classList).toContain('tabel-dimensi-papi');
     const dimensi = [...tabelDimensi.querySelectorAll('tbody tr')];
@@ -229,7 +231,7 @@ describe('Papikostik: Review peserta', () => {
     // Tanpa nama dari server: kode saja.
     expect(sel(dimensi[19])).toEqual(['T', '1', 'Rendah']);
     // Legenda rentang dari ketentuan server, tertinggi dulu.
-    expect(teks(analisa)).toContain('Urutan dimensi mengikuti instrumen · skor maksimal 9 · Tinggi 6-9 · Sedang 4-5 · Rendah 0-3');
+    expect(teks(analisa)).toContain('Urutan dimensi mengikuti instrumen · skor maksimal 9 Tinggi 6-9 Sedang 4-5 Rendah 0-3');
     // Rendah tidak diwarnai di layar (hanya di PDF); Ekstrem hanya di Excel.
     expect(tabelDimensi.querySelector('[data-nada], .flag')).toBeNull();
     expect(teks(tabelDimensi)).not.toContain('Ekstrem');

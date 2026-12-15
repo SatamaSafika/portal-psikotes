@@ -38,7 +38,8 @@ app-laporan-peserta {
 }
 
 // Kotak info biru prototipe (uinote): garis kiri Steel Blue.
-.pratinjau-cetak .kotak-info {
+.pratinjau-cetak .kotak-info,
+.review .kotak-info {
   display: flex;
   align-items: flex-start;
   gap: 10px;
