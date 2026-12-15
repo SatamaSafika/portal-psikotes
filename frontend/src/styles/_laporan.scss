@@ -28,6 +28,7 @@ app-laporan-peserta {
 
 // B-2: kertas pratinjau selalu 794 px (A4), digulir di dalam wadah ini. Area cetak tidak memakai wadah ini.
 .gulir-kertas {
+  position: relative; // teks .sr-only (absolute) di dalam tabel ikut terpotong wadah, tidak melebarkan halaman
   overflow-x: auto;
   padding-bottom: 32px; // ruang bayangan kertas
 
