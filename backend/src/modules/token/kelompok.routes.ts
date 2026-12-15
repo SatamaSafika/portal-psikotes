@@ -1,10 +1,11 @@
 // Rute admin sesi serentak (token kelompok). Semua wajib sesi admin.
-// Respons berisi token mentah hanya dari POST (buat sesi, token baru), tidak pernah dari GET.
+// Token mentah ada di respons buat sesi, token baru, dan kirim ulang email; GET di berkas ini tidak memuat token.
 import { Router, type Request, type Response } from 'express';
 import type { KonfigurasiAplikasi } from '../../config/env.js';
 import { adminAktif, wajibAdmin } from '../admin/wajib-admin.js';
 import * as repo from './kelompok.repo.js';
 import { buatSesiKelompok, tokenBaruKelompok } from './kelompok.service.js';
+import { emailKelompokTersimpan } from './kirim-ulang.js';
 import { GalatPermintaan } from './sesi.service.js';
 import { KUOTA_MAKS, validasiNama, validasiSesiKelompok } from './sesi.validasi.js';
 import { validasiTemplate, type Template } from './undangan.js';
@@ -86,6 +87,20 @@ export function ruteKelompokAdmin(konfig: KonfigurasiAplikasi): Router {
       return;
     }
     res.status(204).end();
+  });
+
+  // Kirim ulang email token kelompok dengan token yang sama, tanpa mengubah data.
+  rute.post('/sesi/:id/email-kelompok', wajibAdmin, async (req, res) => {
+    const id = idDari(req);
+    if (id === null) {
+      res.status(404).json({ pesan: 'Sesi tidak ditemukan' });
+      return;
+    }
+    try {
+      res.json({ email: await emailKelompokTersimpan(id, konfig) });
+    } catch (e) {
+      tanganiGalat(res, e);
+    }
   });
 
   rute.post('/sesi/:id/email-kelompok-dikirim', wajibAdmin, async (req, res) => {

@@ -13,7 +13,7 @@ import { isiEmailKelompok, templateBawaan, type Template, type Undangan } from '
 
 export interface TokenKelompokBaru extends JadwalTes {
   kelompok_id: number;
-  /** Token mentah, hanya tampil sekali. */
+  /** Token mentah. */
   token: string;
 }
 

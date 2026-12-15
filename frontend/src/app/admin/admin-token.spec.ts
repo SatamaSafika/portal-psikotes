@@ -155,10 +155,28 @@ describe('Token tersamar, undangan, dan aksi kelompok (prototipe v54)', () => {
 
   async function jawabDetail(d: DetailSesi): Promise<void> {
     await vi.waitFor(() => http.expectOne(`/api/admin/sesi/${d.id}`).flush(d));
+    const rute = d.mode === 'KELOMPOK' ? 'email-kelompok' : 'undangan';
+    const r = await vi.waitFor(() => http.expectOne(`/api/admin/sesi/${d.id}/${rute}`));
+    if (galatEmail) r.flush({ pesan: galatEmail }, { status: 409, statusText: 'Conflict' });
+    else r.flush(d.mode === 'KELOMPOK' ? { email: EMAIL_K } : { undangan: UNDANGAN });
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(akar().querySelectorAll('.tombol-mata').length).toBe(2);
+      expect(akar().querySelectorAll('table .tombol-mata').length).toBe(2);
+      expect(teks(akar().querySelector('.kolom-pratinjau'))).toContain(galatEmail || 'Subjek: Siap');
     });
+  }
+
+  const email = (kepada: string, token: string) => ({ email: kepada, nama: null, subjek: 'Siap', isi: `Token: ${token}`, mailto: `mailto:${kepada}?body=${token}`, mailtoTerlaluPanjang: false, token: [{ token }] });
+  const UNDANGAN = email('peserta1@contoh.test', 'EF5G-H67J');
+  const EMAIL_K = email('panitia@contoh.test', '7KQ4M-X9RTC');
+  let galatEmail = '';
+  const pratinjau = (): string => teks(akar().querySelector('.isi-email'));
+  const tombol = (label: string): HTMLButtonElement =>
+    [...akar().querySelectorAll<HTMLButtonElement>('button')].find((b) => teks(b) === label || b.getAttribute('aria-label') === label)!;
+  function tangkapEmail(): string[] {
+    const dibuka: string[] = [];
+    (fixture.componentInstance as unknown as { bukaEmail: (m: string) => void }).bukaEmail = (m) => dibuka.push(m);
+    return dibuka;
   }
 
   async function pindah(d: DetailSesi): Promise<void> {
@@ -169,9 +187,13 @@ describe('Token tersamar, undangan, dan aksi kelompok (prototipe v54)', () => {
   }
 
   const nilai = (): string[] => [...akar().querySelectorAll('.nilai-token')].map(teks);
-  const mata = (): HTMLButtonElement[] => [...akar().querySelectorAll<HTMLButtonElement>('.tombol-mata')];
+  const mata = (): HTMLButtonElement[] => [...akar().querySelectorAll<HTMLButtonElement>('table .tombol-mata')];
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    galatEmail = '';
+    vi.restoreAllMocks();
+    http.verify();
+  });
 
   it('token tersamar sejak awal; ikon mata hanya membuka barisnya sendiri dan bisa menutup lagi', async () => {
     await buka();
@@ -212,5 +234,68 @@ describe('Token tersamar, undangan, dan aksi kelompok (prototipe v54)', () => {
       ['Lihat peserta: Tes Koran', 'Tambah kuota: Tes Koran', 'Token baru: Tes Koran', 'Batalkan token: Tes Koran'],
       ['Lihat peserta: TIU 5'],
     ]);
+  });
+
+  it('pratinjau berisi email sungguhan dengan token tersamar; ikon mata membukanya', async () => {
+    await buka();
+    expect(pratinjau()).toBe('Token: ••••-••••');
+    tombol('Tampilkan token di pratinjau').click();
+    fixture.detectChanges();
+    expect(pratinjau()).toBe('Token: EF5G-H67J');
+  });
+
+  it('Kirim undangan memakai token yang sama: tanpa konfirmasi, tanpa membuat token baru, lalu ditandai', async () => {
+    await buka();
+    const dibuka = tangkapEmail();
+    const tanya = vi.spyOn(window, 'confirm');
+    tombol('Kirim undangan').click();
+    const r = http.expectOne('/api/admin/sesi/1/undangan');
+    expect(r.request.body).toEqual({ email: 'peserta1@contoh.test' });
+    r.flush({ undangan: UNDANGAN });
+    await vi.waitFor(() => http.expectOne('/api/admin/sesi/1/undangan-dikirim').flush(null));
+    expect(dibuka).toEqual(['mailto:peserta1@contoh.test?body=EF5G-H67J']);
+    expect(tanya).not.toHaveBeenCalled();
+    http.expectNone('/api/admin/sesi/1/token-baru');
+    await jawabDetail(INDIVIDU);
+  });
+
+  it('kirim ditolak server: alasannya tampil, email tidak dibuka, tidak ditandai, tombol aktif lagi', async () => {
+    await buka();
+    const dibuka = tangkapEmail();
+    tombol('Kirim undangan').click();
+    fixture.detectChanges();
+    expect(tombol('Kirim undangan').disabled).toBe(true);
+    http.expectOne('/api/admin/sesi/1/undangan').flush({ pesan: 'Ditolak: lewat jadwal' }, { status: 409, statusText: 'Conflict' });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(teks(akar())).toContain('Ditolak: lewat jadwal');
+      expect(tombol('Kirim undangan').disabled).toBe(false);
+    });
+    expect(dibuka).toEqual([]);
+  });
+
+  it('Token baru hanya setelah konfirmasi', async () => {
+    await buka();
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    tombol('Token baru: Peserta contoh 1').click();
+    await fixture.whenStable();
+    http.expectNone('/api/admin/sesi/1/token-baru');
+  });
+
+  it('email token kelompok bisa dikirim ulang setelah halaman dimuat ulang, dengan token yang sama', async () => {
+    await buka();
+    await pindah(SERENTAK);
+    const dibuka = tangkapEmail();
+    tombol('Kirim email token ke penerima').click();
+    http.expectOne('/api/admin/sesi/2/email-kelompok').flush({ email: EMAIL_K });
+    await vi.waitFor(() => http.expectOne('/api/admin/sesi/2/email-kelompok-dikirim').flush(null));
+    expect(dibuka).toEqual(['mailto:panitia@contoh.test?body=7KQ4M-X9RTC']);
+    await jawabDetail(SERENTAK);
+  });
+
+  it('pratinjau gagal disusun: alasannya tampil di kartu pratinjau', async () => {
+    galatEmail = 'Token TIU 5 tersimpan tetapi tidak dapat dibuka di server ini.';
+    await buka();
+    expect(teks(akar().querySelector('.kolom-pratinjau .kotak-galat'))).toContain(galatEmail);
   });
 });

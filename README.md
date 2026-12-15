@@ -93,7 +93,7 @@ Perubahan aturan skoring dapat diterapkan ulang ke hasil lama dengan `npm run ha
 ## Keamanan dan data
 
 - Kunci jawaban, penilaian, dan perhitungan waktu hanya ada di server. Kunci tidak pernah dikirim ke browser.
-- Token disimpan sebagai hash. Token mentah hanya tampil sekali saat dibuat.
+- Token diverifikasi lewat hash. Salinannya disimpan terenkripsi (AES-256-GCM, kunci `TOKEN_KUNCI` di `.env`) supaya admin dapat melihatnya dan mengirim ulang undangan dengan token yang sama.
 - Tidak ada pendaftaran mandiri admin. Login admin dibatasi percobaannya dan dikunci sementara setelah gagal berulang.
 - Masa simpan data: jawaban mentah 3 bulan, seluruh data peserta 4 bulan setelah tanggal tes.
 - Berkas rahasia (`backend/.env`, `backend/bank/`, `materi_rahasia/`) diabaikan git dan dipindahkan secara manual.

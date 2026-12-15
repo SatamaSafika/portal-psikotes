@@ -146,6 +146,11 @@ export interface EmailKelompok {
   mailtoTerlaluPanjang: boolean;
 }
 
+/** Email yang disusun dari token tersimpan, beserta token di dalamnya supaya pratinjau bisa menyamarkannya. */
+export interface EmailTersimpan extends EmailKelompok {
+  token: { token: string }[];
+}
+
 export interface PesertaKelompok {
   ujian_id: number;
   nama: string;

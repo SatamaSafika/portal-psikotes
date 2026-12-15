@@ -289,6 +289,23 @@ export async function ujianBelumDipakai(sesiId: number, email: string): Promise<
   return hasil.recordset;
 }
 
+/** Token satu peserta yang masih bisa dikirim: belum dipakai dan jadwalnya belum tutup menurut jam server database. */
+export async function ujianBisaDikirim(
+  sesiId: number,
+  email: string,
+): Promise<(JadwalTes & { ujian_id: number; nama: string | null; token_sandi: string | null })[]> {
+  const pool = await ambilPool();
+  const hasil = await pool
+    .request()
+    .input('sesiId', sql.Int, sesiId)
+    .input('email', sql.NVarChar(150), email)
+    .query<JadwalTes & { ujian_id: number; nama: string | null; token_sandi: string | null }>(
+      `SELECT Id AS ujian_id, Nama AS nama, TokenSandi AS token_sandi, ${KOLOM_JADWAL} FROM dbo.HCIS_Psikotes_Ujian
+        WHERE SesiId = @sesiId AND Email = @email AND Status = 'BELUM_DIPAKAI' AND SYSDATETIME() < BerlakuSampai`,
+    );
+  return hasil.recordset;
+}
+
 class StatusBerubah extends Error {}
 
 /**

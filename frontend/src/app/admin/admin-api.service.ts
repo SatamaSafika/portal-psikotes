@@ -7,6 +7,7 @@ import type {
   CatatanHc,
   DetailSesi,
   EmailKelompok,
+  EmailTersimpan,
   JadwalBaru,
   JawabanNomor,
   KetentuanTes,
@@ -75,6 +76,10 @@ export class ApiAdmin {
   tokenBaru(sesiId: number, email: string): Promise<{ undangan: Undangan }> {
     return this.post(`/sesi/${sesiId}/token-baru`, { email });
   }
+  /** Undangan dengan token yang sama; tidak mengubah data. 409 beserta alasannya bila tidak ada token yang bisa dikirim. */
+  undanganTersimpan(sesiId: number, email: string): Promise<{ undangan: Undangan }> {
+    return this.post(`/sesi/${sesiId}/undangan`, { email });
+  }
   tandaiDikirim(sesiId: number, email: string): Promise<void> {
     return this.post(`/sesi/${sesiId}/undangan-dikirim`, { email });
   }
@@ -104,6 +109,10 @@ export class ApiAdmin {
   }
   cabutKelompok(kelompokId: number): Promise<void> {
     return this.post(`/kelompok/${kelompokId}/cabut`, {});
+  }
+  /** Email token kelompok dengan token yang sama; tidak mengubah data. */
+  emailKelompokTersimpan(sesiId: number): Promise<{ email: EmailTersimpan }> {
+    return this.post(`/sesi/${sesiId}/email-kelompok`, {});
   }
   tandaiEmailKelompok(sesiId: number): Promise<void> {
     return this.post(`/sesi/${sesiId}/email-kelompok-dikirim`, {});

@@ -1401,6 +1401,13 @@ app-admin-overview {
   }
 }
 
+// Kirim undangan dan ikon Token baru sebaris.
+.aksi-undangan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 // Aksi token kelompok: ikon (prototipe v54), nama aksi di tooltip dan aria-label.
 .aksi-ikon {
   display: flex;
@@ -1644,6 +1651,18 @@ details.templat {
   border-bottom: 1px solid var(--garis-halus);
   font-size: 0.9rem;
   overflow-wrap: anywhere;
+  position: relative;
+
+  // Ikon mata: menampilkan token di pratinjau.
+  .tombol-mata {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+  }
+
+  > div {
+    padding-right: 36px;
+  }
 }
 
 .isi-email {

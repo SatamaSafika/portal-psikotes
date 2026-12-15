@@ -20,6 +20,7 @@ import {
   LABEL_STATUS,
   LABEL_STATUS_KELOMPOK,
   type DetailSesi,
+  type EmailTersimpan,
   type KelompokAdmin,
   type KodeTes,
   type LevelAdmin,
@@ -30,7 +31,6 @@ import {
   type Template,
   type Undangan,
 } from './admin-model';
-import { AdminSesi } from './admin-sesi.service';
 
 interface IsianJadwal {
   aktif: boolean;
@@ -88,8 +88,8 @@ const galatDari = (galat: unknown): string[] => {
  * - Individu: token per peserta per tes, undangan per peserta lewat Outlook (mailto).
  * - Serentak: satu token per tes dengan kuota, email token ke satu penerima (PIC); peserta masuk dengan nama saja.
  * Token di tabel tersamar dan ditampilkan per baris lewat ikon mata (keputusan pemilik proyek 15 Desember 2026); tetap bisa
- * dilihat kapan saja untuk audit trail. Isi email hanya ada sesaat setelah dibuat; setelah halaman dimuat ulang, kirim
- * ulang = buat token baru.
+ * dilihat kapan saja untuk audit trail. Email dan pratinjaunya selalu disusun server dari token tersimpan, jadi kirim ulang
+ * memakai token yang SAMA. Token baru hanya dibuat bila HC memintanya (token bocor, hilang, atau token lama yang tidak tersimpan).
  */
 @Component({
   selector: 'app-admin-token',
@@ -98,7 +98,6 @@ const galatDari = (galat: unknown): string[] => {
 })
 export class AdminToken implements OnInit {
   private readonly api = inject(ApiAdmin);
-  private readonly sesiAdmin = inject(AdminSesi);
 
   protected readonly label = LABEL_TABEL;
   protected readonly labelKode = LABEL_KODE_TES;
@@ -150,7 +149,14 @@ export class AdminToken implements OnInit {
   protected readonly sesiId = signal<number | null>(null);
   protected readonly detail = signal<DetailSesi | null>(null);
   protected readonly galat = signal('');
-  protected readonly pratinjauEmail = signal<string | null>(null);
+  /** Peserta yang undangannya dipratinjau; null = peserta pertama yang bisa dikirimi. */
+  private readonly pratinjauEmail = signal<string | null>(null);
+  /** Email dari server untuk sesi terpilih (undangan satu peserta atau email kelompok). */
+  protected readonly email = signal<EmailTersimpan | null>(null);
+  /** Pratinjau gagal disusun: ditampilkan di kartunya, bukan diganti templat seolah-olah baik-baik saja. */
+  protected readonly galatPratinjau = signal('');
+  /** Sedang meminta email ke server; tombol kirim dinonaktifkan supaya klik ganda tidak membuka dua email. */
+  protected readonly mengirim = signal(false);
 
   /** Baris yang tokennya sedang ditampilkan: "u<ujian_id>" atau "k<kelompok_id>". Kosong lagi saat sesi diganti. */
   protected readonly tokenTampil = signal<ReadonlySet<string>>(new Set());
@@ -161,20 +167,9 @@ export class AdminToken implements OnInit {
   protected readonly ubahNamaId = signal<number | null>(null);
   protected readonly namaBaru = signal('');
 
-  private readonly undanganMemori = computed(() => {
-    const id = this.sesiId();
-    return id === null ? new Map<string, Undangan>() : this.sesiAdmin.undanganSesi(id);
-  });
-
-  protected readonly memoriKelompok = computed(() => {
-    const id = this.sesiId();
-    return id === null ? { token: new Map<number, string>(), email: null } : this.sesiAdmin.kelompokSesi(id);
-  });
-
   protected readonly barisUndangan = computed<BarisUndangan[]>(() => {
     const d = this.detail();
     if (!d) return [];
-    const memori = this.undanganMemori();
     const per = new Map<string, BarisUndangan>();
     for (const u of d.ujian) {
       if (!u.email) continue;
@@ -183,11 +178,13 @@ export class AdminToken implements OnInit {
         nama: u.nama,
         tes: [],
         dikirimPada: null,
-        siapKirim: memori.has(u.email),
+        siapKirim: false,
         adaBelumDipakai: false,
       };
       if (u.undangan_dikirim_pada && (!b.dikirimPada || u.undangan_dikirim_pada > b.dikirimPada)) b.dikirimPada = u.undangan_dikirim_pada;
       if (u.status === 'BELUM_DIPAKAI') {
+        // Siap kirim hanya bila semua token aktifnya tersimpan; satu saja tidak, emailnya tidak lengkap.
+        b.siapKirim = u.token !== null && (b.siapKirim || !b.adaBelumDipakai);
         b.adaBelumDipakai = true;
         b.tes.push(u.jenis_tes);
       }
@@ -199,18 +196,21 @@ export class AdminToken implements OnInit {
   /** Undangan berikutnya yang siap dikirim dan belum dibuka. */
   protected readonly belumTerkirim = computed(() => this.barisUndangan().filter((b) => b.siapKirim && !b.dikirimPada));
 
-  protected readonly pratinjau = computed<{ kepada: string; subjek: string; isi: string } | null>(() => {
+  /** Sesi serentak: ada token yang masih berlaku untuk dikirim. */
+  protected readonly kelompokBisaDikirim = computed(() => (this.detail()?.kelompok ?? []).some((k) => k.status !== 'DICABUT' && k.status !== 'SELESAI'));
+
+  /** Isi pratinjau. Token disamarkan seperti di tabel sampai ikon mata ditekan; email yang dikirim tetap berisi token asli. */
+  protected readonly pratinjau = computed<{ kepada: string; subjek: string; isi: string; templat: boolean } | null>(() => {
     const d = this.detail();
-    if (d?.mode === 'KELOMPOK') {
-      const e = this.memoriKelompok().email;
-      if (e) return { kepada: e.email, subjek: e.subjek, isi: e.isi };
-      return { kepada: d.email_penerima ?? '[email penerima]', subjek: d.template_subjek, isi: d.template_isi };
+    if (!d) return null;
+    const e = this.email();
+    if (!e) {
+      const kepada = d.mode === 'KELOMPOK' ? (d.email_penerima ?? '[email penerima]') : '[email peserta]';
+      return { kepada, subjek: d.template_subjek, isi: d.template_isi, templat: true };
     }
-    const memori = this.undanganMemori();
-    const pilih = this.pratinjauEmail();
-    const u = (pilih && memori.get(pilih)) || memori.values().next().value;
-    if (u) return { kepada: u.email, subjek: u.subjek, isi: u.isi };
-    return d ? { kepada: '[email peserta]', subjek: d.template_subjek, isi: d.template_isi } : null;
+    const tampil = this.tokenTampil().has('pratinjau');
+    const isi = tampil ? e.isi : e.token.reduce((teks, t) => teks.replaceAll(t.token, samarkanToken(t.token)), e.isi);
+    return { kepada: e.email, subjek: e.subjek, isi, templat: false };
   });
 
   /** Waktu email token kelompok terakhir dibuka (sama untuk semua token di sesi). */
@@ -329,10 +329,9 @@ export class AdminToken implements OnInit {
           jadwal,
           template,
         });
-        this.sesiAdmin.simpanKelompok(hasil.sesi_id, hasil.token, hasil.email);
         this.kuotaTeks.set('');
         this.pesan.set(
-          `Sesi serentak dibuat: ${hasil.token.length} token, kuota ${kuota} per tes. Kirim email token sekarang: token hanya tersedia selama halaman ini terbuka.`,
+          `Sesi serentak dibuat: ${hasil.token.length} token, kuota ${kuota} per tes. Kirim email token ke penerima lewat kartu pratinjau.`,
         );
         return hasil.sesi_id;
       });
@@ -346,10 +345,9 @@ export class AdminToken implements OnInit {
     if (galat.length > 0) return;
     await this.kirimBuat(async () => {
       const hasil = await this.api.buatSesi({ nama_sesi: this.namaSesi().trim(), level, jadwal, peserta: p.peserta, template });
-      this.sesiAdmin.simpanUndangan(hasil.sesi_id, hasil.undangan);
       this.pesertaTeks.set('');
       this.pesan.set(
-        `Sesi dibuat dengan ${hasil.undangan.length} peserta. Kirim undangan sekarang: token hanya tersedia selama halaman ini terbuka.`,
+        `Sesi dibuat dengan ${hasil.undangan.length} peserta. Kirim undangan lewat tabel Undangan peserta.`,
       );
       return hasil.sesi_id;
     });
@@ -378,6 +376,8 @@ export class AdminToken implements OnInit {
   protected async pilihSesi(id: number): Promise<void> {
     this.sesiId.set(id);
     this.pratinjauEmail.set(null);
+    this.email.set(null);
+    this.galatPratinjau.set('');
     this.tokenTampil.set(new Set());
     this.kelompokDipilih.set(null);
     this.pesertaKelompok.set([]);
@@ -396,7 +396,9 @@ export class AdminToken implements OnInit {
       this.galat.set('');
     } catch (galat) {
       this.galat.set(pesanGalat(galat));
+      return;
     }
+    await this.muatPratinjau();
   }
 
   protected alihToken(kunci: string): void {
@@ -407,40 +409,76 @@ export class AdminToken implements OnInit {
     });
   }
 
-  /** Token mentah sebuah ujian, bila masih ada di memori. */
-  protected tokenDari(ujianId: number): string | null {
-    for (const u of this.undanganMemori().values()) {
-      const t = u.token.find((x) => x.ujian_id === ujianId);
-      if (t) return t.token;
+  /** Menyusun pratinjau dari token tersimpan. Tanpa token yang bisa dikirim, pratinjau menampilkan templat saja. */
+  private async muatPratinjau(): Promise<void> {
+    const id = this.sesiId();
+    const d = this.detail();
+    if (id === null || d?.id !== id) return;
+    const pilih = this.barisUndangan().find((b) => b.siapKirim && b.email === this.pratinjauEmail()) ?? this.barisUndangan().find((b) => b.siapKirim);
+    const kelompok = d.mode === 'KELOMPOK';
+    if (kelompok ? !this.kelompokBisaDikirim() : !pilih) {
+      this.email.set(null);
+      this.galatPratinjau.set('');
+      return;
     }
-    return null;
+    let email: EmailTersimpan | null = null;
+    let galatnya = '';
+    try {
+      email = kelompok ? (await this.api.emailKelompokTersimpan(id)).email : (await this.api.undanganTersimpan(id, pilih!.email)).undangan;
+    } catch (galat) {
+      galatnya = pesanGalat(galat);
+    }
+    // Sesi sudah diganti selama menunggu: jawaban ini milik sesi lain.
+    if (this.sesiId() !== id) return;
+    this.email.set(email);
+    this.galatPratinjau.set(galatnya);
+  }
+
+  /** Membuka email di aplikasi email (Outlook). */
+  protected bukaEmail(mailto: string): void {
+    window.location.href = mailto;
+  }
+
+  /** Satu permintaan kirim pada satu waktu; galatnya tampil di halaman. */
+  private async saatMengirim(kerja: () => Promise<void>): Promise<void> {
+    if (this.mengirim()) return;
+    this.mengirim.set(true);
+    this.galat.set('');
+    try {
+      await kerja();
+    } catch (galat) {
+      this.galat.set(pesanGalat(galat));
+    } finally {
+      this.mengirim.set(false);
+    }
   }
 
   /**
-   * Kirim undangan: buka email di Outlook (mailto), lalu tandai terkirim.
-   * Bila token mentah sudah tidak ada di memori, buat token baru dulu (token lama yang belum dipakai tidak berlaku lagi).
+   * Kirim atau kirim ulang undangan dengan token yang sama: server menyusun email dari token tersimpan, email dibuka di
+   * Outlook (mailto), lalu ditandai dibuka.
    */
   protected async kirim(b: BarisUndangan): Promise<void> {
     const id = this.sesiId();
     if (id === null) return;
-    this.galat.set('');
-    try {
-      let u = this.undanganMemori().get(b.email);
-      if (!u) {
-        const ok = confirm(
-          `Token untuk ${b.email} tidak lagi tersedia di halaman ini. Buat token baru? Token lama yang belum dipakai tidak berlaku lagi.`,
-        );
-        if (!ok) return;
-        u = (await this.api.tokenBaru(id, b.email)).undangan;
-        this.sesiAdmin.simpanUndangan(id, [u]);
-      }
-      this.pratinjauEmail.set(u.email);
-      window.location.href = u.mailto;
-      await this.api.tandaiDikirim(id, b.email);
-      await this.muatDetail();
-    } catch (galat) {
-      this.galat.set(pesanGalat(galat));
-    }
+    await this.saatMengirim(async () => this.bukaUndangan(id, (await this.api.undanganTersimpan(id, b.email)).undangan));
+  }
+
+  /** Token baru untuk semua tes peserta yang belum dipakai, lalu kirim. Selalu lewat konfirmasi: token lama langsung mati. */
+  protected async kirimTokenBaru(b: BarisUndangan): Promise<void> {
+    const id = this.sesiId();
+    if (id === null) return;
+    const ok = confirm(
+      `Buat token baru untuk ${b.email}? Token lama yang belum dipakai langsung tidak berlaku, termasuk yang sudah dikirim lewat email.`,
+    );
+    if (!ok) return;
+    await this.saatMengirim(async () => this.bukaUndangan(id, (await this.api.tokenBaru(id, b.email)).undangan));
+  }
+
+  private async bukaUndangan(id: number, u: Undangan): Promise<void> {
+    this.pratinjauEmail.set(u.email);
+    this.bukaEmail(u.mailto);
+    await this.api.tandaiDikirim(id, u.email);
+    await this.muatDetail();
   }
 
   /** Browser memblokir banyak mailto sekaligus, jadi undangan dibuka satu per satu per klik. */
@@ -464,10 +502,6 @@ export class AdminToken implements OnInit {
   }
 
   // ----- sesi serentak -----
-
-  protected tokenKelompok(kelompokId: number): string | null {
-    return this.memoriKelompok().token.get(kelompokId) ?? null;
-  }
 
   protected async lihatPeserta(k: KelompokAdmin): Promise<void> {
     this.kelompokDipilih.set(k);
@@ -505,8 +539,7 @@ export class AdminToken implements OnInit {
     if (!ok) return;
     this.galat.set('');
     try {
-      const hasil = await this.api.tokenBaruKelompok(k.kelompok_id);
-      this.sesiAdmin.simpanKelompok(id, [hasil.token], hasil.email);
+      await this.api.tokenBaruKelompok(k.kelompok_id);
       this.pesan.set(`Token baru ${LABEL_TES[k.tes]} dibuat, token lama tidak berlaku. Kirim email token agar penerima mendapat token ini.`);
       await this.muatDetail();
     } catch (galat) {
@@ -528,19 +561,15 @@ export class AdminToken implements OnInit {
     }
   }
 
-  /** Buka email token di Outlook (mailto) untuk penerima, lalu tandai terkirim. */
+  /** Buka email berisi semua token yang masih berlaku untuk penerima (token yang sama), lalu tandai dibuka. */
   protected async kirimEmailKelompok(): Promise<void> {
     const id = this.sesiId();
-    const e = this.memoriKelompok().email;
-    if (id === null || !e) return;
-    this.galat.set('');
-    try {
-      window.location.href = e.mailto;
+    if (id === null) return;
+    await this.saatMengirim(async () => {
+      this.bukaEmail((await this.api.emailKelompokTersimpan(id)).email.mailto);
       await this.api.tandaiEmailKelompok(id);
       await this.muatDetail();
-    } catch (galat) {
-      this.galat.set(pesanGalat(galat));
-    }
+    });
   }
 
   protected mulaiUbahNama(p: PesertaKelompok): void {

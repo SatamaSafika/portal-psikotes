@@ -1,8 +1,9 @@
 // Rute admin untuk sesi, token, dan undangan. Semua rute wajib sesi admin.
-// Respons yang memuat token mentah hanya dari POST (buat sesi, tambah peserta, token baru), tidak pernah dari GET.
+// Token mentah ada di respons buat sesi, tambah peserta, token baru, kirim ulang, dan detail sesi (audit trail, db/12).
 import { Router, type Request, type Response } from 'express';
 import type { KonfigurasiAplikasi } from '../../config/env.js';
 import { adminAktif, wajibAdmin } from '../admin/wajib-admin.js';
+import { undanganTersimpan } from './kirim-ulang.js';
 import * as repo from './sesi.repo.js';
 import { GalatPermintaan, buatSesi, detailSesi, tambahPeserta, tesTersedia, tokenBaru } from './sesi.service.js';
 import { muatBank } from '../tes/bank.js';
@@ -135,6 +136,25 @@ export function ruteSesiAdmin(konfig: KonfigurasiAplikasi): Router {
     }
     try {
       res.json({ undangan: await tokenBaru(id, v.peserta[0].email, konfig) });
+    } catch (e) {
+      tanganiGalat(res, e);
+    }
+  });
+
+  // Kirim ulang: email disusun dari token yang sama, tanpa mengubah data. POST karena email peserta ada di body, bukan URL.
+  rute.post('/sesi/:id/undangan', wajibAdmin, async (req, res) => {
+    const id = idDari(req);
+    const v = validasiPeserta([{ email: (req.body as Record<string, unknown> | undefined)?.email }]);
+    if (v.galat.length > 0) {
+      res.status(400).json({ pesan: 'Email tidak valid' });
+      return;
+    }
+    if (id === null) {
+      res.status(404).json({ pesan: 'Sesi tidak ditemukan' });
+      return;
+    }
+    try {
+      res.json({ undangan: await undanganTersimpan(id, v.peserta[0].email, konfig) });
     } catch (e) {
       tanganiGalat(res, e);
     }

@@ -159,7 +159,8 @@ export interface DataEmailKelompok {
   /** Penerima token (pengawas, guru, atau panitia). */
   email: string;
   namaSesi: string;
-  kuota: number;
+  /** Angka, atau rentang bila kuota antartes berbeda. */
+  kuota: number | string;
   portalUrl: string;
   level: Level;
   token: TokenBerjadwal[];

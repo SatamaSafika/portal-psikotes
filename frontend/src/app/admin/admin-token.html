@@ -155,7 +155,7 @@
                   <tr [class.terpilih]="kelompokDipilih()?.kelompok_id === k.kelompok_id">
                     <td><strong>{{ label[k.tes] }}</strong></td>
                     <td class="token">
-                      @if (k.token ?? tokenKelompok(k.kelompok_id); as t) {
+                      @if (k.token; as t) {
                         <span class="sel-token">
                           <span class="nilai-token" [attr.aria-hidden]="!tokenTampil().has('k' + k.kelompok_id) || null">{{ tokenTampil().has('k' + k.kelompok_id) ? t : samar(t) }}</span>
                           <button type="button" class="tombol-mata" (click)="alihToken('k' + k.kelompok_id)"
@@ -254,7 +254,7 @@
             <small class="ket-kepala">Satu klik membuka satu email di Outlook</small>
             <!-- Hanya bila 2 atau lebih belum dikirim; untuk satu undangan cukup tombol di barisnya. -->
             @if (belumTerkirim().length > 1) {
-              <button type="button" class="tombol tombol-navy" (click)="kirimBerikutnya()">
+              <button type="button" class="tombol tombol-navy" [disabled]="mengirim()" (click)="kirimBerikutnya()">
                 Buka undangan berikutnya ({{ belumTerkirim().length }} tersisa)
               </button>
             }
@@ -277,9 +277,13 @@
                     </td>
                     <td class="sel-aksi">
                       @if (b.siapKirim) {
-                        <button type="button" class="tombol-aksi tombol-aksi-sorot" (click)="kirim(b)">{{ b.dikirimPada ? 'Buka lagi' : 'Kirim undangan' }}</button>
+                        <div class="aksi-undangan">
+                          <button type="button" class="tombol-aksi tombol-aksi-sorot" [disabled]="mengirim()" (click)="kirim(b)">{{ b.dikirimPada ? 'Kirim ulang' : 'Kirim undangan' }}</button>
+                          <button type="button" class="tombol-ikon" [disabled]="mengirim()" title="Token baru" [attr.aria-label]="'Token baru: ' + (b.nama ?? b.email)"
+                                  (click)="kirimTokenBaru(b)"><app-ikon nama="refresh-cw" [ukuran]="16" /></button>
+                        </div>
                       } @else if (b.adaBelumDipakai) {
-                        <button type="button" class="tombol-aksi tombol-aksi-sorot" (click)="kirim(b)" title="Buat token baru lalu kirim undangan">Kirim token baru</button>
+                        <button type="button" class="tombol-aksi tombol-aksi-sorot" [disabled]="mengirim()" (click)="kirimTokenBaru(b)" title="Token lama tidak tersimpan: buat token baru lalu kirim undangan">Kirim token baru</button>
                       } @else {
                         <span class="teks-redup teks-kecil">Tidak ada token aktif</span>
                       }
@@ -290,8 +294,8 @@
             </table>
           </div>
           <app-catatan class="catatan-bawah">
-            Email terbuka di Outlook, lalu tekan Send. Setelah halaman dimuat ulang, kirim ulang membuat token baru
-            (token lama yang belum dipakai tidak berlaku).
+            Email terbuka di Outlook, lalu tekan Send. Kirim ulang memakai token yang sama, hanya untuk tes yang belum dipakai dan
+            jadwalnya belum lewat. Pakai ikon Token baru bila token bocor atau hilang; token lama langsung tidak berlaku.
           </app-catatan>
         </div>
 
@@ -304,7 +308,7 @@
                 @for (u of d.ujian; track u.ujian_id) {
                   <tr>
                     <td class="token">
-                      @if (u.token ?? tokenDari(u.ujian_id); as t) {
+                      @if (u.token; as t) {
                         <span class="sel-token">
                           <span class="nilai-token" [attr.aria-hidden]="!tokenTampil().has('u' + u.ujian_id) || null">{{ tokenTampil().has('u' + u.ujian_id) ? t : samar(t) }}</span>
                           <button type="button" class="tombol-mata" (click)="alihToken('u' + u.ujian_id)"
@@ -348,8 +352,8 @@
                 @if (emailKelompokDikirim(); as w) {
                   <span class="lencana TERKIRIM">Dibuka {{ jamDari(w) }}</span>
                 }
-                <button type="button" class="tombol tombol-navy" [disabled]="!memoriKelompok().email" (click)="kirimEmailKelompok()">
-                  Kirim email token ke penerima
+                <button type="button" class="tombol tombol-navy" [disabled]="!kelompokBisaDikirim() || mengirim()" (click)="kirimEmailKelompok()">
+                  {{ emailKelompokDikirim() ? 'Kirim ulang email token' : 'Kirim email token ke penerima' }}
                 </button>
               </div>
             } @else {
@@ -357,36 +361,43 @@
             }
           </div>
           <!-- Template hanya diedit saat membuat sesi (formulir Buat sesi tes), supaya satu sumber dipakai konsisten. -->
+          @if (galatPratinjau()) {
+            <div class="kotak-galat" role="alert">Pratinjau belum bisa disusun. {{ galatPratinjau() }}</div>
+          } @else if (p.templat) {
+            <p class="teks-redup teks-kecil">Tidak ada token aktif untuk dikirim. Yang tampil di bawah hanya templat sesi ini.</p>
+          }
           <div class="pratinjau-email">
             <div class="kepala-email">
               <div><strong>Kepada:</strong> {{ p.kepada }}</div>
               <div><strong>Subjek:</strong> {{ p.subjek }}</div>
+              @if (!p.templat) {
+                <button type="button" class="tombol-mata" (click)="alihToken('pratinjau')"
+                        [attr.title]="tokenTampil().has('pratinjau') ? 'Sembunyikan token' : 'Tampilkan token'"
+                        [attr.aria-label]="tokenTampil().has('pratinjau') ? 'Sembunyikan token di pratinjau' : 'Tampilkan token di pratinjau'">
+                  <app-ikon [nama]="tokenTampil().has('pratinjau') ? 'eye-off' : 'eye'" [ukuran]="16" />
+                </button>
+              }
             </div>
             <div class="instruksi isi-email">{{ p.isi }}</div>
           </div>
-          @if (d.mode === 'KELOMPOK') {
-            @let e = memoriKelompok().email;
-            @if (e?.mailtoTerlaluPanjang) {
-              <p class="kotak-peringatan teks-kecil">Email cukup panjang dan mungkin terpotong di sebagian aplikasi email. Periksa isinya sebelum Send.</p>
-            }
-            <app-catatan class="catatan-bawah">
-              @if (e) {
-                Tombol membuka email di Outlook dengan isi siap kirim; tekan Send di Outlook.
-              } @else {
-                Token hanya tersedia sesaat setelah dibuat. Untuk mengirim ulang, pilih Token baru pada tes yang diperlukan;
-                email berisi token baru itu saja.
-              }
-            </app-catatan>
-          } @else {
-            <app-catatan class="catatan-bawah">Templat otomatis, tanpa nama perusahaan. Email dibuka di Outlook untuk dikirim admin.</app-catatan>
+          @if (email()?.mailtoTerlaluPanjang) {
+            <p class="kotak-peringatan teks-kecil">Email cukup panjang dan mungkin terpotong di sebagian aplikasi email. Periksa isinya sebelum Send.</p>
           }
+          <app-catatan class="catatan-bawah">
+            @if (d.mode === 'KELOMPOK') {
+              Tombol membuka satu email berisi semua token yang masih berlaku, dengan token yang sama; tekan Send di Outlook.
+            } @else {
+              Templat otomatis, tanpa nama perusahaan. Email dibuka di Outlook untuk dikirim admin.
+            }
+            Token di pratinjau disamarkan; email yang terbuka tetap berisi token asli.
+          </app-catatan>
         </div>
       </div>
     }
   }
 </div>
 
-<!-- Umpan balik aksi: toast hijau, tetap tampil sampai ditutup (bisa memuat nilai token baru). -->
+<!-- Umpan balik aksi: toast hijau, tetap tampil sampai ditutup. -->
 @if (pesan()) {
   <div class="toast" role="status">
     <span>{{ pesan() }}</span>
