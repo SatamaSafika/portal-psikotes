@@ -38,13 +38,13 @@ const HASIL: BarisHasil[] = [
 describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
   let fixture: ComponentFixture<AdminHasil>;
 
-  async function buka(hasil: BarisHasil[] = HASIL): Promise<void> {
+  async function buka(hasil: BarisHasil[] = HASIL, terpotong = false): Promise<void> {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AdminHasil);
     fixture.detectChanges();
     http.expectOne('/api/admin/sesi').flush({ sesi: [] });
-    (await vi.waitFor(() => http.expectOne('/api/admin/hasil'))).flush({ hasil, interval_detik: 26, terpotong: false });
+    (await vi.waitFor(() => http.expectOne('/api/admin/hasil'))).flush({ hasil, interval_detik: 26, terpotong });
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(barisHasil().length).toBe(3);
@@ -94,10 +94,27 @@ describe('Hasil dan laporan: tabel final v54 (B-11)', () => {
     expect(teks(sel(satu, 'Peserta'))).toContain('Operator');
   });
 
+  it('kartu Peserta dan Hasil tes: rincian per level dan per tes urut baku, hanya yang ada datanya, jumlahnya sama dengan total', async () => {
+    const [a, b, c, d] = HASIL;
+    await buka([{ ...d, level: 'SENIOR_MANAGER' }, { ...a, level: 'FOREMAN' }, { ...b, level: 'FOREMAN' }, c]);
+    const kartu = [...akar().querySelectorAll('.tumpuk-ringkasan .kartu-ringkasan')];
+    expect(kartu.map((k) => teks(k.querySelector('.kepala-ringkasan')))).toEqual(['Peserta 3 level jabatan 3', 'Hasil tes 3 jenis tes 4']);
+    expect(kartu.map((k) => [...k.querySelectorAll('.rincian-ringkasan li')].map(teks))).toEqual([
+      ['Operator 1', 'Foreman 1', 'Senior Manager 1'],
+      ['Kraepelin 1', 'TIU 5 1', 'TIU 6 2'],
+    ]);
+  });
+
+  it('data terpotong di server: rincian per level dan per tes tidak ditampilkan', async () => {
+    await buka(HASIL, true);
+    expect(akar().querySelector('.rincian-ringkasan')).toBeNull();
+    expect(teks(akar().querySelector('.tumpuk-ringkasan'))).toContain('Rincian tidak ditampilkan karena data belum lengkap.');
+  });
+
   it('kartu dan pill Perlu perhatian: Kraepelin dan TIU Kurang dihitung (D-20), pill menyaring baris', async () => {
     await buka();
     const kartu = akar().querySelector('.ringkasan-perhatian')!;
-    expect(teks(kartu.querySelector('.perhatian-angka'))).toBe('Perlu perhatian 2 dari 3 peserta · 3 catatan');
+    expect(teks(kartu.querySelector('.kepala-ringkasan'))).toBe('Perlu perhatian dari 3 peserta · 3 catatan 2');
     // Email tidak tampil di tabel (prototipe v54).
     expect(teks(akar().querySelector('.tabel-hasil'))).not.toContain('@contoh.test');
     expect([...kartu.querySelectorAll('.judul-grup, .grup-perhatian li')].map(teks)).toEqual([
@@ -316,7 +333,7 @@ describe('Hasil dan laporan: paging 50 baris (B-4)', () => {
 
   it('ringkasan dan pill tetap atas semua baris; pill dan Cari nama kembali ke halaman 1', async () => {
     await buka();
-    expect(teks(akar().querySelector('.ringkasan-perhatian .perhatian-angka'))).toBe('Perlu perhatian 60 dari 120 peserta · 60 catatan');
+    expect(teks(akar().querySelector('.ringkasan-perhatian .kepala-ringkasan'))).toBe('Perlu perhatian dari 120 peserta · 60 catatan 60');
     tombolPaging('Berikutnya').click();
     tombolPaging('Berikutnya').click();
     await segarkan();

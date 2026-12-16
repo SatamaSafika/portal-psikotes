@@ -1017,12 +1017,6 @@ app-admin-overview {
   }
 }
 
-.kpi-ket {
-  display: block;
-  color: var(--teks-redup);
-  font-size: 0.78rem;
-}
-
 // Kepala kartu: judul di kiri, tombol atau keterangan di kanan.
 .kepala-kartu {
   display: flex;
@@ -1064,14 +1058,27 @@ app-admin-overview {
 
 // ---------- Hasil: kartu ringkasan ----------
 
+// Acuan docs/prototipe/html/hasil-kpi-proporsi-reference-v2.html: Peserta dan Hasil tes ditumpuk di kiri,
+// Perlu perhatian (isi paling banyak) dua kali lebih lebar di kanan.
 .ringkasan-hasil {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: stretch;
+  gap: 24px;
   margin-bottom: 20px;
+
+  p,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
   // Ubin ikon penuh warna dengan ikon putih (prototipe v54): Peserta biru, Hasil tes hijau toska, Perlu perhatian oranye.
   .ubin-ikon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
     background: linear-gradient(145deg, #2e6fae, #003c71);
     color: #fff;
   }
@@ -1085,92 +1092,118 @@ app-admin-overview {
   }
 }
 
-.ringkasan-angka {
+.tumpuk-ringkasan {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 20px 22px;
+  flex-direction: column;
+  gap: 24px;
 
-  .kpi-label {
-    display: block;
-    color: var(--teks-redup);
-    font-size: 0.8rem;
-  }
-
-  strong {
-    display: block;
-    color: var(--navy);
-    font-family: var(--font-judul);
-    font-size: 1.75rem;
-    font-weight: 800;
-    line-height: 1.15;
+  .kartu-ringkasan {
+    flex: 1;
   }
 }
 
-// Kartu Perlu perhatian: jumlah peserta dan catatan, lalu jumlah per tes dengan bar tipis.
-// Oranye lembut, bukan merah (K-21): highlight merah hanya di Cetak PDF.
-.ringkasan-perhatian {
+.kartu-ringkasan {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  padding: 24px 28px;
+  border: 1px solid #e6ecf2;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 24px -16px rgba(0, 40, 80, 0.22);
+}
 
-  .isi-perhatian {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 14px;
+// Kepala seragam di ketiga kartu: ikon, judul dan keterangan, angka rata kanan, lalu garis.
+.kepala-ringkasan {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--garis-tipis);
+
+  > div {
     min-width: 0;
   }
 
-  p,
-  ul {
+  h2 {
     margin: 0;
-    padding: 0;
-    list-style: none;
+    color: var(--teks);
+    font-family: var(--font);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: normal;
+    line-height: 1.2;
   }
 
-  .perhatian-angka {
+  strong {
+    margin-left: auto;
+    color: var(--navy);
+    font-size: 32px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+}
+
+.ket-ringkasan {
+  display: block;
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 13px;
+
+  b {
+    color: #334155;
+    font-weight: 600;
+  }
+}
+
+// Dua kolom, kolom pertama diisi dulu dari atas ke bawah (3 baris).
+.rincian-ringkasan {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  column-gap: 40px;
+
+  li {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 10px;
-
-    .kpi-label {
-      display: inline;
-      color: #334155;
-      font-size: 15px;
-      font-weight: 600;
-    }
-
-    strong {
-      display: inline;
-      font-family: var(--font);
-      font-size: 34px;
-      font-weight: 700;
-      line-height: 1;
-    }
-  }
-
-  .perhatian-ket {
-    color: #475569;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 0;
+    color: #334155;
     font-size: 14px;
-
-    b {
-      color: var(--teks);
-      font-weight: 600;
-    }
   }
 
+  b {
+    color: var(--teks);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// Kartu Perlu perhatian: jumlah per tes dengan bar tipis.
+// Oranye lembut, bukan merah (K-21): highlight merah hanya di Cetak PDF.
+.ringkasan-perhatian {
   .grup-perhatian {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 12px 24px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px 40px;
+    margin-bottom: 20px;
+  }
+
+  .kolom-perhatian {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
   }
 
   .judul-grup {
     margin-bottom: 4px;
-    color: var(--teks-redup);
+    color: #64748b;
     font-size: 12px;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
   }
 
@@ -1179,10 +1212,10 @@ app-admin-overview {
     grid-template-columns: 1fr auto;
     align-items: center;
     column-gap: 12px;
-    padding: 4px 0;
+    padding: 7px 0;
     color: var(--teks);
     font-size: 14px;
-    line-height: 1.35;
+    line-height: 1.3;
 
     b {
       color: var(--navy);
@@ -1194,7 +1227,7 @@ app-admin-overview {
   .bar-perhatian {
     grid-column: 1 / -1;
     height: 4px;
-    margin-top: 5px;
+    margin-top: 7px;
     border-radius: 2px;
     background: var(--garis-tipis);
     overflow: hidden;
@@ -1211,7 +1244,10 @@ app-admin-overview {
     display: flex;
     align-items: center;
     gap: 6px;
-    color: var(--teks-redup);
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--garis-tipis);
+    color: #64748b;
     font-size: 13px;
   }
 }
@@ -3002,14 +3038,10 @@ details.templat {
 
 // ---------- responsif ----------
 
-// Di bawah lebar ini kartu Perlu perhatian sebaris hanya muat satu kolom dan menjadi sangat tinggi: pindah ke baris sendiri.
-@media (max-width: 1360px) {
+// Di bawah 1024 px ketiga kartu ringkasan disusun ke bawah.
+@media (max-width: 1023px) {
   .ringkasan-hasil {
-    grid-template-columns: 1fr 1fr;
-
-    .ringkasan-perhatian {
-      grid-column: 1 / -1;
-    }
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -3028,7 +3060,7 @@ details.templat {
 }
 
 @media (max-width: 760px) {
-  .ringkasan-hasil {
+  .ringkasan-perhatian .grup-perhatian {
     grid-template-columns: minmax(0, 1fr);
   }
 

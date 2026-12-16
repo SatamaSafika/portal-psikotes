@@ -22,6 +22,8 @@ import {
   petaNamaDimensi,
   skorDariMaks,
   rinciKoran,
+  rincianLevel,
+  rincianTes,
   ringkasPerhatian,
   teksKeadaanPapi,
   teksKeadaanSjt,
@@ -157,22 +159,34 @@ export class AdminHasil implements OnInit {
   }
 
   /**
-   * Kartu ringkasan (prototipe v54): Peserta + level, Hasil tes + jenis, Perlu perhatian + jumlah catatan per tes.
+   * Kartu ringkasan: Peserta per level, Hasil tes per jenis, Perlu perhatian + jumlah catatan per tes.
    * Dihitung dari baris yang lolos filter (sebelum pill), supaya angka pill tidak berubah saat pill dipilih.
    */
   protected readonly ringkasan = computed(() => {
     const daftar = this.pesertaTersaring();
-    const tes = daftar.flatMap((p) => p.tes);
-    const jenis = DAFTAR_TES.filter((j) => tes.some((t) => t.jenis_tes === j)).map((j) => this.label[j]);
-    const level = [...new Set(daftar.map((p) => p.level))].map(labelLevel);
+    const perhatian = ringkasPerhatian(daftar, this.ketentuan());
+    const grup = (...tes: JenisTes[]) => perhatian.grup.filter((g) => tes.includes(g.tes));
     return {
       peserta: daftar.length,
-      level: level.join(', '),
-      hasil: tes.length,
-      jenis: jenis.join(', '),
-      perhatian: ringkasPerhatian(daftar, this.ketentuan()),
+      perhatian,
+      /** Tiga kolom kartu Perlu perhatian; kolom tanpa catatan tidak ikut. */
+      kolomPerhatian: [grup('KORAN'), grup('TIU5', 'TIU6'), grup('PAPI', 'SJT')].filter((k) => k.length > 0),
     };
   });
+
+  /** Dua kartu kiri: angka besar dan rinciannya dari daftar yang sama, jadi jumlah rincian selalu sama dengan totalnya. */
+  protected readonly kartuAngka = computed(() => {
+    const daftar = this.pesertaTersaring();
+    const level = rincianLevel(daftar);
+    const tes = rincianTes(daftar);
+    return [
+      { judul: 'Peserta', ket: `${level.length} level jabatan`, ikon: 'users' as const, ubin: '', angka: daftar.length, baris: level },
+      { judul: 'Hasil tes', ket: `${tes.length} jenis tes`, ikon: 'file' as const, ubin: 'ubin-hasil-tes', angka: daftar.reduce((n, p) => n + p.tes.length, 0), baris: tes },
+    ];
+  });
+
+  /** Angka kartu dengan pemisah ribuan Indonesia, contoh "1.002". */
+  protected readonly angka = (n: number): string => n.toLocaleString('id-ID');
 
   /** Panjang bar catatan (persen). Catatan SJT dihitung per kompetensi, bisa melebihi jumlah peserta: paling panjang 100. */
   protected lebarBar(jumlah: number, peserta: number): number {

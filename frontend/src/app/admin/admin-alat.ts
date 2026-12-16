@@ -163,6 +163,28 @@ export const LABEL_LEVEL: Readonly<Record<string, string>> = {
 
 export const labelLevel = (kode: string): string => LABEL_LEVEL[kode] ?? kode;
 
+/** Satu baris rincian kartu ringkasan: label dan jumlahnya. */
+export interface BarisRincian {
+  label: string;
+  jumlah: number;
+}
+
+/** Jumlah per kunci, urut `urutan`; kunci tanpa data tidak ikut, kunci tak dikenal di akhir. */
+function rincian(kunci: string[], urutan: readonly string[], label: (k: string) => string): BarisRincian[] {
+  const per = new Map<string, number>();
+  for (const k of kunci) per.set(k, (per.get(k) ?? 0) + 1);
+  const posisi = (k: string): number => (urutan.includes(k) ? urutan.indexOf(k) : urutan.length);
+  return [...per].sort(([a], [b]) => posisi(a) - posisi(b)).map(([k, jumlah]) => ({ label: label(k), jumlah }));
+}
+
+/** Kartu Peserta: jumlah peserta per level jabatan. Jumlah semua baris = jumlah peserta. */
+export const rincianLevel = (daftar: PesertaHasil[]): BarisRincian[] =>
+  rincian(daftar.map((p) => p.level), Object.keys(LABEL_LEVEL), labelLevel);
+
+/** Kartu Hasil tes: jumlah hasil per jenis tes. Jumlah semua baris = jumlah hasil. */
+export const rincianTes = (daftar: PesertaHasil[]): BarisRincian[] =>
+  rincian(daftar.flatMap((p) => p.tes.map((t) => t.jenis_tes)), DAFTAR_TES, (j) => (j === 'KORAN' ? 'Kraepelin' : LABEL_TES[j as JenisTes]));
+
 /**
  * Nada chip skor di dashboard (prototipe v54, STYLE_UI.md "Kategori skor di UI", K-21 D-18): tanpa merah.
  * 1-2 oranye lembut, 3 abu netral, 4 hijau, 5 hijau tua; null = tidak ada nilai. Highlight merah hanya di PDF.

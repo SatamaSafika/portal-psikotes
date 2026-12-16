@@ -30,37 +30,46 @@
   <!-- Ringkasan: dihitung dari baris yang lolos filter (sebelum pill Perlu perhatian). -->
   @let r = ringkasan();
   <section class="ringkasan-hasil" aria-label="Ringkasan hasil">
-    <div class="kaca ringkasan-angka">
-      <span class="ubin-ikon kecil"><app-ikon nama="users" [ukuran]="22" /></span>
-      <div>
-        <span class="kpi-label">Peserta</span>
-        <strong>{{ r.peserta }}</strong>
-        <span class="kpi-ket">{{ r.level || '—' }}</span>
-      </div>
+    <div class="tumpuk-ringkasan">
+      @for (k of kartuAngka(); track k.judul) {
+        <div class="kartu-ringkasan">
+          <div class="kepala-ringkasan">
+            <span class="ubin-ikon" [class]="k.ubin"><app-ikon [nama]="k.ikon" [ukuran]="21" /></span>
+            <div>
+              <h2>{{ k.judul }}</h2>&ngsp;<span class="ket-ringkasan">{{ k.ket }}</span>
+            </div>
+            &ngsp;<strong>{{ angka(k.angka) }}</strong>
+          </div>
+          @if (terpotong()) {
+            <p class="ket-ringkasan">Rincian tidak ditampilkan karena data belum lengkap.</p>
+          } @else {
+            <ul class="rincian-ringkasan" [attr.aria-label]="'Rincian ' + k.judul">
+              @for (b of k.baris; track b.label) {
+                <li><span>{{ b.label }}</span>&ngsp;<b>{{ angka(b.jumlah) }}</b></li>
+              }
+            </ul>
+          }
+        </div>
+      }
     </div>
-    <div class="kaca ringkasan-angka">
-      <span class="ubin-ikon kecil ubin-hasil-tes"><app-ikon nama="file" [ukuran]="22" /></span>
-      <div>
-        <span class="kpi-label">Hasil tes</span>
-        <strong>{{ r.hasil }}</strong>
-        <span class="kpi-ket">{{ r.jenis || '—' }}</span>
+    <div class="kartu-ringkasan ringkasan-perhatian">
+      <div class="kepala-ringkasan">
+        <span class="ubin-ikon ubin-perhatian"><app-ikon nama="triangle-alert" [ukuran]="21" /></span>
+        <div>
+          <h2>Perlu perhatian</h2>&ngsp;<span class="ket-ringkasan">dari <b>{{ angka(r.peserta) }}</b> peserta · <b>{{ angka(r.perhatian.catatan) }}</b> catatan</span>
+        </div>
+        &ngsp;<strong>{{ angka(r.perhatian.peserta) }}</strong>
       </div>
-    </div>
-    <div class="kaca ringkasan-angka ringkasan-perhatian">
-      <span class="ubin-ikon kecil ubin-perhatian"><app-ikon nama="triangle-alert" [ukuran]="22" /></span>
-      <div class="isi-perhatian">
-        <p class="perhatian-angka">
-          <span class="kpi-label">Perlu perhatian</span>&ngsp;<strong>{{ r.perhatian.peserta }}</strong>&ngsp;<span class="perhatian-ket">dari <b>{{ r.peserta }}</b> peserta · <b>{{ r.perhatian.catatan }}</b> catatan</span>
-        </p>
-        @if (r.perhatian.grup.length > 0) {
-          <div class="grup-perhatian">
-            @for (g of r.perhatian.grup; track g.tes) {
+      <div class="grup-perhatian">
+        @for (kolom of r.kolomPerhatian; track kolom[0].tes) {
+          <div class="kolom-perhatian">
+            @for (g of kolom; track g.tes) {
               <div>
                 <p class="judul-grup">{{ g.judul }}</p>
                 <ul [attr.aria-label]="'Catatan ' + g.judul">
                   @for (c of g.baris; track c.label) {
                     <li>
-                      <span>{{ c.label }}</span>&ngsp;<b>{{ c.jumlah }}</b>
+                      <span>{{ c.label }}</span>&ngsp;<b>{{ angka(c.jumlah) }}</b>
                       <span class="bar-perhatian" aria-hidden="true"><i [style.width.%]="lebarBar(c.jumlah, r.peserta)"></i></span>
                     </li>
                   }
@@ -69,8 +78,8 @@
             }
           </div>
         }
-        <p class="perhatian-catatan"><app-ikon nama="info" [ukuran]="14" />Rinciannya ditandai di Cetak PDF.</p>
       </div>
+      <p class="perhatian-catatan"><app-ikon nama="info" [ukuran]="14" />Rinciannya ditandai di Cetak PDF.</p>
     </div>
   </section>
 
