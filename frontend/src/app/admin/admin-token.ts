@@ -86,7 +86,7 @@ const galatDari = (galat: unknown): string[] => {
 /**
  * Token dan jadwal. Dua mode sesi:
  * - Individu: token per peserta per tes, undangan per peserta lewat Outlook (mailto).
- * - Serentak: satu token per tes dengan kuota, email token ke satu penerima (PIC); peserta masuk dengan nama saja.
+ * - Serentak: satu token per tes dengan kuota, email token ke satu penerima (PIC); peserta mengisi nama, email, dan Departemen.
  * Token di tabel tersamar dan ditampilkan per baris lewat ikon mata (keputusan pemilik proyek 15 Desember 2026); tetap bisa
  * dilihat kapan saja untuk audit trail. Email dan pratinjaunya selalu disusun server dari token tersimpan, jadi kirim ulang
  * memakai token yang SAMA. Token baru hanya dibuat bila HC memintanya (token bocor, hilang, atau token lama yang tidak tersimpan).
