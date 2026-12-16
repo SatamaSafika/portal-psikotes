@@ -389,11 +389,9 @@ app-admin-tata-letak {
 
 // ---------- Overview (prototipe v54 HcOverview, B-15) ----------
 
-// Lebar isi prototipe: 1112 px di tengah.
+// Lebar mengikuti .wadah-lebar di admin-tata-letak, sama dengan bar HC, Token dan jadwal, serta Hasil dan laporan.
 app-admin-overview {
   display: block;
-  max-width: 1112px;
-  margin: 0 auto;
 }
 
 // Hero biru bergradien bertitik: eyebrow, judul, tanggal, badge sesi berjalan, tiga KPI kaca.
