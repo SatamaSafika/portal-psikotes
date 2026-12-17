@@ -23,8 +23,22 @@ if (pengamanUji !== null) {
 
 const port = Number(process.env.PORT ?? 3000);
 
-const server = app.listen(port, () => {
+// Express 5 juga memanggil callback ini saat port gagal dibuka, dengan galatnya sebagai argumen.
+// Tanpa port, proses berhenti dan tutup otomatis tidak pernah dimulai: backend kedua dengan setelan uji
+// tidak boleh ikut menutup ujian yang sedang dilayani backend pertama.
+const server = app.listen(port, (galat?: Error) => {
+  if (galat) {
+    const kode = (galat as NodeJS.ErrnoException).code;
+    console.error(
+      kode === 'EADDRINUSE'
+        ? `API TIDAK berjalan: port ${port} sudah dipakai proses lain. Hentikan proses itu dulu, atau ubah PORT di .env.`
+        : `API TIDAK berjalan: port ${port} gagal dibuka (${kode ?? galat.message}).`,
+    );
+    process.exitCode = 1;
+    return;
+  }
   console.log(`API berjalan di http://localhost:${port}`);
+  mulaiTutupOtomatis();
 });
 
 // Ujian yang waktunya habis terkirim otomatis (bukan Papikostik); Papikostik tanpa jawaban baru selama batas
@@ -41,9 +55,12 @@ async function jalankanTutupOtomatis(): Promise<void> {
     console.error('Tutup otomatis gagal:', typeof nomor === 'number' ? `galat database nomor ${nomor}` : galat instanceof Error ? galat.message : 'galat tidak dikenal');
   }
 }
-void jalankanTutupOtomatis();
-const pewaktuTutup = setInterval(() => void jalankanTutupOtomatis(), SELANG_TUTUP_MS);
-pewaktuTutup.unref();
+let pewaktuTutup: NodeJS.Timeout | undefined;
+function mulaiTutupOtomatis(): void {
+  void jalankanTutupOtomatis();
+  pewaktuTutup = setInterval(() => void jalankanTutupOtomatis(), SELANG_TUTUP_MS);
+  pewaktuTutup.unref();
+}
 
 // Tutup koneksi HTTP dan pool database dengan rapi saat dihentikan.
 function berhenti(): void {
